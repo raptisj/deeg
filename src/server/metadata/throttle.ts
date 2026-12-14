@@ -1,0 +1,36 @@
+import "server-only";
+import { MetadataError } from "./contracts";
+
+// Serialize the complete response read, including retries, across all callers.
+export class MusicBrainzThrottle {
+  private tail = Promise.resolve();
+  private nextStart = 0;
+  private pending = 0;
+
+  defer(header: string | null) {
+    if (!header) return;
+    const until = /^\d+$/.test(header) ? Date.now() + Number(header) * 1000 : Date.parse(header);
+    if (!Number.isNaN(until)) this.nextStart = Math.max(this.nextStart, until);
+  }
+
+  async run<T>(task: () => Promise<T>): Promise<T> {
+    if (this.pending >= 8) throw new MetadataError("RATE_LIMIT");
+    this.pending++;
+    const queued = this.tail.then(async () => {
+      const delay = this.nextStart - Date.now();
+      if (delay > 5000) throw new MetadataError("UNAVAILABLE");
+      if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
+      this.nextStart = Date.now() + 1000;
+      return task();
+    });
+    this.tail = queued.then(() => {}, () => {});
+    try {
+      return await queued;
+    } finally {
+      this.pending--;
+    }
+  }
+}
+
+const instance = globalThis as typeof globalThis & { deegMusicBrainz?: MusicBrainzThrottle };
+export const sharedThrottle = instance.deegMusicBrainz ??= new MusicBrainzThrottle();

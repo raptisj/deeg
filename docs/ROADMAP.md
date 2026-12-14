@@ -1,6 +1,6 @@
 # Implementation roadmap
 
-Phases 1 through 3 are implemented and verified locally. Phase 4 and later phases are pending.
+Phases 1 through 4 are implemented and verified locally. Phase 5 and later phases are pending.
 
 ## Phase 1 — Foundation
 - [x] Inspect existing repository, preserve existing work, pin supported Node/pnpm and dependency versions.
@@ -26,8 +26,10 @@ Local verification on 2026-12-14 passed frozen installation, migration metadata 
 Local verification on 2026-12-14 passed frozen installation, dependency and migration checks, lint, typecheck, 29 unit tests, 9 PostgreSQL integration tests, the production build and 16 Chromium tests. Applied and reapplied the additive reservation migration. Both SDKs used mocked HTTP responses. Live provider access, benchmark results, models, timeout, pricing and hosted limits remain unverified or undecided. Hosted AI stays disabled by default.
 
 ## Phase 4 — Metadata
-- [ ] Confirm MusicBrainz terms; implement release-group search/verification, provenance, cache, shared throttle for single instance.
-- [ ] Generate verified direct or search listening links; resolve artwork rights before displaying third-party art.
+- [x] Review MusicBrainz terms and implement release-group search, verification, provenance, caching and single-instance throttling.
+- [x] Generate Spotify, YouTube and Bandcamp search links. Keep third-party artwork disabled pending rights clearance.
+
+Local verification on 2026-12-14 passed frozen installation, migration metadata checks, lint, typecheck, 47 unit tests, 14 PostgreSQL integration tests, the production build and 20 Chromium tests. A repeat integration run passed. HTTP responses were mocked. [MusicBrainz terms and artwork restrictions](METADATA.md) were reviewed. Live API behavior, hosted eligibility, cache expiry policy and artwork permission remain open. No scanning or album UI was added.
 
 ## Phase 5 — Scanning
 - [ ] Camera/gallery, compression and validation; temporary processing only.
@@ -52,4 +54,4 @@ Local verification on 2026-12-14 passed frozen installation, dependency and migr
 
 ## Open decisions
 
-Versions for future dependencies and model choices; MusicBrainz hosted eligibility; artwork rights/source; hosted quotas and global budget; similarity threshold; image size/dimensions and timeout; retention policy; domain/branding; exact deployment sizing. Do not silently resolve major changes. These do not prevent foundation setup.
+Versions for future dependencies and model choices; MusicBrainz hosted eligibility and cache expiry; artwork rights/source; hosted quotas and global budget; similarity threshold; image size/dimensions and timeout; retention policy; domain/branding; exact deployment sizing. Do not silently resolve major changes. These do not prevent foundation setup.

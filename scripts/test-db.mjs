@@ -12,6 +12,7 @@ const db = "deeg_test_" + randomBytes(10).toString("hex");
 const admin = new pg.Client({ host: "127.0.0.1", port: 5433, database: "deeg", user: "deeg", password, ssl: false });
 const env = {
   ...process.env,
+  MUSICBRAINZ_USER_AGENT: "", MUSICBRAINZ_CACHE_TTL_SECONDS: "",
   AI_CREDENTIALS_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
   OPENAI_API_KEY: "test-only", OPENAI_MODEL: "test-model",
   GEMINI_API_KEY: "", GEMINI_MODEL: "",

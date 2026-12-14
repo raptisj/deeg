@@ -2,7 +2,7 @@
 
 A mobile-first, open-source music discovery PWA. Photograph an unfamiliar vinyl or CD cover, identify the album, understand its sound, save it for later and connect it to previous discoveries.
 
-Phase 3 adds AI provider settings, encrypted personal keys and hosted usage controls. Discover, history, bookmarks, album details and settings require a session. The music screens remain placeholders. Scanning, metadata verification and PWA support are planned.
+Phase 4 adds authenticated MusicBrainz search, internal release-group verification and listening search links. Discover, history, bookmarks, album details and settings require a session. The music screens remain placeholders. Scanning, the album experience and PWA support are planned.
 
 ## MVP
 
@@ -14,7 +14,7 @@ Next.js App Router / TypeScript / pnpm / Tailwind CSS / shadcn/ui / PostgreSQL /
 
 ## Local development
 
-See the [setup guide](docs/SETUP.md) for [keys and sign-in](docs/SETUP.md#keys-and-sign-in), [AI configuration](docs/SETUP.md#ai-providers), [psql commands](docs/SETUP.md#open-psql) and [troubleshooting](docs/SETUP.md#troubleshooting).
+See the [setup guide](docs/SETUP.md) for [keys and sign-in](docs/SETUP.md#keys-and-sign-in), [AI configuration](docs/SETUP.md#ai-providers), [MusicBrainz](docs/SETUP.md#musicbrainz), [psql commands](docs/SETUP.md#open-psql) and [troubleshooting](docs/SETUP.md#troubleshooting).
 
 Use Node.js 24.24.0 (see `.nvmrc`) and pnpm 12.29.0 (see `package.json`). With that Node version active, install pnpm if needed using `npm install --global pnpm@12.29.0`.
 
@@ -72,6 +72,7 @@ Keep Compose running for integration and browser tests. Each suite creates and r
 - [Architecture](docs/ARCHITECTURE.md)
 - [Database](docs/DATABASE.md)
 - [API](docs/API.md)
+- [Metadata and licensing](docs/METADATA.md)
 - [AI and similarity](docs/AI.md)
 - [Security](docs/SECURITY.md)
 - [Deployment](docs/DEPLOYMENT.md)

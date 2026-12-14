@@ -1,6 +1,6 @@
 # Local setup and command reference
 
-Run shell commands from the repository root, next to `compose.yaml`. See [first setup](#first-setup), [keys and sign-in](#keys-and-sign-in), [AI providers](#ai-providers), [psql](#open-psql), [checks](#checks) and [troubleshooting](#troubleshooting).
+Run shell commands from the repository root, next to `compose.yaml`. See [first setup](#first-setup), [keys and sign-in](#keys-and-sign-in), [AI providers](#ai-providers), [MusicBrainz](#musicbrainz), [psql](#open-psql), [checks](#checks) and [troubleshooting](#troubleshooting).
 
 ## Everyday commands
 
@@ -134,7 +134,29 @@ Keep `HOSTED_AI_ENABLED=false` until model benchmarks, spending limits and the p
 
 The bound must cover the most expensive permitted model and input/output combination. A provider invoice can exceed a poorly chosen bound. Unknown costs retain their full reservation for the UTC day. Verify availability and the displayed scan allowance under Settings after restart. See [AI billing](AI.md#phase-3-accounting) before enabling.
 
-Leave `MUSICBRAINZ_USER_AGENT` unset until the metadata phase.
+## MusicBrainz
+
+Use the public MusicBrainz API for the MVP. For qualifying non-commercial development and private beta use, **budget $0/month for MusicBrainz**. The [public API terms](https://musicbrainz.org/doc/MusicBrainz_API) allow free non-commercial access without an API key. We expect no paid contract or self-hosted MusicBrainz database to be necessary for that use.
+
+### Before a hosted launch
+
+- Confirm the intended hosted use with MetaBrainz. Its [supporter tiers](https://metabrainz.org/supporters/account-type) include a non-profit option starting at $0/month for open-source authors. Ask whether registration applies to public API access and register if appropriate. Hosted eligibility is still unconfirmed.
+- Revisit access terms before commercial use, even before earning revenue. MetaBrainz lists its [Bronze tier](https://metabrainz.org/supporters/tiers/2) for startups with public products from $100/month. This is a planning reference, not a quote for deeg.
+- Keep third-party artwork disabled until rights are cleared. The [CC0 license for core metadata](https://musicbrainz.org/doc/About/Data_License) permits commercial reuse of those facts. API access, supplementary data and [cover art](https://musicbrainz.org/doc/Cover_Art) have separate conditions. See the [licensing review](METADATA.md#access-and-licensing-review).
+
+### Capacity planning
+
+The [public rate limit](https://musicbrainz.org/doc/MusicBrainz_API/Rate_Limiting) averages one request per second per outbound IP, shared across users. Assuming one search and one verification lookup per uncached album, the theoretical ceiling is **30 albums per minute, 1,800 per hour or 43,200 per day**. These figures assume continuous traffic, no retries and exclusive use of the IP. They are not measured throughput. Slow responses and retries reduce capacity, and simultaneous requests can queue. Cache hits reduce outbound requests. Review [throttling and cache behavior](METADATA.md#limits-and-failure-behavior) before scaling.
+
+### Local configuration
+
+Leave both variables unset for offline tests.
+
+1. In `.env.local`, set `MUSICBRAINZ_USER_AGENT` to an application name and version followed by a monitored contact email or project URL in parentheses. For example, replace the placeholder contact in `MUSICBRAINZ_USER_AGENT="deeg/0.1 (contact@example.com)"` with a real contact. This string is sent to MusicBrainz. Never include a secret.
+2. Set `MUSICBRAINZ_CACHE_TTL_SECONDS` only when a freshness interval has been agreed. Use a positive whole number of seconds. An omitted or invalid interval disables reuse between completed requests. It does not erase stored albums.
+3. Restart `pnpm dev`. For an authorized live check, sign in and open [an example search](http://localhost:3000/api/albums/search?artist=Radiohead&title=Kid%20A) in the same browser. This sends a real search request when configured. Expect JSON with a `candidates` array. The search does not create an album.
+
+An anonymous request returns 401. Missing or invalid contact configuration returns 503 on a cache miss. Respect throttling and wait before retrying. Hosted access and third-party artwork remain pending separate review.
 
 When adding a key, environment variable or setup dependency, update this guide and [`.env.example`](../.env.example) together. Document where to obtain it, when it is required, how to verify it and whether a restart is needed. Use placeholders only.
 

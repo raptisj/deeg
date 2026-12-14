@@ -32,3 +32,9 @@ Live OAuth consent and actual email delivery require configured accounts and a s
 ## Phase 3 coverage
 
 Vitest runs the actual SDK request builders against mocked HTTP responses. Cases include malformed and oversized JSON, refusals, rate limits, invalid credentials, timeout cancellation and versioned provenance. Encryption tests cover nonce uniqueness, authenticated context, tampering and wrong keys. PostgreSQL tests exercise verified owners, concurrent credential validation and quota reservations, duplicate request IDs, cost reconciliation and BYOK failure. Playwright checks protected endpoints and saved AI settings on both layouts. The test wrapper overrides AI environment settings with fixtures. Default tests make no live AI requests.
+
+## Phase 4 coverage
+
+Metadata unit tests mock the HTTP boundary and use a fake clock for serialization, spacing, bounded retries and both Retry-After formats. Fixtures cover literal search escaping, malformed and empty results, partial dates, artist credits, duplicate MBIDs, provider failure and encoded listening searches.
+
+PostgreSQL integration tests exercise cache hits, owner-specific throttling, identity mismatches, concurrent verification, independent upserts, stale refreshes and preservation of existing data during outages. Playwright checks session enforcement, malformed parameters and missing provider configuration. The test wrapper clears MusicBrainz configuration to avoid live requests.

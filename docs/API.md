@@ -43,4 +43,12 @@ All six operations require a verified session. Mutations require the exact confi
 | PATCH `/api/settings` | Both fields required. Provider is `openai` or `gemini` and mode is `byok` or `hosted`. Returns the saved selection. |
 | GET `/api/usage` | `{limit, used, resetAt}` for the current UTC day. Limit is null when hosted usage is unavailable. |
 
-No generation endpoint is exposed. Scan, metadata and personal discovery contracts remain proposals.
+No generation endpoint is exposed. Scan, album details and personal discovery contracts remain proposals.
+
+## Phase 4 metadata search
+
+`GET /api/albums/search` requires a verified session. Supply either `q` or both `artist` and `title`. Each field accepts 1–200 trimmed characters. Duplicate, unknown, mixed and incomplete parameters return 400. The server derives the account from the session and sends only the search terms to MusicBrainz.
+
+A 200 response contains `{candidates: [{musicbrainzId, title, artist, firstReleaseDate}]}`. Results are deduplicated by release-group MBID. The date may be null or partial. No matches return an empty array. Responses are private and non-cacheable by browsers. Errors include a request ID and use the standard envelope. Expect 401 for a missing verified session, 429 for local limits, 502 for invalid provider data, 503 for unavailable configuration or service, and 504 for timeouts.
+
+Verification is internal. There is no public album creation, scan confirmation or album details endpoint in Phase 4.

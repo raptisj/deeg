@@ -1,3 +1,4 @@
+import { metadataScenarios } from "./metadata-scenarios";
 import { aiScenarios } from "./ai-scenarios";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, rmSync } from "node:fs";
@@ -145,3 +146,5 @@ aiScenarios(db, async () => {
   const { headers } = await login(email);
   return (await auth.api.getSession({ headers }))!.user;
 });
+
+metadataScenarios(db);

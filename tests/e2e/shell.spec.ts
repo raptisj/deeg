@@ -32,6 +32,20 @@ test.describe("verified account", () => {
     await expect(page).toHaveURL(/\/discover$/);
   });
 
+  test("metadata search validates the query and fails closed without a configured contact", async ({ page }) => {
+    for (const query of ["", "q=+", "q=one&q=two", "artist=one", "q=one&userId=other", "q=one&title=two"]) {
+      const response = await page.request.get("/api/albums/search?" + query);
+      expect(response.status()).toBe(400);
+      expect((await response.json()).error.code).toBe("INVALID_INPUT");
+    }
+    const response = await page.request.get("/api/albums/search?artist=A&title=B");
+    expect(response.status()).toBe(503);
+    expect(response.headers()["cache-control"]).toContain("no-store");
+    expect(await response.json()).toMatchObject({
+      requestId: response.headers()["x-request-id"], error: { code: "UNAVAILABLE", retryable: true },
+    });
+  });
+
   test("AI settings enforce origin and ownership and persist explicit billing selection", async ({ page }) => {
     await page.goto("/settings");
     const headers = { origin: new URL(page.url()).origin };
@@ -157,4 +171,10 @@ test("AI endpoints require authentication", async ({ request }) => {
     expect(response.status()).toBe(401);
     expect((await response.json()).error.code).toBe("UNAUTHORIZED");
   }
+});
+
+test("anonymous users cannot search metadata", async ({ request }) => {
+  const response = await request.get("/api/albums/search?q=test");
+  expect(response.status()).toBe(401);
+  expect((await response.json()).error.code).toBe("UNAUTHORIZED");
 });
