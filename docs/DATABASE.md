@@ -1,0 +1,30 @@
+# Database specification
+
+PostgreSQL with Drizzle ORM. Better Auth CLI generates its schema using the installed Drizzle adapter; do not manually define replacement auth tables. The four core tables are `user`, `session`, `account`, `verification`. Match actual generated ID types and names. Drizzle Kit handles all migrations. No plugin additions without review.
+
+## Proposed application schema (8 tables; 12 total including auth)
+
+All application IDs UUID; timestamps timestamptz UTC; user foreign keys use exact generated auth ID type. Columns below are logical contracts; refine SQL types/indexes during Phase 2.
+
+| Table | Columns and constraints |
+|---|---|
+| albums | id PK, musicbrainz_release_group_id unique not null, title, artist_credit, first_release_date nullable (preserve partial date precision), metadata jsonb, provenance jsonb, fetched_at, created_at, updated_at |
+| album_insights | id PK, album_id FK, summary, context nullable, genres/subgenres/moods/instrumentation/characteristics jsonb arrays, provider, model, prompt_version, created_at; unique album/provider/model/prompt version; select current valid version deterministically |
+| album_links | id PK, album_id FK, platform enum, url, link_type (direct/search), source, updated_at; unique album/platform |
+| scans | id PK, user_id FK, album_id nullable FK until verified, status, candidates jsonb nullable, error_code nullable, idempotency_key, created_at, updated_at, scanned_at nullable; unique user/idempotency_key |
+| bookmarks | id PK, user_id FK, album_id FK, saved_at; unique user/album |
+| ai_credentials | id PK, user_id FK, provider, ciphertext, nonce, auth_tag, key_version, created_at, updated_at; unique user/provider |
+| ai_usage | id PK, user_id FK, scan_id nullable FK, request_id unique, provider, model, billing_mode, operation, status, input/output token counts nullable, estimated_cost nullable numeric, currency, created_at; reserve hosted quota atomically before provider call |
+| user_settings | user_id PK/FK, preferred_provider, billing_mode, updated_at |
+
+## Rules
+
+- Scan statuses: pending, identifying, verifying, needs_confirmation, enriching, completed, failed. Verified album may remain attached when enrichment fails. Only confirmed scans appear in normal history; show incomplete enrichment explicitly. Multiple attempts/scan events allowed, retries of the same request are idempotent.
+- Index scans on user/scanned_at/id, bookmarks on user/saved_at/id, usage on user/billing_mode/created_at/status, insights on album/created_at. Enforce valid enums, nonnegative counters and FK constraints.
+- User deletion removes personal history, bookmarks, settings and credentials; usage retention/anonymization policy needs approval. Shared album metadata may remain subject to license. Removing a scan never removes bookmarks. Album deletion/reconciliation must not silently erase personal records.
+- Never store image bytes, plaintext keys or secrets in JSON fields. Persist minimal candidate data for confirmation and expire abandoned attempts according to an approved policy.
+- Use transactions for quota reservations, state transitions and uniqueness races; do not hold transaction open across provider calls. Prevent duplicate enrichment with concurrency coordination and recheck cache.
+
+## Migrations
+
+Generate auth schema using version-appropriate official CLI; review output. Generate and review Drizzle migrations, test on clean database and upgrade fixture, apply via explicit migration script. Never use destructive schema push in production. Back up before risky changes.

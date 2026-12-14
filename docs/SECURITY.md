@@ -1,0 +1,11 @@
+# Security and privacy
+
+- Better Auth with Google OAuth and email/password; generated core tables. Use supported session/cookie/CSRF/origin protections; HTTPS, secure cookies in production, trusted origins explicitly configured. Resend handles verification/reset; avoid account enumeration and abuse.
+- Authorize every request and scope reads/writes by session owner. Test cross-account access and ID guessing. Never trust a client user ID or provider choice without validation.
+- BYOK encryption: AES-256-GCM using 32-byte server secret, unique random nonce per encryption, authenticated context binding user/provider/key version, store ciphertext/tag/nonce/version only. Keep encryption key outside DB in encrypted deployment secrets; plan rotation and backups. Never return plaintext or include it in logs/errors. Delete credentials on user request. Hosted keys server-only.
+- Process photographs temporarily in memory; no persistent local file, object storage, DB blobs, analytics capture or service-worker cache. Validate actual format/size/dimensions, reject malformed or oversized inputs, strip EXIF via re-encoding where feasible, bound decompression and processing. Clear client reference on completion/exit. Provider-side retention is separate; disclose provider data handling and verify current terms before launch.
+- Rate-limit sign-in, scan, search and credential validation; atomic quota reservation and global spend ceiling; no automatic hosted fallback. Apply request timeouts, safe retry policy and outbound host restrictions.
+- Render model/external content as text, not trusted HTML; do not execute instructions from album images/metadata. Validate links and use safe external navigation. Do not fetch arbitrary user URLs.
+- Avoid caching private API responses/authenticated pages in service worker; cache only public static shell/assets. Clear sensitive local state on logout.
+- Minimize logs; request IDs, timing and safe error codes only. No raw photos, credentials, full provider payloads or session tokens. Define retention/deletion policy before beta. Support account deletion and privacy rights; validate handling of usage records.
+- Confirm MusicBrainz and artwork licensing, provider terms and privacy disclosures. Open-source code license is separate from data and art. No external compliance claims until reviewed.

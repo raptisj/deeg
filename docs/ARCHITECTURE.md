@@ -1,0 +1,53 @@
+# Architecture — approved baseline
+
+## Decisions
+
+Web/PWA, Next.js App Router with TypeScript, pnpm, Tailwind CSS and shadcn/ui. One modular monolith on DigitalOcean App Platform, Managed PostgreSQL, Frankfurt FRA1. Drizzle ORM and Drizzle Kit; Better Auth generated core tables and Google/email-password; Resend; Zod; Vitest and Playwright. Official `openai` and `@google/genai` SDKs, hybrid BYOK/hosted credentials; MusicBrainz verification; deterministic structured similarity. Cloud account sync; temporary photos only; AGPL-3.0. No Redis, vector DB, separate backend or permanent object storage.
+
+```mermaid
+flowchart TD
+  B[Browser PWA] --> N[Next.js server]
+  N --> A[Better Auth]
+  N --> S[Scan / album / bookmark services]
+  S --> D[(PostgreSQL via Drizzle)]
+  S --> M[MusicBrainz adapter]
+  S --> P[AI provider adapters]
+  P --> O[OpenAI]
+  P --> G[Gemini]
+  S --> R[Structured similarity]
+  A --> E[Resend / Google OAuth]
+  A --> D
+```
+
+## Layout
+
+```text
+src/app/(auth)/
+src/app/(dashboard)/{discover,history,bookmarks,albums/[id],settings}/
+src/app/api/{auth/[...all],scans,albums,bookmarks,providers,usage}/
+src/components/ui/
+src/features/{scanner,discovery,history,bookmarks,settings}/
+src/server/{ai,metadata,services,repositories,similarity}/
+src/db/schema/auth.ts
+src/db/schema/                 # application table modules
+src/lib/{auth,auth-client,encryption}.ts
+drizzle/
+public/
+tests/
+.do/app.yaml
+.github/workflows/
+```
+
+Route handlers validate requests and authorize sessions; services orchestrate; repositories own DB access; providers own external requests. Server modules must not enter client bundles. Use Node runtime for DB/crypto/image requests. Share Zod contracts where useful.
+
+## Scan execution
+
+Initial proposal: bounded synchronous requests with persisted scan state, no background worker. POST scan creates attempt, identifies from compressed image, searches MusicBrainz; return candidates if uncertain; confirm endpoint continues without needing photo. Persist verified album and enrich separately. If an external timeout occurs, return recoverable state and permit retry. Do not claim background completion. Set explicit request timeout and upload limits based on App Platform constraints. Use idempotency and transactional state transitions. Browser retains image only in memory while needed. Cached insights may avoid enrichment but initial recognition generally costs AI.
+
+## Metadata and cache
+
+Canonical entity is MusicBrainz release group, not pressing. Query local cache first when identity is sufficiently specific; otherwise verify via MusicBrainz. Deduplicate by release-group MBID. Keep provenance and freshness. Respect standard one-request-per-second limit globally; initially single instance, serialize external calls and use cache; before scaling implement shared PostgreSQL coordination or approved alternative. Do not block transactions during external HTTP requests. Respect Retry-After and bounded retries. Review commercial/open-source eligibility, supplementary data licenses and artwork rights before launch. Direct streaming links only if known/verified; search URLs otherwise. No Spotify metadata sent to AI.
+
+## Decisions not yet approved or validated
+
+Exact dependency/model versions, hosted quota and budget, similarity thresholds, upload limits, cache expiry, artwork source/rights, MusicBrainz access eligibility, domain and branding. Propose defaults and get approval where significant. Benchmark before public deployment.
