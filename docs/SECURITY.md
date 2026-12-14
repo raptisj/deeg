@@ -23,3 +23,11 @@ Better Auth uses in-memory rate limiting on the single instance. No forwarded IP
 Credential writes require a verified session and exact application origin. The server validates the chosen provider and key before replacing the owner's encrypted row. Each write generates a fresh 96-bit nonce for AES-256-GCM. Authenticated data binds the user ID, provider and key version. The database holds Base64 ciphertext, nonce and 128-bit tag with version 1. Missing keys, altered rows and unsupported versions fail closed. Five validation attempts per owner are allowed in a rolling minute, including failures.
 
 Keep the independent 32-byte encryption secret in encrypted server configuration. Before rotating, retain the old secret securely, implement version-aware decryption for both versions, re-encrypt each row with a new nonce and version, verify recovery, then retire the previous version according to backup policy. Automated rotation is pending. Replacing the sole configured secret today makes existing keys unusable.
+
+## Scan privacy
+
+The browser prepares an in-memory JPEG before submission, clears the file input and releases the compressed copy on completion, when only metadata is required, on discard or on exit. The server bounds multipart reads, checks file signatures and declared types, limits decoded pixels and re-encodes with Sharp using orientation correction and metadata stripping. Only the re-encoded image is eligible for the selected AI provider. MusicBrainz receives text queries and release-group IDs.
+
+No photo, filename, EXIF data, raw provider payload or credential is stored with a scan. The server releases temporary buffers after processing. An application deadline cannot retract an external request already sent. Check provider retention and terms before any hosted launch. Upstream proxies must disable persistent request-body logging and disk buffering of uploads. Set corresponding request limits at the edge.
+
+Abandoned scan retention remains undecided. The application stores candidate information for recovery and drops recognition hints and alternate matches on completion. No automatic deletion period has been introduced.

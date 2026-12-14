@@ -4,11 +4,11 @@ JSON responses except multipart scan input. All application endpoints require Be
 
 | Method | Path | Contract |
 |---|---|---|
-| POST | /api/scans | multipart image + idempotency key; selected provider/mode from settings or validated override; return scan status, candidates or album ID |
+| POST | /api/scans | multipart image + idempotency key; selected provider/mode from settings; return scan status, candidates or album ID |
 | GET | /api/scans | cursor, limit, q; user's confirmed history |
 | GET | /api/scans/:id | own attempt status, candidates, album and safe error |
-| POST | /api/scans/:id/confirm | selected candidate MBID; verify candidate or independently validate manual choice; enrich and complete |
-| POST | /api/scans/:id/retry | retry recoverable enrichment/verification; new image required if recognition must rerun |
+| POST | /api/scans/:id/confirm | selected candidate MBID; verify candidate or independently validate manual choice and complete |
+| POST | /api/scans/:id/retry | retry verification or resubmit image if recognition must rerun |
 | DELETE | /api/scans/:id | delete own scan only; 204 |
 | GET | /api/albums/search | artist/title or q; rate-limited MusicBrainz candidates |
 | GET | /api/albums/:id | verified metadata, provenance, labeled insights and listening links |
@@ -43,7 +43,7 @@ All six operations require a verified session. Mutations require the exact confi
 | PATCH `/api/settings` | Both fields required. Provider is `openai` or `gemini` and mode is `byok` or `hosted`. Returns the saved selection. |
 | GET `/api/usage` | `{limit, used, resetAt}` for the current UTC day. Limit is null when hosted usage is unavailable. |
 
-No generation endpoint is exposed. Scan, album details and personal discovery contracts remain proposals.
+No general-purpose generation endpoint is exposed. Album details and personal discovery contracts remain proposals.
 
 ## Phase 4 metadata search
 
@@ -51,4 +51,19 @@ No generation endpoint is exposed. Scan, album details and personal discovery co
 
 A 200 response contains `{candidates: [{musicbrainzId, title, artist, firstReleaseDate}]}`. Results are deduplicated by release-group MBID. The date may be null or partial. No matches return an empty array. Responses are private and non-cacheable by browsers. Errors include a request ID and use the standard envelope. Expect 401 for a missing verified session, 429 for local limits, 502 for invalid provider data, 503 for unavailable configuration or service, and 504 for timeouts.
 
-Verification is internal. There is no public album creation, scan confirmation or album details endpoint in Phase 4.
+Verification is internal to the scan service. There is no direct album creation or album details endpoint.
+
+## Phase 5 scanning
+
+The four operations below require a verified session. The server scopes every attempt to that account, rejects extra multipart or confirmation fields, checks the exact configured Origin on POST and permits ten POST attempts per account per rolling minute on the single server. A missing or foreign scan returns 404. Responses use private no-store headers and a request ID.
+
+| Operation | Input | Result |
+| --- | --- | --- |
+| POST `/api/scans` | UUID `Idempotency-Key` header and multipart form with exactly one `image` file | 201 for a new successful attempt. Reuse the key for transport retries of the same cover. A replay returns current state without dispatching identification again. |
+| GET `/api/scans/:id` | Attempt UUID | Current state. An interrupted attempt past its deadline becomes a recoverable failure on access. |
+| POST `/api/scans/:id/confirm` | JSON `{musicbrainzId}` or `{musicbrainzId, query}` | The ID must be among the saved choices or the results of an independent server search for the manual query. The server verifies the selected identity before saving. |
+| POST `/api/scans/:id/retry` | Set `Idempotency-Key` to the failed attempt's current `revision`. Send a multipart image only for an image retry. | A metadata retry resumes catalog search or verification. A recognition retry incurs a new AI attempt. A consumed revision returns current state or a concurrent transition conflict. |
+
+A scan response contains `id`, `revision`, `status`, `albumId`, `candidates`, `verified`, `retry` and `error`. The two metadata fields contain only MusicBrainz facts. AI hints are private to the server. The retry value is `image`, `metadata` or null. Failed operations after attempt creation include the scan state alongside the safe error and request ID. Invalid uploads fail before recognition. Poll the status endpoint after an interrupted request if the ID is known.
+
+Identification with no suggestions returns `needs_confirmation` and an empty list for manual search. Automatic selection requires a single high-confidence suggestion, one catalog result, matching artist and title and a matching year when the suggestion supplied one. Every selection still passes through MusicBrainz verification. Completion records the verified album ID and timestamp. This phase does not implement enrichment, scan listing or deletion.

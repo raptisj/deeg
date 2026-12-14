@@ -1,0 +1,150 @@
+import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { expect, test, vi } from "vitest";
+import { user } from "../../src/db/schema/auth";
+import { aiService } from "../../src/server/services/ai";
+import { readAIConfig } from "../../src/server/ai/config";
+import { aiUsage, scans } from "../../src/db/schema/app";
+import { AIError } from "../../src/server/ai/errors";
+import { MetadataError } from "../../src/server/metadata/contracts";
+import { metadataRepository } from "../../src/server/repositories/metadata";
+import { view } from "../../src/server/repositories/scans";
+import { metadataService } from "../../src/server/services/metadata";
+import { scanService } from "../../src/server/services/scans";
+
+const hint = { artist: "Example", title: "Test", confidence: "high", year: 2001 };
+const image = () => ({ bytes: new Uint8Array([11, 12, 13]), mimeType: "image/jpeg" as const });
+const deadline = () => Date.now() + 30000;
+
+export function scanScenarios(db: NodePgDatabase) {
+  async function setup() {
+    const owner = { id: randomUUID() };
+    await db.insert(user).values({ ...owner, name: "Test", email: owner.id + "@example.com" });
+    const match = { artist: hint.artist, title: hint.title, musicbrainzId: randomUUID(), firstReleaseDate: "2001" };
+    const execute = vi.fn().mockResolvedValue({ data: { candidates: [hint] } });
+    const search = vi.fn().mockResolvedValue([match]);
+    const lookup = vi.fn().mockResolvedValue(match);
+    const metadata = metadataService(metadataRepository(db), { search, lookup }, 0);
+    const service = scanService(db, owner, { execute }, metadata);
+    return { service, execute, search, lookup, match, owner, metadata };
+  }
+
+  test("a real BYOK reservation records identification exactly once with no enrichment", async () => {
+    const { owner, metadata } = await setup();
+    const identifyAlbum = vi.fn().mockResolvedValue({
+      data: { candidates: [hint] }, provider: "openai", model: "fixture",
+      promptVersion: "identify_v1", usage: { inputTokens: 7, outputTokens: 5 },
+    });
+    const enrichAlbum = vi.fn();
+    const ai = aiService(db, owner, readAIConfig(process.env), () => ({
+      validateCredentials: async () => true, identifyAlbum, enrichAlbum,
+    }));
+    await ai.save({ provider: "openai", apiKey: randomUUID() });
+    await ai.configure({ preferredProvider: "openai", billingMode: "byok" });
+    const service = scanService(db, owner, ai, metadata);
+    const key = randomUUID();
+    const { row } = await service.start(key, image(), deadline());
+    expect(row.status).toBe("completed");
+    await service.start(key, image(), deadline());
+    const usage = await db.select().from(aiUsage).where(eq(aiUsage.scanId, row.id));
+    expect(usage).toMatchObject([{ operation: "identify", status: "succeeded", billingMode: "byok", inputTokens: 7 }]);
+    expect(identifyAlbum).toHaveBeenCalledTimes(1);
+    expect(enrichAlbum).not.toHaveBeenCalled();
+  });
+
+  test("clear recognition requires verification, persists one completed scan and supports repeat scans", async () => {
+    const { service, execute, lookup, match } = await setup();
+    const key = randomUUID();
+    const attempts = await Promise.all([service.start(key, image(), deadline()), service.start(key, image(), deadline())]);
+    expect(attempts[0].row.id).toBe(attempts[1].row.id);
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(lookup).toHaveBeenCalledWith(match.musicbrainzId);
+    const completed = await service.read(attempts[0].row.id);
+    expect(view(completed)).toMatchObject({ status: "completed", verified: match, candidates: [] });
+    const [stored] = await db.select().from(scans).where(eq(scans.id, completed.id));
+    expect(stored.scannedAt).toBeInstanceOf(Date);
+    expect(Object.keys(stored.candidates as object).sort()).toEqual(["hints", "matches", "revision", "selected"]);
+    expect(execute.mock.calls[0][0].input.bytes.every((b: number) => b === 0)).toBe(true);
+    const repeat = await service.start(randomUUID(), image(), deadline());
+    expect(repeat.row.id).not.toBe(completed.id);
+    expect(repeat.row.albumId).toBe(completed.albumId);
+  });
+
+  test("uncertain or conflicting suggestions require a real selection and enforce owner isolation", async () => {
+    const { service, execute, match, lookup } = await setup();
+    execute.mockResolvedValueOnce({ data: { candidates: [{ ...hint, confidence: "low" }] } });
+    const { row } = await service.start(randomUUID(), image(), deadline());
+    expect(row.status).toBe("needs_confirmation");
+    expect(lookup).not.toHaveBeenCalled();
+    const choice = { musicbrainzId: match.musicbrainzId };
+    const other = (await setup()).service;
+    await expect(other.read(row.id)).rejects.toMatchObject({ status: 404 });
+    await expect(other.confirm(row.id, choice, deadline())).rejects.toMatchObject({ status: 404 });
+    await expect(other.retry(row.id, row.revision, deadline(), image())).rejects.toMatchObject({ status: 404 });
+    await expect(service.confirm(row.id, { musicbrainzId: randomUUID() }, deadline())).rejects.toMatchObject({ status: 400 });
+    const confirmed = await service.confirm(row.id, choice, deadline());
+    expect(confirmed.status).toBe("completed");
+    expect(await service.confirm(row.id, choice, deadline())).toEqual(confirmed);
+    await expect(service.confirm(row.id, { musicbrainzId: randomUUID() }, deadline())).rejects.toMatchObject({ status: 409 });
+    expect(lookup).toHaveBeenCalledTimes(1);
+  });
+
+  test("unknown cover supports manual correction and independently checks the manual MBID", async () => {
+    const { service, execute, match } = await setup();
+    execute.mockResolvedValueOnce({ data: { candidates: [] } });
+    const { row } = await service.start(randomUUID(), image(), deadline());
+    expect(view(row)).toMatchObject({ status: "needs_confirmation", candidates: [] });
+    const query = "Test";
+    await expect(service.confirm(row.id, { query, musicbrainzId: randomUUID() }, deadline())).rejects.toMatchObject({ status: 400 });
+    const done = await service.confirm(row.id, { query, musicbrainzId: match.musicbrainzId }, deadline());
+    expect(done.status).toBe("completed");
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
+
+  test("multiple catalog results never silently choose the first candidate", async () => {
+    const { service, search, lookup, match } = await setup();
+    search.mockResolvedValueOnce([match, { ...match, musicbrainzId: randomUUID() }]);
+    const { row } = await service.start(randomUUID(), image(), deadline());
+    expect(view(row).candidates).toHaveLength(2);
+    expect(lookup).not.toHaveBeenCalled();
+  });
+
+  test("failed recognition retries only with image and replaying the revision cannot charge twice", async () => {
+    const { service, execute } = await setup();
+    execute.mockRejectedValueOnce(new AIError("TIMEOUT"));
+    const { row } = await service.start(randomUUID(), image(), deadline());
+    expect(view(row)).toMatchObject({ status: "failed", retry: "image", error: { code: "AI_TIMEOUT" } });
+    await expect(service.retry(row.id, row.revision, deadline())).rejects.toMatchObject({ status: 400 });
+    const retry = () => service.retry(row.id, row.revision, deadline(), image());
+    await Promise.allSettled([retry(), retry()]);
+    expect((await retry()).status).toBe("completed");
+    expect(execute).toHaveBeenCalledTimes(2);
+  });
+
+  test("catalog search and lookup failures retry without a photo or new AI charge", async () => {
+    const { service, execute, search, lookup } = await setup();
+    search.mockRejectedValueOnce(new MetadataError("TIMEOUT"));
+    lookup.mockRejectedValueOnce(new MetadataError("UNAVAILABLE"));
+    const { row } = await service.start(randomUUID(), image(), deadline());
+    expect(view(row).retry).toBe("metadata");
+    const result = await service.retry(row.id, row.revision, deadline());
+    expect(view(result)).toMatchObject({ retry: "metadata", error: { code: "METADATA_UNAVAILABLE" } });
+    const done = await service.retry(row.id, result.revision, deadline());
+    expect(done.status).toBe("completed");
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(search).toHaveBeenCalledTimes(2);
+  });
+
+  test("malformed results and timeouts cannot write an album or raw failure details", async () => {
+    const { service, execute, lookup } = await setup();
+    execute.mockResolvedValueOnce({ data: { candidates: [{ ...hint, raw: "sensitive" }] } });
+    const { row } = await service.start(randomUUID(), image(), deadline());
+    expect(row.status).toBe("failed");
+    expect(JSON.stringify(row)).not.toContain("sensitive");
+    execute.mockImplementationOnce(() => new Promise(() => {}));
+    const timed = await service.retry(row.id, row.revision, Date.now() + 50, image());
+    expect(view(timed).error?.code).toBe("TIMEOUT");
+    expect(lookup).not.toHaveBeenCalled();
+  });
+}

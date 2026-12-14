@@ -32,7 +32,7 @@ The server-only factory in `src/server/ai/providers.ts` uses OpenAI Responses an
 
 Key validation retrieves metadata for the configured model. It does not generate content or prove the model will support a future image request. Provider permissions, quotas and terms still apply. See [setup](SETUP.md#ai-providers).
 
-Only settings, credential management and usage are exposed through HTTP. The internal execution service requires an owned scan, a unique request ID and a saved billing selection. Future callers must supply already validated, stripped image bytes or verified release-group fields. This phase has no upload route, metadata requests, scan pipeline or album enrichment workflow.
+The scan service invokes identification only after validating and re-encoding a cover. The internal execution service requires an owned scan, a unique request ID and a saved billing selection. It caps the provider timeout at the remaining scan deadline. Phase 5 does not invoke enrichment.
 
 ## Phase 3 accounting
 

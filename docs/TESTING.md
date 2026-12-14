@@ -38,3 +38,9 @@ Vitest runs the actual SDK request builders against mocked HTTP responses. Cases
 Metadata unit tests mock the HTTP boundary and use a fake clock for serialization, spacing, bounded retries and both Retry-After formats. Fixtures cover literal search escaping, malformed and empty results, partial dates, artist credits, duplicate MBIDs, provider failure and encoded listening searches.
 
 PostgreSQL integration tests exercise cache hits, owner-specific throttling, identity mismatches, concurrent verification, independent upserts, stale refreshes and preservation of existing data during outages. Playwright checks session enforcement, malformed parameters and missing provider configuration. The test wrapper clears MusicBrainz configuration to avoid live requests.
+
+## Phase 5 coverage
+
+Unit tests exercise JPEG, PNG and WebP decoding, metadata removal, malformed files, size and pixel limits, stream bounds, deadlines and production configuration. PostgreSQL tests cover owner isolation, idempotency, exact and ambiguous matches, manual selection, failures, retries and usage accounting with mocked providers.
+
+Chromium tests on both layouts submit a synthetic image through the real upload and retry routes with an unconfigured AI account. Manual search and confirmation responses are intercepted for the browser flow. Integration tests exercise the server confirmation logic separately. Physical camera capture, operating-system photo pickers and live provider recognition still need authorized device testing.

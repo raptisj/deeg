@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { testAuth } from "../test-auth";
@@ -80,7 +81,41 @@ test.describe("verified account", () => {
   test("root opens Discover and primary navigation fits the screen", async ({ page }) => {
     await page.goto("/");
     await expect(page).toHaveURL(/\/discover$/);
-    await expect(page.getByRole("button", { name: /scanning/i })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Take photo" })).toBeVisible();
+    await expect(page.getByLabel("Camera image")).toHaveAttribute("capture", "environment");
+    await expect(page.getByLabel("Gallery image")).not.toHaveAttribute("capture");
+    const buffer = await sharp({ create: { width: 48, height: 48, channels: 3, background: "blue" } }).png().toBuffer();
+    const file = { name: "fixture.png", mimeType: "image/png", buffer };
+    const headers = { origin: new URL(page.url()).origin, "Idempotency-Key": randomUUID() };
+    expect((await page.request.post("/api/scans", {
+      headers: { ...headers, origin: "https://example.invalid" }, multipart: { image: file },
+    })).status()).toBe(403);
+    expect((await page.request.post("/api/scans", {
+      headers, multipart: { image: { ...file, mimeType: "image/jpeg" } },
+    })).status()).toBe(400);
+    await page.getByLabel("Gallery image").setInputFiles(file);
+    const started = page.waitForResponse((response) => response.url().endsWith("/api/scans"));
+    await page.getByRole("button", { name: "Scan cover" }).click();
+    const result = await (await started).json();
+    expect(result).toMatchObject({ status: "failed", error: { code: "AI_NOT_CONFIGURED" } });
+    expect((await page.request.get("/api/scans/" + result.id)).status()).toBe(200);
+    const retry = page.waitForResponse((response) => response.url().endsWith("/retry"));
+    await page.getByRole("button", { name: /Retry recognition/ }).click();
+    expect((await (await retry).json()).id).toBe(result.id);
+    const item = { musicbrainzId: randomUUID(), artist: "Example", title: "Test", firstReleaseDate: "1971" };
+    await page.route("**/api/albums/search?*", (route) => route.fulfill({ json: { candidates: [item] } }));
+    await page.route("**/api/scans/*/confirm", (route) => {
+      expect(route.request().postDataJSON()).toEqual({ query: "Test", musicbrainzId: item.musicbrainzId });
+      return route.fulfill({ json: {
+        ...result, status: "completed", verified: item, albumId: randomUUID(), error: null, retry: null,
+      } });
+    });
+    await page.getByLabel("Search by artist or album").fill("Test");
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await page.getByRole("button", { name: /Test.*Example/ }).click();
+    await expect(page.getByText("Scan saved")).toBeVisible();
+    await page.getByRole("button", { name: "Scan another cover" }).click();
+    await expect(page.getByRole("button", { name: "Take photo" })).toBeVisible();
     const nav = page.getByRole("navigation", { name: "Primary" });
     for (const name of ["History", "Bookmarks", "Discover"]) {
       const link = nav.getByRole("link", { name });
@@ -97,6 +132,10 @@ test.describe("verified account", () => {
     await page.keyboard.press("Tab");
     await expect(page.getByText("Skip to content")).toBeFocused();
     await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Take photo" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Choose image" })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(page.getByText("View history")).toBeFocused();
     await page.getByRole("link", { name: "Settings" }).press("Enter");
@@ -177,4 +216,13 @@ test("anonymous users cannot search metadata", async ({ request }) => {
   const response = await request.get("/api/albums/search?q=test");
   expect(response.status()).toBe(401);
   expect((await response.json()).error.code).toBe("UNAUTHORIZED");
+});
+
+test("scan endpoints reject anonymous requests before parsing any input", async ({ request }) => {
+  const path = "/api/scans/" + randomUUID();
+  for (const [method, url] of [["POST", "/api/scans"], ["GET", path], ["POST", path + "/confirm"], ["POST", path + "/retry"]]) {
+    const response = await request.fetch(url, { method });
+    expect(response.status()).toBe(401);
+    expect(response.headers()["cache-control"]).toContain("no-store");
+  }
 });

@@ -42,3 +42,9 @@ The composite usage-to-scan reference enforces matching owners. A future scan de
 ## Phase 3 migration
 
 `0002_hosted_reservation.sql` adds nullable `ai_usage.reserved_cost` with a positive finite amount check. The table count stays at 12. Existing usage remains intact. Hosted calls reserve a decimal USD amount before dispatch. The separate `estimated_cost` stays null when pricing is unknown. A legacy hosted row missing both amounts blocks further reservations for its UTC day as a precaution. See [accounting](AI.md#phase-3-accounting).
+
+## Phase 5 scan state
+
+The existing `scans` table holds the current stage, safe failure code, album reference and confirmation timestamp. The candidate JSON contains a revision UUID and the stage-specific retry information, including limited recognition hints, catalog choices or a selected identity. The endpoint never returns the recognition hints. Completed scans keep the verified selection and stable album ID.
+
+The owner and idempotency key uniquely identify the initial submission. Each transition checks the owner, scan ID, prior status and revision in one conditional update. Concurrent requests cannot both claim the same revision. Remote work runs outside transactions. Retries reuse the scan ID but use a fresh AI request ID only when identification runs again. A new intentional scan of the same album uses a new idempotency key.

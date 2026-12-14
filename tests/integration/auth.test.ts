@@ -1,3 +1,4 @@
+import { scanScenarios } from "./scan-scenarios";
 import { metadataScenarios } from "./metadata-scenarios";
 import { aiScenarios } from "./ai-scenarios";
 import { randomUUID } from "node:crypto";
@@ -148,3 +149,4 @@ aiScenarios(db, async () => {
 });
 
 metadataScenarios(db);
+scanScenarios(db);

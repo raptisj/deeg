@@ -88,7 +88,7 @@ export function aiService(db: NodePgDatabase, owner: { id: string }, config: AIC
     async remove(name: unknown) {
       await repo.remove(validate(provider, name));
     },
-    async execute(input: z.infer<typeof operation>) {
+    async execute(input: z.infer<typeof operation>, deadline?: number) {
       const task = validate(operation, input);
       const { preferredProvider: name, billingMode } = await repo.settings();
       if (!name || !billingMode) throw new AIError("NOT_CONFIGURED");
@@ -98,7 +98,10 @@ export function aiService(db: NodePgDatabase, owner: { id: string }, config: AIC
         requestId: task.requestId, scanId: task.scanId, operation: task.operation,
         billingMode, provider: name, model,
       }, async () => {
-        const client = factory(name, model, key, config.timeout!);
+        // A slow reservation must not dispatch a new paid request after the scan expires.
+        const remaining = deadline === undefined ? config.timeout! : Math.min(config.timeout!, deadline - Date.now());
+        if (remaining <= 0) throw new AIError("TIMEOUT");
+        const client = factory(name, model, key, remaining);
         return task.operation === "identify" ? client.identifyAlbum(task.input) : client.enrichAlbum(task.input);
       });
     },

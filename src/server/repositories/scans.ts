@@ -1,0 +1,72 @@
+import "server-only";
+import { randomUUID } from "node:crypto";
+import { and, eq, sql } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { z } from "zod";
+import { scans } from "../../db/schema/app";
+import { problem, scanView } from "../../lib/scans";
+import { identification } from "../ai/contracts";
+import { candidate } from "../metadata/contracts";
+import { ScanError } from "../scanner/errors";
+import { ownedBy } from "./ownership";
+
+const progress = z.object({
+  revision: z.uuid(),
+  hints: identification.shape.candidates.default([]),
+  matches: z.array(candidate).max(50).default([]),
+  selected: candidate.optional(),
+  failure: z.object({ status: z.int(), error: problem }).optional(),
+  deadline: z.number().optional(),
+});
+type Progress = z.input<typeof progress>;
+type Row = typeof scans.$inferSelect;
+function unpack(row: Row) {
+  const state = progress.safeParse(row.candidates);
+  if (!state.success) throw new ScanError("CONFLICT");
+  return { id: row.id, albumId: row.albumId, status: row.status, ...state.data };
+}
+export type Attempt = ReturnType<typeof unpack>;
+
+export function view(row: Attempt) {
+  const retry = row.status !== "failed" ? null :
+    row.selected || row.hints.length ? "metadata" : "image";
+  return scanView.parse({
+    id: row.id, status: row.status, revision: row.revision, albumId: row.albumId,
+    candidates: row.matches, verified: row.albumId ? row.selected : null,
+    error: row.failure?.error ?? null, retry,
+  });
+}
+
+export function scanRepository(db: NodePgDatabase, owner: { id: string }) {
+  const userId = owner.id;
+  const scope = ownedBy(owner);
+  return {
+    async create(idempotencyKey: string, deadline: number) {
+      const [created] = await db.insert(scans).values({
+        userId, idempotencyKey, status: "identifying", candidates: { revision: randomUUID(), deadline },
+      }).onConflictDoNothing({ target: [scans.userId, scans.idempotencyKey] }).returning();
+      if (created) return { created: true, row: unpack(created) };
+      const [existing] = await db.select().from(scans).where(and(eq(scans.userId, userId), eq(scans.idempotencyKey, idempotencyKey)));
+      if (!existing) throw new ScanError("CONFLICT");
+      return { created: false, row: unpack(existing) };
+    },
+    async read(id: string) {
+      const [row] = await db.select().from(scans).where(scope.record(scans, id));
+      if (!row) throw new ScanError("NOT_FOUND");
+      return unpack(row);
+    },
+    // One writer can consume this revision. Provider calls never run inside transactions.
+    async move(row: Attempt, status: Row["status"], data: Omit<Progress, "revision">, albumId?: string) {
+      const next = progress.parse({ ...data, revision: randomUUID() });
+      const [updated] = await db.update(scans).set({
+        status, candidates: next, errorCode: next.failure?.error.code ?? null,
+        ...(albumId && { albumId, scannedAt: new Date() }),
+      }).where(and(
+        scope.record(scans, row.id), eq(scans.status, row.status),
+        sql`${scans.candidates}->>'revision' = ${row.revision}`,
+      )).returning();
+      if (!updated) throw new ScanError("CONFLICT");
+      return unpack(updated);
+    },
+  };
+}

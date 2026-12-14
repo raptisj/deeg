@@ -1,6 +1,6 @@
 # Local setup and command reference
 
-Run shell commands from the repository root, next to `compose.yaml`. See [first setup](#first-setup), [keys and sign-in](#keys-and-sign-in), [AI providers](#ai-providers), [MusicBrainz](#musicbrainz), [psql](#open-psql), [checks](#checks) and [troubleshooting](#troubleshooting).
+Run shell commands from the repository root, next to `compose.yaml`. See [first setup](#first-setup), [keys and sign-in](#keys-and-sign-in), [AI providers](#ai-providers), [MusicBrainz](#musicbrainz), [scanning](#record-scanning), [psql](#open-psql), [checks](#checks) and [troubleshooting](#troubleshooting).
 
 ## Everyday commands
 
@@ -96,7 +96,7 @@ RESEND_FROM=accounts@your-domain.example
 
 ## AI providers
 
-Phase 3 adds AI settings and internal adapters. You can run the app and tests with **no live AI keys**. Models, provider timeout and hosted limits have no built-in deployment values. Leave them unset until approved. Scanning is still unavailable.
+Phase 3 adds AI settings and internal adapters. You can run the app and tests with **no live AI keys**. Models, provider timeout and hosted limits have no built-in deployment values. Leave them unset until approved. Live recognition requires a configured provider and selected billing method.
 
 ### Upgrading from Phase 2
 
@@ -159,6 +159,28 @@ Leave both variables unset for offline tests.
 An anonymous request returns 401. Missing or invalid contact configuration returns 503 on a cache miss. Respect throttling and wait before retrying. Hosted access and third-party artwork remain pending separate review.
 
 When adding a key, environment variable or setup dependency, update this guide and [`.env.example`](../.env.example) together. Document where to obtain it, when it is required, how to verify it and whether a restart is needed. Use placeholders only.
+
+## Record scanning
+
+Start PostgreSQL, apply the existing migrations and run `pnpm install --frozen-lockfile` to install the pinned Sharp image processor. Phase 5 uses the existing tables. The automated test suites use synthetic images and mocked providers.
+
+1. Configure [sign-in](#keys-and-sign-in), [an AI provider](#ai-providers) and [MusicBrainz](#musicbrainz). Sign in and select a provider and billing mode in Settings. Manual catalog searches require MusicBrainz but no new AI call.
+2. Run `pnpm dev` and open [Discover](http://localhost:3000/discover). On a phone, use a reachable HTTPS origin and update the auth origin and Google callback accordingly. Phone localhost refers to the phone.
+3. Choose **Take photo** or **Choose image**. Camera capture is a browser hint and may open a file chooser. Use a still JPEG, PNG or WebP for reliable gallery support. The browser prepares a JPEG locally. **Scan cover** submits it. Only use images you can share with your selected provider.
+4. A single high-confidence exact match still needs a successful MusicBrainz lookup. Otherwise select a candidate or search by artist and title. **Scan saved** means the release group was verified and linked to your scan. Album insights and history management come later.
+
+### Image limits
+
+The following values are approved for local development only. No configuration is needed for `pnpm dev`. For a production build, including `pnpm start`, explicitly set all four positive integers before starting the server. Missing or invalid production settings disable scanning. Approve deployment values against platform request limits, image-processing memory and hosted cost estimates before launch.
+
+| Setting | Development value | Meaning |
+| --- | ---: | --- |
+| `SCAN_MAX_BYTES` | 5242880 | 5 MiB maximum file size after browser compression and after server encoding. Multipart framing has a separate 16 KiB allowance. |
+| `SCAN_MAX_PIXELS` | 16000000 | Maximum decoded pixel count for the submitted image |
+| `SCAN_MAX_EDGE` | 1600 | Maximum long edge after resizing in pixels |
+| `SCAN_TIMEOUT_MS` | 30000 | Processing deadline per scan mutation in milliseconds. The separate AI timeout can be shorter. |
+
+Restart Next.js after changes. If a browser cannot decode an original photo, export a smaller JPEG and select it. For recognition failures the browser keeps a compressed copy in memory for an explicit retry. This resends the image and may incur another charge. A MusicBrainz retry reuses saved candidate information without an image or another AI call. Discarding the cover clears the local copy. It cannot reverse a request already sent. See [scan API](API.md#phase-5-scanning) and [photo handling](SECURITY.md#scan-privacy).
 
 ## Open psql
 
