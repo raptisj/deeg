@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-background: #f8f7f2;
+  --color-foreground: #20211f;
+  --color-card: #fffefa;
+  --color-card-foreground: var(--color-foreground);
+  --color-muted-foreground: #62635e;
+  --color-border: #deded5;
+  --color-primary: #20211f;
+  --color-primary-foreground: #fffefa;
+  --color-accent: #ff714b;
+}
+
+@layer base {
+  * { @apply border-border; }
+  body { @apply bg-background text-foreground font-sans; }
+  :focus-visible { @apply outline-3 outline-offset-4 outline-blue-700; }
+  h1 { @apply text-4xl font-bold tracking-tight sm:text-5xl; }
+}
+
+.vinyl {
+  background:
+    radial-gradient(circle, #f8f7f2 2%, #fe6942 2% 25%, transparent 25%),
+    conic-gradient(from 25deg, transparent, #ffffff35, transparent 25% 50%, #ffffff35, transparent 75%),
+    repeating-radial-gradient(#171715 0 2px, #33332f 3px 4px);
+}

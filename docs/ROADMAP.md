@@ -1,13 +1,15 @@
 # Implementation roadmap
 
-All tasks are pending. Implement one phase at a time; review, run checks, then update this file. No application code is included in this documentation package.
+Phase 1 is implemented and verified locally. Phase 2 and later phases are pending.
 
 ## Phase 1 — Foundation
-- [ ] Inspect existing repository, preserve existing work, pin supported Node/pnpm and dependency versions.
-- [ ] Initialize Next.js App Router/TypeScript, Tailwind and shadcn/ui.
-- [ ] Add responsive shell, route structure, lint/typecheck scripts, Vitest/Playwright scaffolding and CI.
-- [ ] Add Docker Compose local PostgreSQL, env validation skeleton, .gitignore and official AGPL-3.0 license.
-- [ ] Update README with tested setup commands.
+- [x] Inspect existing repository, preserve existing work, pin supported Node/pnpm and dependency versions.
+- [x] Initialize Next.js App Router/TypeScript, Tailwind and shadcn/ui.
+- [x] Add responsive shell, route structure, lint/typecheck scripts, Vitest/Playwright scaffolding and CI.
+- [x] Add Docker Compose local PostgreSQL, env validation skeleton, .gitignore and official AGPL-3.0 license.
+- [x] Update README with tested setup commands.
+
+Local verification on 2026-12-14 passed frozen installation, lint, typecheck, 8 Vitest tests, production build, 6 Chromium tests across desktop and mobile layouts, a development server smoke test and a PostgreSQL health check and query. The GitHub Actions workflow has not run remotely. All screens are public shell previews without user data.
 
 ## Phase 2 — Database and auth
 - [ ] Configure Drizzle and generate Better Auth four core tables; add app schema and migrations.
@@ -46,4 +48,4 @@ All tasks are pending. Implement one phase at a time; review, run checks, then u
 
 ## Open decisions
 
-Exact versions and models; MusicBrainz hosted eligibility; artwork rights/source; hosted quotas and global budget; similarity threshold; image size/dimensions and timeout; retention policy; domain/branding; exact deployment sizing. Do not silently resolve major changes. These do not prevent foundation setup.
+Versions for future dependencies and model choices; MusicBrainz hosted eligibility; artwork rights/source; hosted quotas and global budget; similarity threshold; image size/dimensions and timeout; retention policy; domain/branding; exact deployment sizing. Do not silently resolve major changes. These do not prevent foundation setup.

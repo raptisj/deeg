@@ -1,0 +1,18 @@
+services:
+  db:
+    image: postgres:18.7
+    environment:
+      POSTGRES_USER: deeg
+      POSTGRES_DB: deeg
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a local password in .env.local}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U deeg -d deeg"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+volumes:
+  pgdata:
