@@ -1,3 +1,4 @@
+import { albumScenarios } from "./album-scenarios";
 import { scanScenarios } from "./scan-scenarios";
 import { metadataScenarios } from "./metadata-scenarios";
 import { aiScenarios } from "./ai-scenarios";
@@ -29,6 +30,18 @@ beforeAll(async () => {
     copyFileSync("drizzle/0000_auth.sql", join(dir, "0000_auth.sql"));
     await migrate(db, { migrationsFolder: dir });
     await db.insert(user).values({ id: "fixture", email: "fixture@example.com", name: "Existing" });
+    const prior = journal.entries.slice(0, 3);
+    writeFileSync(join(dir, "meta/_journal.json"), JSON.stringify({ ...journal, entries: prior }));
+    for (const { tag } of prior.slice(1)) copyFileSync("drizzle/" + tag + ".sql", join(dir, tag + ".sql"));
+    await migrate(db, { migrationsFolder: dir });
+    await pool.query(`
+      with legacy as (
+        insert into albums (musicbrainz_release_group_id, title, artist_credit, metadata, provenance, fetched_at)
+        values (gen_random_uuid(), 'Fixture', 'Example', '{}', '{}', now()) returning id
+      )
+      insert into album_insights (album_id, summary, provider, model, prompt_version)
+      select id, 'Legacy insight', 'openai', 'test-model', 'enrich_v1' from legacy
+    `);
     await migrate(db, { migrationsFolder: "drizzle" });
     await migrate(db, { migrationsFolder: "drizzle" });
   } finally {
@@ -40,6 +53,8 @@ afterAll(() => pool.end());
 test("upgrade and repeat migration preserve identity and produce twelve tables", async () => {
   const tables = await pool.query("select tablename from pg_tables where schemaname='public'");
   expect(tables.rows).toHaveLength(12);
+  const legacy = await pool.query("select user_id from album_insights where summary = 'Legacy insight'");
+  expect(legacy.rows).toEqual([{ user_id: null }]);
   expect(await db.select().from(user).where(eq(user.id, "fixture"))).toHaveLength(1);
 });
 
@@ -150,3 +165,4 @@ aiScenarios(db, async () => {
 
 metadataScenarios(db);
 scanScenarios(db);
+albumScenarios(db);

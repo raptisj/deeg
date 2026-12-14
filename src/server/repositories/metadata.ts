@@ -1,7 +1,8 @@
 import "server-only";
-import { eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import { albums, albumLinks } from "../../db/schema/app";
+import { ownedBy } from "./ownership";
+import { albums, albumLinks, scans } from "../../db/schema/app";
 import { candidate, type Candidate } from "../metadata/contracts";
 import { listeningLinks } from "../metadata/links";
 
@@ -20,15 +21,28 @@ function album(row: typeof albums.$inferSelect) {
   };
 }
 
+export async function confirmedAlbum(db: NodePgDatabase, owner: { id: string }, albumId: string) {
+  const [record] = await db.select({ scanId: scans.id, row: albums }).from(scans)
+    .innerJoin(albums, eq(scans.albumId, albums.id))
+    .where(and(ownedBy(owner).scans, eq(scans.status, "completed"), eq(scans.albumId, albumId)))
+    .orderBy(desc(scans.scannedAt), desc(scans.id)).limit(1);
+  if (!record) return null;
+  const verified = fromVerifiedRow(record.row);
+  return verified && { scanId: record.scanId, album: verified };
+}
+
+function fromVerifiedRow(row: typeof albums.$inferSelect) {
+  const expected = provenance(row.musicbrainzReleaseGroupId);
+  const source = row.provenance as Partial<typeof expected> | null;
+  if (source?.source !== expected.source || source.entity !== expected.entity || source.url !== expected.url) return null;
+  return album(row);
+}
+
 export function metadataRepository(db: NodePgDatabase) {
   return {
     async find(id: string) {
       const [row] = await db.select().from(albums).where(eq(albums.musicbrainzReleaseGroupId, id));
-      if (!row) return null;
-      const expected = provenance(id);
-      const source = row.provenance as Partial<typeof expected> | null;
-      if (source?.source !== expected.source || source.entity !== expected.entity || source.url !== expected.url) return null;
-      return album(row);
+      return row ? fromVerifiedRow(row) : null;
     },
     async save(group: Candidate, fetchedAt: Date) {
       const values = {

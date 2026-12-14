@@ -31,3 +31,7 @@ The browser prepares an in-memory JPEG before submission, clears the file input 
 No photo, filename, EXIF data, raw provider payload or credential is stored with a scan. The server releases temporary buffers after processing. An application deadline cannot retract an external request already sent. Check provider retention and terms before any hosted launch. Upstream proxies must disable persistent request-body logging and disk buffering of uploads. Set corresponding request limits at the edge.
 
 Abandoned scan retention remains undecided. The application stores candidate information for recovery and drops recognition hints and alternate matches on completion. No automatic deletion period has been introduced.
+
+## Album access
+
+Album reads and insight generation require a completed scan owned by the verified session. The client cannot supply an owner, prompt, album metadata, model or billing override. Generation also requires the configured Origin. The service validates provenance and reconstructs links on fixed HTTPS hosts. Model content is rendered as text. Unowned legacy insights and other accounts’ results are excluded even for identical releases.

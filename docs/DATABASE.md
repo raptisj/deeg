@@ -9,7 +9,7 @@ All application IDs UUID; timestamps timestamptz UTC; user foreign keys use exac
 | Table | Columns and constraints |
 |---|---|
 | albums | id PK, musicbrainz_release_group_id unique not null, title, artist_credit, first_release_date nullable (preserve partial date precision), metadata jsonb, provenance jsonb, fetched_at, created_at, updated_at |
-| album_insights | id PK, album_id FK, summary, context nullable, genres/subgenres/moods/instrumentation/characteristics jsonb arrays, provider, model, prompt_version, created_at; unique album/provider/model/prompt version; select current valid version deterministically |
+| album_insights | id PK, user_id FK, album_id FK, summary, context nullable, genres/subgenres/moods/instrumentation/characteristics jsonb arrays, provider, model, prompt_version, created_at; unique user/album/provider/model/prompt version; select current valid version deterministically |
 | album_links | id PK, album_id FK, platform enum, url, link_type (direct/search), source, updated_at; unique album/platform |
 | scans | id PK, user_id FK, album_id nullable FK until verified, status, candidates jsonb nullable, error_code nullable, idempotency_key, created_at, updated_at, scanned_at nullable; unique user/idempotency_key |
 | bookmarks | id PK, user_id FK, album_id FK, saved_at; unique user/album |
@@ -48,3 +48,9 @@ The composite usage-to-scan reference enforces matching owners. A future scan de
 The existing `scans` table holds the current stage, safe failure code, album reference and confirmation timestamp. The candidate JSON contains a revision UUID and the stage-specific retry information, including limited recognition hints, catalog choices or a selected identity. The endpoint never returns the recognition hints. Completed scans keep the verified selection and stable album ID.
 
 The owner and idempotency key uniquely identify the initial submission. Each transition checks the owner, scan ID, prior status and revision in one conditional update. Concurrent requests cannot both claim the same revision. Remote work runs outside transactions. Retries reuse the scan ID but use a fresh AI request ID only when identification runs again. A new intentional scan of the same album uses a new idempotency key.
+
+## Phase 6 migration
+
+`0003_account_insights.sql` replaces the global insight uniqueness constraint with one covering account, album, provider, model and prompt version. The new user foreign key cascades on account deletion. Existing rows have a null owner and remain inaccessible. No user is inferred from historical scans. New application writes always set the session owner.
+
+The service selects the latest completed scan by confirmation time and UUID. It uses that scan for usage accounting without changing its state. Invalid cached content is ignored and can be replaced by a valid generation. The migration keeps all 12 tables and leaves verification, authentication and usage data unchanged.

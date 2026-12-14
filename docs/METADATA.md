@@ -27,4 +27,4 @@ The repository writes the album and three generated links atomically after the l
 
 ## Listening destinations
 
-The server constructs HTTPS searches on fixed Spotify, YouTube and Bandcamp hosts from encoded artist and title text. Every generated link has type `search`. They make no availability claims. No streaming API is called and no provider URL is accepted from a search result. Future album UI must label searches and use safe external navigation.
+The server constructs HTTPS searches on fixed Spotify, YouTube and Bandcamp hosts from encoded artist and title text. Every generated link has type `search`. They make no availability claims. No streaming API is called and no provider URL is accepted from a search result. Album details reconstruct search URLs from the stored verified facts, label each search and open it externally with `noopener noreferrer`. The MusicBrainz source link uses the validated release-group ID.

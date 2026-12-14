@@ -1,0 +1,153 @@
+import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { expect, test, vi } from "vitest";
+import { aiUsage, albumInsights, albums, scans } from "../../src/db/schema/app";
+import { user } from "../../src/db/schema/auth";
+import { readAIConfig } from "../../src/server/ai/config";
+import type { AIProvider } from "../../src/server/ai/contracts";
+import { AIError } from "../../src/server/ai/errors";
+import { metadataRepository } from "../../src/server/repositories/metadata";
+import { aiService } from "../../src/server/services/ai";
+import { albumService } from "../../src/server/services/albums";
+
+const config = readAIConfig(process.env);
+const output = {
+  provider: "openai" as const, model: "test-model", promptVersion: "enrich_v1", usage: { inputTokens: 10 },
+  data: { summary: "Loose, syncopated grooves.", context: null, genres: ["funk"],
+    subgenres: [], moods: [], instrumentation: ["bass"], characteristics: [] },
+};
+
+export function albumScenarios(db: NodePgDatabase) {
+  async function fixture() {
+    const owner = { id: randomUUID() };
+    await db.insert(user).values({ ...owner, name: "Test", email: owner.id + "@example.com" });
+    const album = await metadataRepository(db).save({
+      title: "Test", artist: "Example", firstReleaseDate: null, musicbrainzId: randomUUID(),
+    }, new Date());
+    const client = {
+      validateCredentials: async () => true,
+      identifyAlbum: vi.fn<AIProvider["identifyAlbum"]>(),
+      enrichAlbum: vi.fn<AIProvider["enrichAlbum"]>().mockResolvedValue(output),
+    };
+    const ai = aiService(db, owner, config, () => client);
+    await ai.save({ provider: "openai", apiKey: randomUUID() });
+    await ai.configure({ preferredProvider: "openai", billingMode: "byok" });
+    const service = albumService(db, owner, config, () => client);
+    async function confirm(albumId = album.id) {
+      const [row] = await db.insert(scans).values({
+        albumId, status: "completed", userId: owner.id, scannedAt: new Date(), idempotencyKey: randomUUID(),
+      }).returning();
+      return row.id;
+    }
+    return { service, owner, album, client, confirm, ai };
+  }
+
+  test("album details and generation require owned confirmation and valid provenance", async () => {
+    const a = await fixture();
+    const b = await fixture();
+    await a.confirm();
+    await db.insert(scans).values({
+      albumId: a.album.id, status: "failed", userId: b.owner.id, idempotencyKey: randomUUID(),
+    });
+    expect(await b.service.read(a.album.id)).toBeNull();
+    await expect(b.service.generate(a.album.id, randomUUID())).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(b.client.enrichAlbum).not.toHaveBeenCalled();
+    await db.update(albums).set({ provenance: {} }).where(eq(albums.id, a.album.id));
+    expect(await a.service.read(a.album.id)).toBeNull();
+    await expect(a.service.generate(a.album.id, randomUUID())).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  test("concurrent generation, replay and repeat scans share one validated result and one charge per account", async () => {
+    const { service, owner, album, client, confirm, ai } = await fixture();
+    const scanId = await confirm();
+    const id = album.id;
+    expect(await service.read(id)).toMatchObject({ firstReleaseDate: null, insights: null });
+    expect(client.enrichAlbum).not.toHaveBeenCalled();
+    const key = randomUUID();
+    const [one, two] = await Promise.all([service.generate(id, key), service.generate(id, randomUUID())]);
+    expect(one).toEqual(two);
+    expect(one).toMatchObject({ ...output.data, label: "AI interpretation", model: "test-model",
+      provider: "openai", promptVersion: "enrich_v1", createdAt: expect.any(String) });
+    expect(client.enrichAlbum).toHaveBeenCalledWith({
+      musicbrainzReleaseGroupId: album.musicbrainzId, artist: "Example", title: "Test", firstReleaseDate: null,
+    });
+    await confirm();
+    await ai.remove("openai");
+    expect(await service.generate(id, key)).toEqual(one);
+    expect((await service.read(id))?.insights).toEqual(one);
+    expect(client.enrichAlbum).toHaveBeenCalledTimes(1);
+    const ledger = await db.select().from(aiUsage).where(eq(aiUsage.userId, owner.id));
+    expect(ledger.filter((row) => row.operation === "enrich")).toMatchObject([
+      { scanId, status: "succeeded", billingMode: "byok", inputTokens: 10 },
+    ]);
+    const other = await fixture();
+    await other.confirm(id);
+    expect((await other.service.read(id))?.insights).toBeNull();
+    await other.service.generate(id, randomUUID());
+    expect(await db.select().from(albumInsights).where(eq(albumInsights.albumId, id))).toHaveLength(2);
+    const changed = { ...config, openai: { ...config.openai, model: "new-model" } };
+    expect((await albumService(db, owner, changed).read(id))?.insights).toBeNull();
+    await db.update(albumInsights).set({ promptVersion: "obsolete" }).where(eq(albumInsights.userId, owner.id));
+    expect((await service.read(id))?.insights).toBeNull();
+  });
+
+  test("unknown provider outcome preserves album, replay never dispatches, explicit retry recovers", async () => {
+    const { service, owner, album, client, confirm } = await fixture();
+    await confirm();
+    const key = randomUUID();
+    client.enrichAlbum.mockRejectedValueOnce(new AIError("TIMEOUT"));
+    await expect(service.generate(album.id, key)).rejects.toMatchObject({ code: "TIMEOUT" });
+    await expect(service.generate(album.id, key)).rejects.toMatchObject({ code: "DUPLICATE_REQUEST" });
+    expect(client.enrichAlbum).toHaveBeenCalledTimes(1);
+    expect(await service.read(album.id)).toMatchObject({ title: "Test", insights: null, links: album.links });
+    await service.generate(album.id, randomUUID());
+    expect(client.enrichAlbum).toHaveBeenCalledTimes(2);
+    const rows = await db.select().from(aiUsage).where(eq(aiUsage.userId, owner.id));
+    expect(rows.find((row) => row.requestId === key)?.status).toBe("unknown");
+    expect(rows.every((row) => row.billingMode === "byok")).toBe(true);
+  });
+
+  test("hosted generation uses the same scan allowance and reserves only on a cache miss", async () => {
+    const { owner, album, client, confirm, ai } = await fixture();
+    const scanId = await confirm();
+    const limits = { ...config, hosted: { limit: 1, reserve: 5, budget: 100 } };
+    await ai.configure({ preferredProvider: "openai", billingMode: "hosted" });
+    const service = albumService(db, owner, limits, () => client);
+    client.identifyAlbum.mockResolvedValueOnce({
+      ...output, data: { candidates: [] }, promptVersion: "identify_v1",
+    });
+    const hosted = aiService(db, owner, limits, () => client);
+    await hosted.execute({ operation: "identify", requestId: randomUUID(), scanId,
+      input: { mimeType: "image/png", bytes: new Uint8Array([1]) } });
+    await service.generate(album.id, randomUUID());
+    await service.generate(album.id, randomUUID());
+    expect(await hosted.usage()).toMatchObject({ used: 1, limit: 1 });
+    const rows = await db.select().from(aiUsage).where(eq(aiUsage.scanId, scanId));
+    expect(rows.map((row) => row.operation).sort()).toEqual(["enrich", "identify"]);
+    expect(rows.every((row) => row.billingMode === "hosted" && row.reservedCost === "0.000005")).toBe(true);
+    expect(client.enrichAlbum).toHaveBeenCalledTimes(1);
+  });
+
+  test("failed paid attempts are rate limited even when no insights were cached", async () => {
+    const { service, album, client, confirm } = await fixture();
+    await confirm();
+    client.enrichAlbum.mockRejectedValue(new AIError("REFUSED"));
+    for (let i = 0; i < 10; i++) {
+      await expect(service.generate(album.id, randomUUID())).rejects.toMatchObject({ code: "REFUSED" });
+    }
+    await expect(service.generate(album.id, randomUUID())).rejects.toMatchObject({ code: "RATE_LIMIT" });
+    expect(client.enrichAlbum).toHaveBeenCalledTimes(10);
+  });
+
+  test("invalid content cannot populate the cache and missing keys never trigger hosted generation", async () => {
+    const { service, album, client, confirm, ai } = await fixture();
+    await confirm();
+    client.enrichAlbum.mockResolvedValueOnce({ ...output, data: { ...output.data, summary: "" } });
+    await expect(service.generate(album.id, randomUUID())).rejects.toMatchObject({ code: "INVALID_RESPONSE" });
+    await ai.remove("openai");
+    await expect(service.generate(album.id, randomUUID())).rejects.toMatchObject({ code: "KEY_REQUIRED" });
+    expect(client.enrichAlbum).toHaveBeenCalledTimes(1);
+    expect((await service.read(album.id))?.insights).toBeNull();
+  });
+}

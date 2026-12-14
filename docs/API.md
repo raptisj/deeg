@@ -12,6 +12,7 @@ JSON responses except multipart scan input. All application endpoints require Be
 | DELETE | /api/scans/:id | delete own scan only; 204 |
 | GET | /api/albums/search | artist/title or q; rate-limited MusicBrainz candidates |
 | GET | /api/albums/:id | verified metadata, provenance, labeled insights and listening links |
+| POST | /api/albums/:id/insights | explicitly request a private interpretation for a confirmed album |
 | GET | /api/albums/:id/related | up to three related prior albums, explanation and last scan/save timestamp |
 | GET | /api/bookmarks | cursor, limit, q; own bookmarks |
 | POST | /api/bookmarks | albumId; idempotent upsert |
@@ -43,7 +44,7 @@ All six operations require a verified session. Mutations require the exact confi
 | PATCH `/api/settings` | Both fields required. Provider is `openai` or `gemini` and mode is `byok` or `hosted`. Returns the saved selection. |
 | GET `/api/usage` | `{limit, used, resetAt}` for the current UTC day. Limit is null when hosted usage is unavailable. |
 
-No general-purpose generation endpoint is exposed. Album details and personal discovery contracts remain proposals.
+No general-purpose generation endpoint is exposed. Personal discovery contracts remain proposals.
 
 ## Phase 4 metadata search
 
@@ -51,7 +52,7 @@ No general-purpose generation endpoint is exposed. Album details and personal di
 
 A 200 response contains `{candidates: [{musicbrainzId, title, artist, firstReleaseDate}]}`. Results are deduplicated by release-group MBID. The date may be null or partial. No matches return an empty array. Responses are private and non-cacheable by browsers. Errors include a request ID and use the standard envelope. Expect 401 for a missing verified session, 429 for local limits, 502 for invalid provider data, 503 for unavailable configuration or service, and 504 for timeouts.
 
-Verification is internal to the scan service. There is no direct album creation or album details endpoint.
+Verification is internal to the scan service. There is no direct album creation endpoint.
 
 ## Phase 5 scanning
 
@@ -67,3 +68,12 @@ The four operations below require a verified session. The server scopes every at
 A scan response contains `id`, `revision`, `status`, `albumId`, `candidates`, `verified`, `retry` and `error`. The two metadata fields contain only MusicBrainz facts. AI hints are private to the server. The retry value is `image`, `metadata` or null. Failed operations after attempt creation include the scan state alongside the safe error and request ID. Invalid uploads fail before recognition. Poll the status endpoint after an interrupted request if the ID is known.
 
 Identification with no suggestions returns `needs_confirmation` and an empty list for manual search. Automatic selection requires a single high-confidence suggestion, one catalog result, matching artist and title and a matching year when the suggestion supplied one. Every selection still passes through MusicBrainz verification. Completion records the verified album ID and timestamp. This phase does not implement enrichment, scan listing or deletion.
+
+## Phase 6 album details
+
+Both routes use a verified session and an internal album UUID. They reject query parameters. Responses are private and non-cacheable with an `X-Request-Id`. Invalid input returns 400. A missing album, invalid provenance or absence of a completed scan for this account returns 404.
+
+- GET `/api/albums/:id` returns `{id, musicbrainzId, artist, title, firstReleaseDate, fetchedAt, provenance, links, insights}`. Dates retain their original precision or null. Insights are null when no valid matching entry exists. This operation never calls an external provider.
+- POST `/api/albums/:id/insights` requires the configured Origin, a UUID `Idempotency-Key` and an empty JSON object. The server selects the latest completed scan for this account and album. The response is the interpretation with `label`, `summary`, nullable `context`, five tag arrays, `provider`, `model`, `promptVersion` and UTC `createdAt`. A cache hit returns 200 without reserving usage.
+
+Reuse the key after a network interruption. If a reservation exists without a cached result, a replay cannot dispatch again and may return 409. A deliberate new attempt uses a new UUID. Other failures include unavailable settings (409), rate or quota limits (429), invalid or refused output (502), outages (503) and timeout (504). The verified scan stays completed throughout.

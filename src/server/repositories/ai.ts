@@ -63,14 +63,19 @@ export function aiRepository(db: NodePgDatabase, owner: { id: string }) {
         } else if (entry.operation === "validate") {
           await tx.execute(sql`select pg_advisory_xact_lock(302, hashtext(${userId}))`);
         }
+        if (entry.operation === "enrich") {
+          await tx.execute(sql`select pg_advisory_xact_lock(303, hashtext(${userId}))`);
+        }
         const now = new Date();
-        if (entry.operation === "validate") {
+        if (entry.operation === "validate" || entry.operation === "enrich") {
+          const limit = entry.operation === "validate" ? 5 : 10;
           const recent = await tx.select({ id: aiUsage.id }).from(aiUsage).where(and(
-            eq(aiUsage.userId, userId), eq(aiUsage.operation, "validate"),
+            eq(aiUsage.userId, userId), eq(aiUsage.operation, entry.operation),
             gte(aiUsage.createdAt, new Date(now.getTime() - 60000)),
-          )).limit(5);
-          if (recent.length >= 5) throw new AIError("RATE_LIMIT");
-        } else {
+          )).limit(limit);
+          if (recent.length >= limit) throw new AIError("RATE_LIMIT");
+        }
+        if (entry.operation !== "validate") {
           if (!entry.scanId) throw new AIError("INVALID_INPUT");
           const [scan] = await tx.select({ id: scans.id }).from(scans)
             .where(scope.record(scans, entry.scanId)).for("key share");

@@ -1,0 +1,75 @@
+import "server-only";
+import { z } from "zod";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { insights, type Interpretation } from "../../lib/insights";
+import type { AIConfig } from "../ai/config";
+import type { ProviderFactory } from "../ai/contracts";
+import { AIError } from "../ai/errors";
+import { enrichmentVersion } from "../ai/providers";
+import { confirmedAlbum } from "../repositories/metadata";
+import { insightRepository } from "../repositories/insights";
+import { aiService } from "./ai";
+
+// A single Node instance coordinates concurrent tabs. No transaction spans provider I/O.
+const instance = globalThis as typeof globalThis & { deegEnrichment?: Map<string, Promise<Interpretation>> };
+const pending = instance.deegEnrichment ??= new Map<string, Promise<Interpretation>>();
+
+export function albumService(db: NodePgDatabase, owner: { id: string }, config: AIConfig, factory?: ProviderFactory) {
+  const cache = insightRepository(db, owner);
+  const ai = aiService(db, owner, config, factory);
+
+  async function versionForOwner() {
+    const { preferredProvider, billingMode } = await ai.settings();
+    if (!preferredProvider || !billingMode) return null;
+    const model = config[preferredProvider].model;
+    if (!model) return null;
+    return {
+      selection: { preferredProvider, billingMode },
+      version: { provider: preferredProvider, model, promptVersion: enrichmentVersion },
+    };
+  }
+
+  return {
+    async read(id: string) {
+      if (!z.uuid().safeParse(id).success) return null;
+      const record = await confirmedAlbum(db, owner, id);
+      if (!record) return null;
+      const current = await versionForOwner();
+      return { ...record.album, insights: current ? await cache.read(record.album.id, current.version) : null };
+    },
+    async generate(id: string, requestId: string) {
+      if (!z.uuid().safeParse(id).success || !z.uuid().safeParse(requestId).success) throw new AIError("INVALID_INPUT");
+      const record = await confirmedAlbum(db, owner, id);
+      if (!record) throw new AIError("NOT_FOUND");
+      const current = await versionForOwner();
+      if (!current) throw new AIError("NOT_CONFIGURED");
+      const { selection, version } = current;
+      const { scanId, album } = record;
+      const key = JSON.stringify([owner.id, album.id, version]);
+      const existing = pending.get(key);
+      if (existing) return existing;
+
+      async function generateOnce() {
+        const saved = await cache.read(album.id, version);
+        if (saved) return saved;
+        const result = await ai.execute({
+          operation: "enrich", scanId, requestId,
+          input: {
+            musicbrainzReleaseGroupId: album.musicbrainzId, artist: album.artist,
+            title: album.title, firstReleaseDate: album.firstReleaseDate,
+          },
+        }, undefined, selection);
+        const data = insights.safeParse(result.data).data;
+        if (!data || result.model !== version.model || result.provider !== version.provider ||
+            result.promptVersion !== version.promptVersion) throw new AIError("INVALID_RESPONSE");
+        const stored = await cache.save(album.id, version, data);
+        if (!stored) throw new AIError("INVALID_RESPONSE");
+        return stored;
+      }
+
+      const task = generateOnce().finally(() => pending.delete(key));
+      pending.set(key, task);
+      return task;
+    },
+  };
+}

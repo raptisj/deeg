@@ -30,8 +30,8 @@ async function body(req: Request) {
   }
 }
 
-export async function aiRoute(request: Request, action: (
-  service: ReturnType<typeof aiService>, input: unknown,
+export async function accountRoute(request: Request, action: (
+  owner: { id: string }, input: unknown,
 ) => Promise<unknown>) {
   const requestId = randomUUID();
   const headers = { "Cache-Control": "private, no-store", "X-Request-Id": requestId };
@@ -42,11 +42,17 @@ export async function aiRoute(request: Request, action: (
       throw new AIError("ORIGIN");
     }
     const input = ["PATCH", "POST"].includes(request.method) ? await body(request) : undefined;
-    const service = aiService(getDb(), session.user, readAIConfig(process.env));
-    const data = await action(service, input);
+    const data = await action(session.user, input);
     return data === undefined ? new Response(null, { status: 204, headers }) : Response.json(data, { headers });
   } catch (e) {
     const { code, message, retryable, status } = safeError(e);
     return Response.json({ error: { code, message, retryable }, requestId }, { status, headers });
   }
+}
+
+export function aiRoute(request: Request, action: (
+  service: ReturnType<typeof aiService>, input: unknown,
+) => Promise<unknown>) {
+  return accountRoute(request, (owner, input) =>
+    action(aiService(getDb(), owner, readAIConfig(process.env)), input));
 }

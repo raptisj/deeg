@@ -44,3 +44,9 @@ PostgreSQL integration tests exercise cache hits, owner-specific throttling, ide
 Unit tests exercise JPEG, PNG and WebP decoding, metadata removal, malformed files, size and pixel limits, stream bounds, deadlines and production configuration. PostgreSQL tests cover owner isolation, idempotency, exact and ambiguous matches, manual selection, failures, retries and usage accounting with mocked providers.
 
 Chromium tests on both layouts submit a synthetic image through the real upload and retry routes with an unconfigured AI account. Manual search and confirmation responses are intercepted for the browser flow. Integration tests exercise the server confirmation logic separately. Physical camera capture, operating-system photo pickers and live provider recognition still need authorized device testing.
+
+## Phase 6 coverage
+
+Both provider adapters reject blank summaries and invalid release dates. PostgreSQL tests cover migration with an existing unowned insight, ownership and provenance checks, concurrent generation, repeat scans, model and prompt changes, unavailable credentials, malformed output, timeout recovery, duplicate request IDs, hosted reservations and per-account throttling.
+
+Playwright tests the scan-to-album link and uses an isolated album fixture to check authenticated reads, origin enforcement, incomplete metadata, external link safety, unavailable AI settings, retry with a seeded cache entry, escaped model text and reload on desktop and mobile layouts. No live AI or music service is required.

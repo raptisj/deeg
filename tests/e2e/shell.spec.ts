@@ -114,6 +114,7 @@ test.describe("verified account", () => {
     await page.getByRole("button", { name: "Search", exact: true }).click();
     await page.getByRole("button", { name: /Test.*Example/ }).click();
     await expect(page.getByText("Scan saved")).toBeVisible();
+    await expect(page.getByRole("link", { name: "View album" })).toHaveAttribute("href", /^\/albums\/[a-f0-9-]+$/);
     await page.getByRole("button", { name: "Scan another cover" }).click();
     await expect(page.getByRole("button", { name: "Take photo" })).toBeVisible();
     const nav = page.getByRole("navigation", { name: "Primary" });
@@ -146,10 +147,59 @@ test.describe("verified account", () => {
     await expect(page).toHaveURL(/\/sign-in$/);
   });
 
-  test("album shell displays no supplied identifier or private data", async ({ page }) => {
+  test("album details protect private data, preserve verified facts and recover from unavailable AI", async ({ page }) => {
     await page.goto("/albums/untrusted-id");
     await expect(page.getByRole("heading", { name: "Album details" })).toBeVisible();
     await expect(page.locator("main")).not.toContainText("untrusted-id");
+    const id = randomUUID();
+    const group = randomUUID();
+    const api = "/api/albums/" + id;
+    const endpoint = api + "/insights";
+    const headers = { origin: new URL(page.url()).origin, "Idempotency-Key": randomUUID() };
+    expect((await page.request.get("/api/albums/bad")).status()).toBe(400);
+    expect((await page.request.get(api)).status()).toBe(404);
+    expect((await page.request.post(endpoint, { headers, data: {} })).status()).toBe(404);
+    expect((await page.request.post(endpoint, { headers, data: { userId: "other" } })).status()).toBe(400);
+    expect((await page.request.post(endpoint, { headers: { ...headers, origin: "https://example.invalid" }, data: {} })).status()).toBe(403);
+
+    const { pool } = testAuth();
+    try {
+      const owner = (await (await page.request.get("/api/auth/get-session")).json()).user.id;
+      const url = "https://musicbrainz.org/release-group/" + group;
+      await pool.query(`insert into albums (id, musicbrainz_release_group_id, title, artist_credit, metadata, provenance, fetched_at)
+        values ($1,$2,'Day & Night','A/B','{}',$3,now())`, [id, group, { source: "musicbrainz", entity: "release-group", url }]);
+      await pool.query(`insert into scans (user_id, album_id, status, scanned_at, idempotency_key)
+        values ($1,$2,'completed',now(),$3)`, [owner, id, randomUUID()]);
+      const response = await page.request.get(api);
+      expect(response.headers()["cache-control"]).toContain("no-store");
+      expect(await response.json()).toMatchObject({ title: "Day & Night", insights: null });
+      await page.goto("/albums/" + id);
+      await expect(page.getByRole("heading", { name: "Day & Night" })).toBeVisible();
+      await expect(page.getByText("First release · Unknown")).toBeVisible();
+      await expect(page.getByRole("link", { name: "MusicBrainz" })).toHaveAttribute("href", url);
+      for (const platform of ["Spotify", "YouTube", "Bandcamp"]) {
+        const link = page.getByRole("link", { name: "Search " + platform });
+        await expect(link).toHaveAttribute("target", "_blank");
+        await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+        await expect(link).toHaveAttribute("href", /A%2FB%20Day%20%26%20Night$/);
+      }
+      await page.getByRole("button", { name: "Generate insights" }).click();
+      await expect(page.getByRole("status")).toContainText("Your verified album is still saved");
+      await pool.query("insert into user_settings (user_id,preferred_provider,billing_mode) values ($1,'openai','byok')", [owner]);
+      await pool.query(`insert into album_insights (user_id,album_id,summary,genres,provider,model,prompt_version)
+        values ($1,$2,'A <strong>bright</strong> sound.', '["soul"]','openai','test-model','enrich_v1')`, [owner, id]);
+      await page.getByRole("button", { name: "Retry insights" }).click();
+      await expect(page.getByText("A <strong>bright</strong> sound.")).toBeVisible();
+      await page.reload();
+      await expect(page.getByRole("heading", { name: "AI interpretation" })).toBeVisible();
+      await expect(page.getByText("soul", { exact: true })).toBeVisible();
+      await expect(page.getByText("Instrumentation")).toHaveCount(0);
+      await expect(page.getByText(/OpenAI · test-model/)).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      expect((await pool.query("select id from ai_usage where user_id=$1", [owner])).rowCount).toBe(0);
+    } finally {
+      await pool.end();
+    }
   });
 });
 
@@ -210,6 +260,12 @@ test("AI endpoints require authentication", async ({ request }) => {
     expect(response.status()).toBe(401);
     expect((await response.json()).error.code).toBe("UNAUTHORIZED");
   }
+});
+
+test("album reads and enrichment require a verified account", async ({ request }) => {
+  const api = "/api/albums/" + randomUUID();
+  expect((await request.get(api)).status()).toBe(401);
+  expect((await request.post(api + "/insights")).status()).toBe(401);
 });
 
 test("anonymous users cannot search metadata", async ({ request }) => {

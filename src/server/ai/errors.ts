@@ -4,6 +4,7 @@ const errors = {
   INVALID_INPUT: [400, "Check the submitted fields."],
   INVALID_KEY: [400, "Check the key and its model access."],
   KEY_REQUIRED: [409, "Save a valid key for this provider first."],
+  SETTINGS_CHANGED: [409, "AI settings changed. Check your selection and retry."],
   NOT_CONFIGURED: [409, "This provider or billing mode is unavailable."],
   DUPLICATE_REQUEST: [409, "This request was already reserved."],
   NOT_FOUND: [404, "Record not found."],

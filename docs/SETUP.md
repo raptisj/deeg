@@ -167,7 +167,7 @@ Start PostgreSQL, apply the existing migrations and run `pnpm install --frozen-l
 1. Configure [sign-in](#keys-and-sign-in), [an AI provider](#ai-providers) and [MusicBrainz](#musicbrainz). Sign in and select a provider and billing mode in Settings. Manual catalog searches require MusicBrainz but no new AI call.
 2. Run `pnpm dev` and open [Discover](http://localhost:3000/discover). On a phone, use a reachable HTTPS origin and update the auth origin and Google callback accordingly. Phone localhost refers to the phone.
 3. Choose **Take photo** or **Choose image**. Camera capture is a browser hint and may open a file chooser. Use a still JPEG, PNG or WebP for reliable gallery support. The browser prepares a JPEG locally. **Scan cover** submits it. Only use images you can share with your selected provider.
-4. A single high-confidence exact match still needs a successful MusicBrainz lookup. Otherwise select a candidate or search by artist and title. **Scan saved** means the release group was verified and linked to your scan. Album insights and history management come later.
+4. A single high-confidence exact match still needs a successful MusicBrainz lookup. Otherwise select a candidate or search by artist and title. **Scan saved** means the release group was verified and linked to your scan. Choose **View album** to see the [album details](#album-details).
 
 ### Image limits
 
@@ -181,6 +181,21 @@ The following values are approved for local development only. No configuration i
 | `SCAN_TIMEOUT_MS` | 30000 | Processing deadline per scan mutation in milliseconds. The separate AI timeout can be shorter. |
 
 Restart Next.js after changes. If a browser cannot decode an original photo, export a smaller JPEG and select it. For recognition failures the browser keeps a compressed copy in memory for an explicit retry. This resends the image and may incur another charge. A MusicBrainz retry reuses saved candidate information without an image or another AI call. Discarding the cover clears the local copy. It cannot reverse a request already sent. See [scan API](API.md#phase-5-scanning) and [photo handling](SECURITY.md#scan-privacy).
+
+## Album details
+
+Phase 6 requires migration `0003_account_insights.sql`. No new API keys or environment variables are required. For an existing installation, verify the local database target in [first setup](#first-setup), then run the following from the repository root.
+
+```sh
+docker compose --env-file .env.local up -d --wait db
+pnpm db:migrate
+pnpm dev
+```
+
+1. After a confirmed scan, choose **View album**. The page shows the stored MusicBrainz facts and external search links. Opening the page and refreshing it make no AI requests.
+2. To request an interpretation, check the selected provider and billing mode in [AI settings](#ai-providers), then choose **Generate insights**. An uncached request sends the verified release group ID, artist, title and first release date to that provider. Charges may apply. No photo or audio is sent for this step.
+3. Refresh the page to see the saved interpretation. Repeat scans reuse it for your account with the same provider, model and prompt version. Each account generates its own results.
+4. If generation fails, the verified album and search links remain available. Check settings or wait for the provider or quota to recover before choosing **Retry insights**. A new attempt after a provider failure may incur another charge. A network interruption retries the same request while the page stays open.
 
 ## Open psql
 
@@ -208,6 +223,7 @@ At the `deeg=#` prompt, type one command at a time. Backslash commands need no s
 | `\l` | List databases |
 | `\dn` | List schemas |
 | `\dt public.*` | List the 12 application and auth tables |
+| `\d public.album_insights` | Check the account column and owner-specific uniqueness constraint |
 | `\d public.scans` | Inspect columns, indexes and constraints |
 | `SELECT count(*) FROM drizzle.__drizzle_migrations;` | Count applied migrations, currently three |
 | `SELECT count(*) FROM public."user";` | Count accounts without displaying personal data |

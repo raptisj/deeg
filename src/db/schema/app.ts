@@ -37,6 +37,8 @@ export const albums = pgTable("albums", {
 
 export const albumInsights = pgTable("album_insights", {
   id: id(),
+  // Pre-existing unowned entries remain inaccessible.
+  userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
   albumId: uuid("album_id").notNull().references(() => albums.id),
   summary: text().notNull(),
   context: text(),
@@ -50,7 +52,7 @@ export const albumInsights = pgTable("album_insights", {
   promptVersion: text("prompt_version").notNull(),
   createdAt: created(),
 }, (t) => [
-  unique("insight_version").on(t.albumId, t.provider, t.model, t.promptVersion),
+  unique("owner_insight_version").on(t.userId, t.albumId, t.provider, t.model, t.promptVersion),
   index("insight_latest").on(t.albumId, t.createdAt, t.id),
   ...[t.genres, t.subgenres, t.moods, t.instrumentation, t.characteristics].map(
     (col) => check(col.name + "_array", sql`jsonb_typeof(${col}) = 'array'`),

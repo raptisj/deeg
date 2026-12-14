@@ -89,6 +89,14 @@ for (const name of provider.options) {
     await expect(adapter.enrichAlbum(album)).rejects.toMatchObject({ code: "REFUSED" });
   });
 
+  test(name + " rejects empty interpretation and unsupported metadata", async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(output(JSON.stringify({ ...insights, summary: "   " })));
+    vi.stubGlobal("fetch", fetch);
+    await expect(client().enrichAlbum({ ...album, firstReleaseDate: "2025-13" })).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(client().enrichAlbum(album)).rejects.toMatchObject({ code: "INVALID_RESPONSE" });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   test(name + " rejects external fields before sending and limits retries", async () => {
     const fetch = vi.fn().mockResolvedValueOnce(Response.json({ error: { message: "private" } }, { status: 429 }));
     vi.stubGlobal("fetch", fetch);

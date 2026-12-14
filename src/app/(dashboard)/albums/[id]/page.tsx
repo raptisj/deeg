@@ -1,11 +1,56 @@
+import Link from "next/link";
+import { ArrowLeft, ArrowUpRight, BadgeCheck } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { getDb } from "@/db";
 import { requireUser } from "@/server/session";
-import { Placeholder } from "@/components/placeholder";
+import { albumService } from "@/server/services/albums";
+import { readAIConfig } from "@/server/ai/config";
+import { AlbumInsights } from "@/features/discovery/album-insights";
 
 export const metadata = { title: "Album details" };
+const platforms = { spotify: "Spotify", youtube: "YouTube", bandcamp: "Bandcamp" };
 
-export default async function Albumdetails() {
-  await requireUser();
+export default async function AlbumDetails({ params }: PageProps<"/albums/[id]">) {
+  const owner = await requireUser();
+  const album = await albumService(getDb(), owner, readAIConfig(process.env)).read((await params).id);
+  const back = <Link href="/discover" className="mb-5 inline-flex items-center gap-2 font-medium hover:underline">
+    <ArrowLeft size={18} aria-hidden />Discover
+  </Link>;
+  if (!album) return (
+    <>
+      {back}
+      <h1>Album details</h1>
+      <p className="mt-4">This album isn’t available. Confirm a scan to view it here.</p>
+    </>
+  );
   return (
-    <Placeholder title="Album details" message="Album details are coming soon." />
+    <>
+      {back}
+      <div className="relative isolate overflow-hidden rounded-2xl bg-accent p-6 sm:p-10">
+        <div aria-hidden className="vinyl absolute -right-16 top-1/2 -z-10 hidden size-80 -translate-y-1/2 rounded-full shadow-xl md:block" />
+        <div className="space-y-3 wrap-anywhere md:mr-64">
+          <p className="flex items-center gap-2 text-sm font-semibold">
+            <BadgeCheck aria-hidden size={18} />Verified with
+            <a href={album.provenance.url} target="_blank" rel="noopener noreferrer" className="underline">MusicBrainz</a>
+          </p>
+          <h1>{album.title}</h1>
+          <p className="text-2xl font-medium">{album.artist}</p>
+          <p>First release · {album.firstReleaseDate ?? "Unknown"}</p>
+        </div>
+      </div>
+      <div className="mt-6 grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_18rem]">
+        <AlbumInsights key={album.id} albumId={album.id} initial={album.insights} />
+        <Card className="gap-3 px-6">
+          <h2 className="text-xl font-bold">Find a stream</h2>
+          <p className="text-sm text-muted-foreground">Search by artist and title. Availability varies.</p>
+          {album.links.map(({ platform, url }) => (
+            <a key={platform} href={url} target="_blank" rel="noopener noreferrer"
+              className="flex items-center justify-between border-t pt-3 pb-1 font-semibold hover:underline">
+              Search {platforms[platform]}<ArrowUpRight aria-hidden size={18} />
+            </a>
+          ))}
+        </Card>
+      </div>
+    </>
   );
 }

@@ -88,10 +88,13 @@ export function aiService(db: NodePgDatabase, owner: { id: string }, config: AIC
     async remove(name: unknown) {
       await repo.remove(validate(provider, name));
     },
-    async execute(input: z.infer<typeof operation>, deadline?: number) {
+    async execute(input: z.infer<typeof operation>, deadline?: number, expected?: z.infer<typeof selection>) {
       const task = validate(operation, input);
       const { preferredProvider: name, billingMode } = await repo.settings();
       if (!name || !billingMode) throw new AIError("NOT_CONFIGURED");
+      if (expected && (expected.preferredProvider !== name || expected.billingMode !== billingMode)) {
+        throw new AIError("SETTINGS_CHANGED");
+      }
       const key = await resolve(name, billingMode);
       const model = config[name].model!;
       return tracked({

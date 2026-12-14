@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Camera, ImagePlus } from "lucide-react";
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { choices, problem, scanView, type ScanView } from "@/lib/scans";
@@ -162,6 +163,7 @@ export function Scanner({ limits }: Props) {
           <h3 className="font-bold">Scan saved</h3>
           <p className="break-words">{scan.verified.title} · {scan.verified.artist}</p>
           <p className="text-sm">Verified with MusicBrainz</p>
+          {scan.albumId && <Link className="mt-3 inline-block font-semibold underline" href={`/albums/${scan.albumId}`}>View album</Link>}
         </div>
       )}
       {scan && !waiting && !scan.verified && (

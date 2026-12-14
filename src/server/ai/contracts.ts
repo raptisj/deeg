@@ -1,5 +1,7 @@
 import { z } from "zod";
 import type { Provider } from "../../lib/ai-settings";
+import { insights } from "../../lib/insights";
+import { date, text } from "../../lib/metadata";
 import type { Usage } from "./errors";
 
 const label = z.string().min(1).max(200);
@@ -9,14 +11,9 @@ export const identification = z.strictObject({
     confidence: z.enum(["low", "medium", "high"]),
   })).max(5),
 });
-const tags = z.array(z.string().min(1).max(80)).max(12);
-export const insights = z.strictObject({
-  summary: z.string().min(1).max(1200), context: z.string().max(1200).nullable(),
-  genres: tags, subgenres: tags, moods: tags, instrumentation: tags, characteristics: tags,
-});
 export const verifiedAlbum = z.strictObject({
-  musicbrainzReleaseGroupId: z.uuid(), artist: label, title: label,
-  firstReleaseDate: z.string().regex(/^\d{4}(-\d{2}){0,2}$/).nullable(),
+  musicbrainzReleaseGroupId: z.uuid(), artist: text, title: text,
+  firstReleaseDate: date.nullable(),
 });
 // Internal boundary for a future upload processor. Never accepts a URL.
 export const imageInput = z.strictObject({

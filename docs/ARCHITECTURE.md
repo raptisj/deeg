@@ -51,3 +51,7 @@ Canonical entity is MusicBrainz release group, not pressing. Query local cache f
 ## Decisions not yet approved or validated
 
 Exact dependency/model versions, hosted quota and budget, similarity thresholds, upload limits, cache expiry, artwork source/rights, MusicBrainz access eligibility, domain and branding. Propose defaults and get approval where significant. Benchmark before public deployment.
+
+## Album experience
+
+The server-rendered album page and authenticated API use the same album service. A completed scan grants its owner access to local verified facts and generated listening searches. The client requests generation only on explicit action. Cached interpretations are account-specific. Concurrent equivalent requests share an in-flight promise within the approved single Node process. Introduce shared coordination before scaling to multiple processes. No database transaction spans provider I/O.

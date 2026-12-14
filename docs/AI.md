@@ -32,7 +32,7 @@ The server-only factory in `src/server/ai/providers.ts` uses OpenAI Responses an
 
 Key validation retrieves metadata for the configured model. It does not generate content or prove the model will support a future image request. Provider permissions, quotas and terms still apply. See [setup](SETUP.md#ai-providers).
 
-The scan service invokes identification only after validating and re-encoding a cover. The internal execution service requires an owned scan, a unique request ID and a saved billing selection. It caps the provider timeout at the remaining scan deadline. Phase 5 does not invoke enrichment.
+The scan service invokes identification only after validating and re-encoding a cover. The internal execution service requires an owned scan, a unique request ID and a saved billing selection. It caps the provider timeout at the remaining scan deadline. The separate album action uses the configured provider timeout.
 
 ## Phase 3 accounting
 
@@ -41,3 +41,11 @@ The scan service invokes identification only after validating and re-encoding a 
 - Hosted scans count once per distinct scan ID per UTC day. Each request reserves its own worst-case amount against the shared daily budget. The configuration uses integer micro-USD and the ledger stores exact decimal USD. Use an approved upper bound for every allowed input and model before enabling hosted execution.
 - Successful responses record reported token counts. Errors retain known usage, including malformed output. Uncertain transport outcomes use `unknown`. Unfinished reservations remain charged against the daily allowance. A supplied cost estimate replaces the reservation in the budget calculation. No pricing has been approved, so the current SDK adapters leave costs null. Unknown cost consumes the full reservation for that day.
 - Usage reports the owner's scan count, configured limit or null when unavailable, and next UTC midnight. It never includes credentials, another user's activity or a provider payload.
+
+## Phase 6 album interpretation
+
+Only an explicit request can start enrichment. The provider receives verified identity fields from MusicBrainz. The UI labels the result as AI interpretation, shows its provenance and omits unsupported tag groups and context. The app does not analyze audio.
+
+The cache matches the account, album, selected provider, configured model and current prompt version. Reads validate the content with Zod. A matching entry remains readable without a working provider key. No cross-account reuse or time-based expiry has been enabled.
+
+The service rechecks the cache inside a shared in-flight request on the single Node instance. It checks the billing selection again before dispatch. PostgreSQL limits enrichment reservations to ten per account per rolling minute, including failures. Hosted enrichment uses the same daily scan allowance as recognition for the same scan on the same UTC day, with a separate budget reservation per provider call. Cache hits consume neither. Provider failures never automatically start a new paid request.

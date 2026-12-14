@@ -22,7 +22,7 @@ Discover (camera/gallery, recent scans), album details (metadata, insights, list
 
 ## Flow
 
-Capture → identify → verify candidate → confirm if ambiguous → enrich → save scan → show connections. Failed identification permits manual search. Enrichment failure must be recoverable without losing a verified album. Offline shell only; network required for new scans. Photos discarded after request; browser can retain transient image for retry, then discard on completion or exit.
+Capture → identify → verify candidate → confirm if ambiguous → save scan → view album → generate insights on request → show connections when available. Failed identification permits manual search. Enrichment failure must be recoverable without losing a verified album. Offline shell only; network required for new scans. Photos discarded after request; browser can retain transient image for retry, then discard on completion or exit.
 
 ## Non-goals
 

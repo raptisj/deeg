@@ -1,6 +1,6 @@
 # Implementation roadmap
 
-Phases 1 through 5 are implemented and verified locally. Phase 6 and later phases are pending.
+Phases 1 through 6 are implemented and verified locally. Phase 7 and later phases are pending.
 
 ## Phase 1 — Foundation
 - [x] Inspect existing repository, preserve existing work, pin supported Node/pnpm and dependency versions.
@@ -35,11 +35,13 @@ Local verification on 2026-12-14 passed frozen installation, migration metadata 
 - [x] Camera/gallery, compression and validation; temporary processing only.
 - [x] Recognition pipeline, persisted status, candidate confirmation, manual lookup and retries.
 
-Local verification on 2026-12-14 passed frozen installation, peer dependency and migration checks, lint, typecheck, 54 unit tests, 22 PostgreSQL integration tests, the production build and 22 Chromium tests across desktop and mobile layouts. Tests used synthetic images and mocked providers. Physical camera capture, live provider calls and remote CI remain unverified. [Local image limits](SETUP.md#image-limits) require explicit configuration in production. Scanning stops at a verified release group. Album enrichment has not started.
+Local verification on 2026-12-14 passed frozen installation, peer dependency and migration checks, lint, typecheck, 54 unit tests, 22 PostgreSQL integration tests, the production build and 22 Chromium tests across desktop and mobile layouts. Tests used synthetic images and mocked providers. Physical camera capture, live provider calls and remote CI remain unverified. [Local image limits](SETUP.md#image-limits) require explicit configuration in production. Phase 5 ends with a verified release group.
 
 ## Phase 6 — Album experience
-- [ ] Generate and cache labeled insights; album details and listening links.
-- [ ] Handle incomplete enrichment and provider outages.
+- [x] Generate and cache labeled insights; album details and listening links.
+- [x] Handle incomplete enrichment and provider outages.
+
+Local verification on 2026-12-14 passed frozen installation, peer dependency and migration checks, lint, typecheck, 56 unit tests, 28 PostgreSQL integration tests, the production build and 24 Chromium tests across desktop and mobile layouts. Reviewed and applied [migration 0003](DATABASE.md#phase-6-migration) to local Compose and verified the account-specific constraint. The [album page](SETUP.md#album-details) loads verified facts and search links independently of on-demand AI generation. Tests used mocked providers and seeded records. Live output quality, costs, physical devices and remote CI remain unverified.
 
 ## Phase 7 — Personal discovery
 - [ ] History/search/delete, bookmarks/search/remove, cross-device synchronization and isolation tests.
