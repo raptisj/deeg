@@ -1,0 +1,43 @@
+import { randomBytes } from "node:crypto";
+import { existsSync } from "node:fs";
+import { spawn } from "node:child_process";
+import pg from "pg";
+
+if (existsSync(".env.local")) process.loadEnvFile(".env.local");
+const password = process.env.POSTGRES_PASSWORD;
+if (!password) throw new Error("Set POSTGRES_PASSWORD for local Compose first");
+
+// Never use DATABASE_URL or external credentials from the calling environment.
+const db = "deeg_test_" + randomBytes(10).toString("hex");
+const admin = new pg.Client({ host: "127.0.0.1", port: 5433, database: "deeg", user: "deeg", password, ssl: false });
+const env = {
+  ...process.env,
+  DATABASE_URL: `postgresql://deeg:${encodeURIComponent(password)}@127.0.0.1:5433/${db}`,
+  BETTER_AUTH_URL: "http://127.0.0.1:3100",
+  BETTER_AUTH_SECRET: randomBytes(32).toString("hex"),
+  GOOGLE_CLIENT_ID: "test.apps.googleusercontent.com",
+  GOOGLE_CLIENT_SECRET: "test-only",
+  RESEND_API_KEY: "test-only",
+  RESEND_FROM: "test@example.invalid",
+};
+function run(...args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn("pnpm", args, { env, stdio: "inherit" });
+    child.on("error", reject);
+    child.on("exit", (code) => resolve(code ?? 1));
+  });
+}
+
+await admin.connect();
+try {
+  await admin.query(`CREATE DATABASE "${db}"`);
+  try {
+    process.exitCode = process.argv[2] === "e2e"
+      ? await run("db:migrate") || await run("exec", "playwright", "test")
+      : await run("exec", "vitest", "run", "tests/integration");
+  } finally {
+    await admin.query(`DROP DATABASE "${db}" WITH (FORCE)`);
+  }
+} finally {
+  await admin.end();
+}

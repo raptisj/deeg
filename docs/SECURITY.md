@@ -9,3 +9,11 @@
 - Avoid caching private API responses/authenticated pages in service worker; cache only public static shell/assets. Clear sensitive local state on logout.
 - Minimize logs; request IDs, timing and safe error codes only. No raw photos, credentials, full provider payloads or session tokens. Define retention/deletion policy before beta. Support account deletion and privacy rights; validate handling of usage records.
 - Confirm MusicBrainz and artwork licensing, provider terms and privacy disclosures. Open-source code license is separate from data and art. No external compliance claims until reviewed.
+
+## Current authentication boundary
+
+The dashboard layout and each page call a request-scoped server session check. Only a verified user reaches dashboard content. Personal record queries must apply the owner predicates in `src/server/repositories/ownership.ts` with a server-resolved user. This is application-level isolation. Database access alone does not enforce row-level visibility.
+
+The Next.js auth handler restricts paths and requires the configured origin for POST. Better Auth handles request validation, sessions, CSRF, password hashing, verification, reset and Google OAuth. Production cookies are secure. Incoming development request logging is disabled and the site sends a no-referrer policy. Configure upstream access logs to omit sensitive auth paths, queries, bodies and headers.
+
+Better Auth uses in-memory rate limiting on the single instance. No forwarded IP headers are trusted. Clients share per-path limits, including ten email sign-ins and five signup or reset requests per respective path per minute. Configure a verified proxy boundary and review rate limits before public use. Background email failures report a fixed error code. Delivery is best effort, with no persistent queue.

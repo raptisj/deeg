@@ -4,7 +4,7 @@ permissions:
   contents: read
 
 jobs:
-  foundation:
+  quality:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -18,11 +18,12 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      - name: Start isolated PostgreSQL
+        run: |
+          umask 077
+          (printf 'POSTGRES_PASSWORD='; openssl rand -hex 32) > .env.local
+          docker compose --env-file .env.local up -d --wait db
+      - run: pnpm test:integration
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps --only-shell chromium
       - run: pnpm test:e2e
-      - name: Check isolated PostgreSQL startup
-        run: |
-          export POSTGRES_PASSWORD="$(openssl rand -hex 32)"
-          docker compose up -d --wait db
-          docker compose exec -T db psql -U deeg -d deeg -c 'SELECT 1'

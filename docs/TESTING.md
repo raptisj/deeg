@@ -15,6 +15,16 @@ Vitest for unit/integration; Playwright for E2E. Use isolated PostgreSQL test DB
 | Isolation | other user's scans/bookmarks/settings/credentials inaccessible |
 | PWA | installability, responsive layout, camera/gallery fallback, offline shell, no private caching |
 
-Planned CI gates: frozen pnpm install, lint, typecheck, Vitest, Playwright, production build. Report skipped tests explicitly. Real iOS Safari and Android Chrome camera/install testing required in addition to browser automation.
+Configured CI gates include frozen pnpm install, lint, typecheck, Vitest, isolated PostgreSQL integration tests, production build and Playwright. Report skipped tests explicitly. Real iOS Safari and Android Chrome camera/install testing required in addition to browser automation.
 
 Beta metrics in PRD are targets, not verified claims. Use labeled recognition test set and human relevance review; record sample size, accuracy, p50/p95 latency, cost and failures. Avoid cherry-picking easy covers.
+
+## Phase 2 coverage
+
+Run the [local checks](../README.md#checks). The database wrapper connects only to Compose on loopback, creates a randomly named database for each suite and removes it on exit. It replaces the application connection and provider settings for test processes. Do not run these suites against production infrastructure.
+
+- Unit tests cover configuration validation and mock the Resend HTTP boundary.
+- Integration tests migrate an empty database through the auth migration, insert an existing identity, apply the application migration and repeat migration. They exercise verification, reset, session revocation and expiry, Google authorization URL construction, origin checks, throttling, cross-owner reads and deletes, and database constraints.
+- Playwright applies both migrations to an empty database and tests the production build with mobile and desktop Chromium. Mail-producing signup and recovery requests use Better Auth with an in-memory sender. Verification and reset links, sign-in and logout run through Next.js. The browser suite also checks keyboard navigation, protected pages and disallowed auth requests.
+
+Live OAuth consent and actual email delivery require configured accounts and a separate authorized smoke test. Never include full links, cookies or credentials in test reports.

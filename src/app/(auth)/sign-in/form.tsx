@@ -1,0 +1,129 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
+import { z } from "zod";
+import { authClient } from "@/lib/auth-client";
+import { Card, CardContent } from "@/components/ui/card";
+
+const titles = {
+  login: "Sign in",
+  register: "Create account",
+  forgot: "Send reset link",
+  reset: "Reset password",
+};
+type Mode = keyof typeof titles;
+const input = "mt-1 block w-full rounded-lg border bg-background p-3 font-normal";
+const action = "w-full rounded-full bg-primary p-3 font-semibold text-primary-foreground disabled:opacity-60";
+const failure = "We couldn’t complete that request. Check your details or try again later.";
+
+export function AuthForm({ google, email }: { google: boolean; email: boolean }) {
+  const params = useSearchParams();
+  const token = z.string().regex(/^[\w-]{1,512}$/).safeParse(params.get("token"));
+  const [mode, setMode] = useState<Mode>(token.success ? "reset" : "login");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState(
+    params.has("error") || (params.has("token") && !token.success)
+      ? "The link or sign-in attempt failed. Please try again."
+      : params.get("verified") === "1" ? "Email verified. Sign in to continue." : "",
+  );
+
+  function change(next: Mode, notice = "") {
+    if (mode === "reset" || params.size) history.replaceState(null, "", "/sign-in");
+    setMode(next);
+    setMessage(notice);
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const parsed = z.object({
+      email: mode === "reset" ? z.undefined().optional() : z.email().max(254),
+      password: mode === "forgot" ? z.undefined().optional() : z.string().min(mode === "login" ? 1 : 12).max(128),
+      name: mode === "register" ? z.string().trim().min(1).max(100) : z.undefined().optional(),
+    }).safeParse(Object.fromEntries(data));
+    if (!parsed.success) return setMessage("Please check the fields and try again.");
+    const { email = "", password = "", name = "" } = parsed.data;
+    setBusy(true);
+    setMessage("");
+    try {
+      if (mode === "register") {
+        const result = await authClient.signUp.email({ email, password, name, callbackURL: "/sign-in?verified=1" });
+        if (result.error) return setMessage(failure);
+        change("login", "Check your inbox for a verification link if your account needs verification.");
+      } else if (mode === "forgot") {
+        const result = await authClient.requestPasswordReset({ email, redirectTo: "/sign-in" });
+        if (result.error) return setMessage(failure);
+        change("login", "If the account exists, check your inbox for a reset link.");
+      } else if (mode === "reset" && token.success) {
+        const result = await authClient.resetPassword({ token: token.data, newPassword: password });
+        if (result.error) return setMessage("This link may have expired. Request a new reset link.");
+        change("login", "Password updated. Sign in again.");
+      } else if (mode === "login") {
+        const result = await authClient.signIn.email({ email, password, callbackURL: "/discover" });
+        if (result.error) return setMessage("Sign-in failed. Check your details and verify your email.");
+        window.location.replace("/discover");
+      }
+    } catch {
+      setMessage(failure);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function signInWithGoogle() {
+    setBusy(true);
+    try {
+      const result = await authClient.signIn.social({
+        provider: "google", callbackURL: "/discover", errorCallbackURL: "/sign-in?error=1",
+      });
+      if (result.error) setMessage(failure);
+    } catch {
+      setMessage(failure);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card>
+      <CardContent className="space-y-5">
+        <h1 className="text-3xl!">{titles[mode]}</h1>
+        {message && <p role="status">{message}</p>}
+        {!google && !email && <p>Sign-in is unavailable until a provider is configured.</p>}
+        {google && mode === "login" && (
+          <button type="button" className="w-full rounded-full border p-3 font-semibold" disabled={busy} onClick={signInWithGoogle}>
+            Continue with Google
+          </button>
+        )}
+        {email && (
+          <>
+            <form key={mode} onSubmit={submit} className="space-y-4 font-medium">
+              {mode === "register" && <label className="block">Name
+                <input className={input} name="name" autoComplete="name" maxLength={100} required />
+              </label>}
+              {mode !== "reset" && <label className="block">Email
+                <input className={input} name="email" type="email" autoComplete="email" maxLength={254} required />
+              </label>}
+              {mode !== "forgot" && <label className="block">
+                {mode === "login" ? "Password" : "New password (12–128 characters)"}
+                <input className={input} name="password" type="password" maxLength={128}
+                  autoComplete={mode === "login" ? "current-password" : "new-password"}
+                  minLength={mode === "login" ? 1 : 12} required />
+              </label>}
+              <button className={action} disabled={busy}>{titles[mode]}</button>
+            </form>
+            <div className="flex flex-wrap justify-between gap-3 text-sm underline underline-offset-4">
+              {mode === "login" ? (
+                <>
+                  <button disabled={busy} onClick={() => change("register")}>Create account</button>
+                  <button disabled={busy} onClick={() => change("forgot")}>Forgot password?</button>
+                </>
+              ) : <button disabled={busy} onClick={() => change("login")}>Back to sign in</button>}
+            </div>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

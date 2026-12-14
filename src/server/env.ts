@@ -24,3 +24,29 @@ export function validateEnvironment(input: Record<string, string | undefined>) {
     throw new Error(`Invalid environment variables: ${names.join(", ")}`);
   }
 }
+
+const credential = z.preprocess((v) => v === "" ? undefined : v, z.string().trim().min(1).optional());
+const authEnvironment = z.object({
+  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/, hostname: /.+/ }),
+  BETTER_AUTH_URL: z.url({ protocol: /^https?$/ }).refine((value) => {
+    if (!URL.canParse(value)) return false;
+    const url = new URL(value);
+    return url.origin === value && (url.protocol === "https:" ||
+      ["localhost", "127.0.0.1"].includes(url.hostname));
+  }),
+  BETTER_AUTH_SECRET: z.string().trim().min(32),
+  GOOGLE_CLIENT_ID: credential,
+  GOOGLE_CLIENT_SECRET: credential,
+  RESEND_API_KEY: credential,
+  RESEND_FROM: z.preprocess((v) => v === "" ? undefined : v, z.email().optional()),
+}).refine((env) => !!env.GOOGLE_CLIENT_ID === !!env.GOOGLE_CLIENT_SECRET, { path: ["GOOGLE_CLIENT_ID"] })
+  .refine((env) => !!env.RESEND_API_KEY === !!env.RESEND_FROM, { path: ["RESEND_FROM"] });
+
+export function readAuthEnvironment(input: Record<string, string | undefined>) {
+  const result = authEnvironment.safeParse(input);
+  if (!result.success) {
+    throw new Error("Invalid authentication configuration: " +
+      result.error.issues.map((issue) => issue.path[0]).join(", "));
+  }
+  return result.data;
+}

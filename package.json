@@ -12,8 +12,12 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test": "vitest run --exclude tests/integration",
+    "test:e2e": "node scripts/test-db.mjs e2e",
+    "auth:generate": "auth generate --config ./scripts/auth-schema.ts --output ./src/db/schema/auth.ts --yes",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "test:integration": "node scripts/test-db.mjs integration"
   },
   "dependencies": {
     "clsx": "2.1.1",
@@ -23,7 +27,12 @@
     "react-dom": "19.3.1",
     "server-only": "0.0.1",
     "tailwind-merge": "3.7.3",
-    "zod": "4.6.7"
+    "zod": "4.6.7",
+    "better-auth": "1.7.30",
+    "@better-auth/drizzle-adapter": "1.7.30",
+    "drizzle-orm": "0.45.4",
+    "pg": "8.23.1",
+    "resend": "6.44.0"
   },
   "devDependencies": {
     "@playwright/test": "1.66.0",
@@ -35,6 +44,9 @@
     "eslint-config-next": "16.5.1",
     "tailwindcss": "4.3.5",
     "typescript": "6.0.3",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "auth": "1.7.30",
+    "drizzle-kit": "0.31.11",
+    "@types/pg": "8.23.1"
   }
 }

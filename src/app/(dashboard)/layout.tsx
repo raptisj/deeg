@@ -1,8 +1,10 @@
+import { requireUser } from "@/server/session";
 import { Disc3, Settings } from "lucide-react";
 import Link from "next/link";
 import { Navigation } from "@/components/navigation";
 
-export default function Dashboard({ children }: { children: React.ReactNode }) {
+export default async function Dashboard({ children }: { children: React.ReactNode }) {
+  await requireUser();
   return (
     <>
       <a href="#main" className="sr-only focus:not-sr-only">Skip to content</a>

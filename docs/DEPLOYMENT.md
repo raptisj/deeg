@@ -4,7 +4,11 @@ Approved: DigitalOcean App Platform and Managed PostgreSQL, Frankfurt FRA1; one 
 
 ## Local
 
-Pin Node LTS/pnpm, install dependencies using lockfile; Docker Compose PostgreSQL; configure `.env.local`, generate auth schema with installed CLI, apply Drizzle migrations. Document Google callback URL and Resend verified sender setup using current official docs. Keep real env files ignored.
+Follow [local setup](../README.md#local-development) and use the exact browser origin in `BETTER_AUTH_URL`. Each provider is optional as a pair of settings. A partially configured pair fails validation.
+
+For [Google web OAuth](https://developers.google.com/identity/protocols/oauth2/web-server), configure the consent screen and test users as needed. Register the local JavaScript origin `http://localhost:3000` and the [Better Auth callback](https://www.better-auth.com/docs/authentication/google) `http://localhost:3000/api/auth/callback/google`. Register the corresponding HTTPS origin and callback separately for a hosted environment. Store the client secret only on the server.
+
+For [Resend](https://resend.com/docs/dashboard/domains/introduction), add a sending domain, publish the DNS records shown in the dashboard and wait for verification. Create a sending API key for that domain and configure `RESEND_API_KEY` and `RESEND_FROM` (for example `accounts@your-domain.example`). Verification and reset messages include single-purpose links. Never log email bodies, full callback URLs or auth request payloads. Validate delivery and OAuth consent with authorized test accounts before launch.
 
 ## Hosted
 

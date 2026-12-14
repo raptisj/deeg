@@ -1,0 +1,140 @@
+import { sql } from "drizzle-orm";
+import {
+  check, foreignKey, index, integer, jsonb, numeric, pgEnum, pgTable,
+  text, timestamp, unique, uuid,
+} from "drizzle-orm/pg-core";
+import { user } from "./auth";
+
+const id = () => uuid("id").defaultRandom().primaryKey();
+const time = (name: string) => timestamp(name, { withTimezone: true });
+const created = () => time("created_at").defaultNow().notNull();
+const updated = () => time("updated_at").defaultNow().notNull().$onUpdate(() => new Date());
+const owner = () => text("user_id").notNull().references(() => user.id, { onDelete: "cascade" });
+const tags = (name: string) => jsonb(name).$type<string[]>().notNull().default([]);
+
+export const provider = pgEnum("ai_provider", ["openai", "gemini"]);
+export const billing = pgEnum("billing_mode", ["byok", "hosted"]);
+export const platform = pgEnum("platform", ["spotify", "youtube", "bandcamp"]);
+export const linkType = pgEnum("link_type", ["direct", "search"]);
+export const scanStatus = pgEnum("scan_status", [
+  "pending", "identifying", "verifying", "needs_confirmation", "enriching", "completed", "failed",
+]);
+export const operation = pgEnum("ai_operation", ["identify", "enrich", "validate"]);
+export const usageStatus = pgEnum("usage_status", ["reserved", "succeeded", "failed", "unknown"]);
+
+export const albums = pgTable("albums", {
+  id: id(),
+  musicbrainzReleaseGroupId: uuid("musicbrainz_release_group_id").notNull().unique(),
+  title: text().notNull(),
+  artistCredit: text("artist_credit").notNull(),
+  firstReleaseDate: text("first_release_date"),
+  metadata: jsonb().notNull(),
+  provenance: jsonb().notNull(),
+  fetchedAt: time("fetched_at").notNull(),
+  createdAt: created(),
+  updatedAt: updated(),
+});
+
+export const albumInsights = pgTable("album_insights", {
+  id: id(),
+  albumId: uuid("album_id").notNull().references(() => albums.id),
+  summary: text().notNull(),
+  context: text(),
+  genres: tags("genres"),
+  subgenres: tags("subgenres"),
+  moods: tags("moods"),
+  instrumentation: tags("instrumentation"),
+  characteristics: tags("characteristics"),
+  provider: provider().notNull(),
+  model: text().notNull(),
+  promptVersion: text("prompt_version").notNull(),
+  createdAt: created(),
+}, (t) => [
+  unique("insight_version").on(t.albumId, t.provider, t.model, t.promptVersion),
+  index("insight_latest").on(t.albumId, t.createdAt, t.id),
+  ...[t.genres, t.subgenres, t.moods, t.instrumentation, t.characteristics].map(
+    (col) => check(col.name + "_array", sql`jsonb_typeof(${col}) = 'array'`),
+  ),
+]);
+
+export const albumLinks = pgTable("album_links", {
+  id: id(),
+  albumId: uuid("album_id").notNull().references(() => albums.id),
+  platform: platform().notNull(),
+  url: text().notNull(),
+  linkType: linkType("link_type").notNull(),
+  source: text().notNull(),
+  updatedAt: updated(),
+}, (t) => [unique().on(t.albumId, t.platform)]);
+
+export const scans = pgTable("scans", {
+  id: id(),
+  userId: owner(),
+  albumId: uuid("album_id").references(() => albums.id),
+  status: scanStatus().notNull(),
+  candidates: jsonb(),
+  errorCode: text("error_code"),
+  idempotencyKey: text("idempotency_key").notNull(),
+  createdAt: created(),
+  updatedAt: updated(),
+  scannedAt: time("scanned_at"),
+}, (t) => [
+  unique().on(t.userId, t.idempotencyKey),
+  unique().on(t.userId, t.id),
+  index("scan_history").on(t.userId, t.scannedAt, t.id),
+  check("confirmed_album", sql`${t.scannedAt} is null or ${t.albumId} is not null`),
+  check("completed_scan", sql`${t.status} <> 'completed' or ${t.scannedAt} is not null`),
+]);
+
+export const bookmarks = pgTable("bookmarks", {
+  id: id(),
+  userId: owner(),
+  albumId: uuid("album_id").notNull().references(() => albums.id),
+  savedAt: time("saved_at").notNull().defaultNow(),
+}, (t) => [
+  unique().on(t.userId, t.albumId),
+  index("bookmark_history").on(t.userId, t.savedAt, t.id),
+]);
+
+export const aiCredentials = pgTable("ai_credentials", {
+  id: id(),
+  userId: owner(),
+  provider: provider().notNull(),
+  ciphertext: text().notNull(),
+  nonce: text().notNull(),
+  authTag: text("auth_tag").notNull(),
+  keyVersion: integer("key_version").notNull(),
+  createdAt: created(),
+  updatedAt: updated(),
+}, (t) => [
+  unique().on(t.userId, t.provider),
+  check("positive_key_version", sql`${t.keyVersion} > 0`),
+]);
+
+export const aiUsage = pgTable("ai_usage", {
+  id: id(),
+  userId: text("user_id").notNull().references(() => user.id),
+  scanId: uuid("scan_id"),
+  requestId: uuid("request_id").notNull().unique(),
+  provider: provider().notNull(),
+  model: text().notNull(),
+  billingMode: billing("billing_mode").notNull(),
+  operation: operation().notNull(),
+  status: usageStatus().notNull(),
+  inputTokens: integer("input_tokens"),
+  outputTokens: integer("output_tokens"),
+  estimatedCost: numeric("estimated_cost"),
+  currency: text(),
+  createdAt: created(),
+}, (t) => [
+  foreignKey({ name: "usage_scan_owner", columns: [t.userId, t.scanId], foreignColumns: [scans.userId, scans.id] }),
+  index("usage_quota").on(t.userId, t.billingMode, t.createdAt, t.status),
+  check("nonnegative_usage", sql`${t.inputTokens} >= 0 and ${t.outputTokens} >= 0 and ${t.estimatedCost} >= 0 and ${t.estimatedCost} < 'Infinity'::numeric`),
+]);
+
+export const userSettings = pgTable("user_settings", {
+  userId: owner().primaryKey(),
+  preferredProvider: provider("preferred_provider"),
+  billingMode: billing("billing_mode"),
+  updatedAt: updated(),
+});

@@ -1,3 +1,4 @@
+import { requireUser } from "@/server/session";
 import { ArrowUpRight, Disc3, ScanLine } from "lucide-react";
 import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
@@ -20,7 +21,8 @@ function Sleeve() {
   );
 }
 
-export default function Discover() {
+export default async function Discover() {
+  await requireUser();
   return (
     <>
       <h1>Discover</h1>

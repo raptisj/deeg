@@ -28,3 +28,13 @@ All application IDs UUID; timestamps timestamptz UTC; user foreign keys use exac
 ## Migrations
 
 Generate auth schema using version-appropriate official CLI; review output. Generate and review Drizzle migrations, test on clean database and upgrade fixture, apply via explicit migration script. Never use destructive schema push in production. Back up before risky changes.
+
+## Phase 2 migration workflow
+
+Run `pnpm db:migrate` explicitly with the intended `DATABASE_URL`. The Drizzle configuration loads missing environment variables from `.env.local`. No database is required during a Next.js build.
+
+- `0000_auth.sql` creates the four core tables. The pinned [Better Auth CLI](https://www.better-auth.com/docs/concepts/cli) uses the PostgreSQL Drizzle adapter in `scripts/auth-schema.ts`. Run `pnpm auth:generate` only when regenerating `src/db/schema/auth.ts`, then review the diff. Keep its model options aligned with runtime configuration.
+- `0001_application.sql` adds the eight application tables, constraints and indexes. User references are text, application record IDs are UUIDs, and application timestamps use time zones. Nullable provider and billing preferences express an unset choice.
+- After editing schema modules, run `pnpm db:generate --name descriptive_name`, review the SQL and snapshots, then test on isolated databases. Use `pnpm exec drizzle-kit check` to check migration metadata.
+
+The composite usage-to-scan reference enforces matching owners. A future scan deletion must first detach any usage references within the same transaction. The usage-to-user reference blocks deletion while usage rows exist pending approval of a retention or anonymization policy. No usage processing, credential storage service or deletion endpoint is implemented in this phase.

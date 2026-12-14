@@ -2,7 +2,7 @@
 
 A mobile-first, open-source music discovery PWA. Photograph an unfamiliar vinyl or CD cover, identify the album, understand its sound, save it for later and connect it to previous discoveries.
 
-Phase 1 provides a responsive application shell. Discover, history, bookmarks, album details, settings and sign-in are public previews with no personal data. Authentication, migrations, scanning, AI and PWA support are planned.
+Phase 2 adds PostgreSQL migrations and verified sign-in. Discover, history, bookmarks, album details and settings require a session. The music screens remain placeholders. Scanning, AI and PWA support are planned.
 
 ## MVP
 
@@ -14,27 +14,41 @@ Next.js App Router / TypeScript / pnpm / Tailwind CSS / shadcn/ui / PostgreSQL /
 
 ## Local development
 
+See the [setup guide](docs/SETUP.md) for [keys and sign-in](docs/SETUP.md#keys-and-sign-in), [psql commands](docs/SETUP.md#open-psql) and [troubleshooting](docs/SETUP.md#troubleshooting).
+
 Use Node.js 24.24.0 (see `.nvmrc`) and pnpm 12.29.0 (see `package.json`). With that Node version active, install pnpm if needed using `npm install --global pnpm@12.29.0`.
+
+Start Docker Desktop or a local Docker engine with Compose, then run these commands from the repository root.
 
 ```sh
 pnpm install --frozen-lockfile
+node scripts/local-env.mjs
+docker compose --env-file .env.local up -d --wait db
+pnpm db:migrate
 pnpm dev
 ```
 
-Open [Discover](http://localhost:3000/discover). The shell runs without credentials or a database. Next.js sets `NODE_ENV` automatically. If provided, `NEXT_PUBLIC_APP_URL` must be an HTTP(S) origin without credentials and `DATABASE_URL` must be a PostgreSQL URL. Keep secrets in ignored local files and out of public variables. The remaining fields in `.env.example` are reserved for later phases.
+Open [Sign in](http://localhost:3000/sign-in). Configure at least one sign-in method below and restart Next.js before logging in. Without a provider, the page displays a setup notice and the dashboard stays locked.
+
+The local setup script appends missing values for `POSTGRES_PASSWORD`, `DATABASE_URL`, `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` to ignored `.env.local`. It preserves existing entries, including blanks. Start with the script on a fresh checkout. If you already have a file, check for empty values and confirm the migration target is local before migrating. Use the same database password for the lifetime of the volume. Keep the auth secret stable and private. Next.js sets `NODE_ENV` automatically.
+
+### Sign-in methods
+
+- For Google, create a web OAuth client with origin `http://localhost:3000` and redirect URI `http://localhost:3000/api/auth/callback/google`. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+- For email and password, set `RESEND_API_KEY` and `RESEND_FROM` to a sending key and a bare email address on a verified domain. Follow the emailed verification link before signing in. Signing in with a correct password on an unverified account requests a fresh link. A successful password reset revokes existing sessions.
+
+See [provider setup](docs/DEPLOYMENT.md) and [.env.example](.env.example). Keep secret values server-side. The origin must match `BETTER_AUTH_URL` exactly, including the port, without a trailing slash. Use HTTPS outside local development.
 
 ### Local PostgreSQL
 
-Use Docker Compose with a running Docker engine. On first setup, create a private `.env.local` with a random password. If one already exists, preserve it and ensure it contains `POSTGRES_PASSWORD`. Reuse the same password for the lifetime of the volume.
+PostgreSQL 18.7 listens on `127.0.0.1:5433` with database and user `deeg`. Check connectivity or stop the service with the following commands. Stopping preserves the named volume.
 
 ```sh
-test -e .env.local || (umask 077; (printf 'POSTGRES_PASSWORD='; openssl rand -hex 32) > .env.local)
-docker compose --env-file .env.local up -d --wait db
 docker compose --env-file .env.local exec -T db psql -U deeg -d deeg -c 'SELECT 1'
 docker compose --env-file .env.local stop db
 ```
 
-PostgreSQL 18.7 listens on `127.0.0.1:5433` with database and user `deeg`. Stopping the service preserves the named volume. Phase 2 will add migrations.
+Migrations are checked in. For schema changes see [database workflow](docs/DATABASE.md).
 
 ### Checks
 
@@ -42,15 +56,17 @@ PostgreSQL 18.7 listens on `127.0.0.1:5433` with database and user `deeg`. Stopp
 pnpm lint
 pnpm typecheck
 pnpm test
+pnpm test:integration
 pnpm build
 pnpm exec playwright install --only-shell chromium
 pnpm test:e2e
 ```
 
-Playwright starts the production build on `127.0.0.1:3100`. Rebuild after application changes. Tests use desktop and mobile Chromium viewports.
+Keep Compose running for integration and browser tests. Each suite creates and removes its own local test database using the Compose password. Provider credentials are unnecessary. Playwright starts the production build on `127.0.0.1:3100`. Rebuild after application changes. Tests use desktop and mobile Chromium viewports.
 
 ## Documentation
 
+- [Local setup and command reference](docs/SETUP.md)
 - [Agent rules](AGENTS.md)
 - [Product requirements](docs/PRD.md)
 - [Architecture](docs/ARCHITECTURE.md)

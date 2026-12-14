@@ -1,0 +1,139 @@
+import { randomUUID } from "node:crypto";
+import { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, expect, test } from "vitest";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { eq } from "drizzle-orm";
+import journal from "../../drizzle/meta/_journal.json";
+import { session, user } from "../../src/db/schema/auth";
+import { scans, aiCredentials, userSettings, bookmarks, albums, aiUsage } from "../../src/db/schema/app";
+import { ownedBy } from "../../src/server/repositories/ownership";
+import { testAuth } from "../test-auth";
+
+const { auth, pool, register, inbox } = testAuth();
+const db = drizzle(pool);
+const origin = "http://127.0.0.1:3100";
+const password = randomUUID();
+
+beforeAll(async () => {
+  // Start with just the first migration and a real existing identity.
+  const dir = mkdtempSync(join(tmpdir(), "deeg-upgrade-"));
+  try {
+    mkdirSync(join(dir, "meta"));
+    writeFileSync(join(dir, "meta/_journal.json"), JSON.stringify({ ...journal, entries: journal.entries.slice(0, 1) }));
+    copyFileSync("drizzle/0000_auth.sql", join(dir, "0000_auth.sql"));
+    await migrate(db, { migrationsFolder: dir });
+    await db.insert(user).values({ id: "fixture", email: "fixture@example.com", name: "Existing" });
+    await migrate(db, { migrationsFolder: "drizzle" });
+    await migrate(db, { migrationsFolder: "drizzle" });
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+afterAll(() => pool.end());
+
+test("upgrade and repeat migration preserve identity and produce twelve tables", async () => {
+  const tables = await pool.query("select tablename from pg_tables where schemaname='public'");
+  expect(tables.rows).toHaveLength(12);
+  expect(await db.select().from(user).where(eq(user.id, "fixture"))).toHaveLength(1);
+});
+
+async function login(email: string, secret = password) {
+  const response = await auth.api.signInEmail({ body: { email, password: secret }, asResponse: true });
+  const cookie = response.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+  return { status: response.status, headers: new Headers({ cookie }) };
+}
+
+test("unverified users are blocked, verification enables login, expiry revokes access", async () => {
+  const email = "expiry@example.com";
+  const verify = await register(email, password);
+  expect((await login(email)).status).toBe(403);
+  await verify();
+  const { headers } = await login(email);
+  const current = await auth.api.getSession({ headers });
+  expect(current?.user.email).toBe(email);
+  await db.update(session).set({ expiresAt: new Date(0) }).where(eq(session.userId, current!.user.id));
+  expect(!!await auth.api.getSession({ headers })).toBe(false);
+});
+
+test("reset is non-enumerating, single use and revokes existing sessions", async () => {
+  const email = "reset@example.com";
+  await (await register(email, password))();
+  const { headers } = await login(email);
+  const reset = (address: string) => auth.api.requestPasswordReset({ body: { email: address, redirectTo: "/sign-in" } });
+  expect(await reset(email)).toEqual(await reset("unknown@example.com"));
+  const redirect = await auth.handler(new Request(inbox.get(email)!));
+  const token = new URL(redirect.headers.get("location")!, origin).searchParams.get("token")!;
+  const newPassword = randomUUID();
+  const submit = () => auth.api.resetPassword({ body: { token, newPassword }, asResponse: true });
+  expect((await submit()).ok).toBe(true);
+  expect((await submit()).ok).toBe(false);
+  expect(!!await auth.api.getSession({ headers })).toBe(false);
+  expect((await login(email)).status).toBe(401);
+  expect((await login(email, newPassword)).status).toBe(200);
+});
+
+test("Google starts only at the configured callback and foreign origins fail", async () => {
+  const start = (site: string) => auth.handler(new Request(origin + "/api/auth/sign-in/social", {
+    method: "POST", headers: { origin: site, cookie: "test=1", "content-type": "application/json" },
+    body: JSON.stringify({ provider: "google", callbackURL: "/discover" }),
+  }));
+  expect((await start("https://example.invalid")).ok).toBe(false);
+  const response = await start(origin);
+  const url = new URL((await response.json()).url);
+  expect(url.hostname).toBe("accounts.google.com");
+  expect(url.searchParams.get("redirect_uri")).toBe(origin + "/api/auth/callback/google");
+  expect(url.searchParams.has("state")).toBe(true);
+});
+
+test("two verified sessions cannot read or delete each other's records by guessing IDs", async () => {
+  async function identity(email: string) {
+    await (await register(email, password))();
+    const { headers } = await login(email);
+    return (await auth.api.getSession({ headers }))!.user;
+  }
+  const a = await identity("first@example.com");
+  const b = await identity("second@example.com");
+  const userId = a.id;
+  const [album] = await db.insert(albums).values({
+    title: "Test", artistCredit: "Test", musicbrainzReleaseGroupId: randomUUID(),
+    fetchedAt: new Date(), metadata: {}, provenance: {},
+  }).returning();
+  const [scan] = await db.insert(scans).values({ userId, status: "pending", idempotencyKey: "one" }).returning();
+  const [mark] = await db.insert(bookmarks).values({ userId, albumId: album.id }).returning();
+  const [key] = await db.insert(aiCredentials).values({
+    userId, provider: "openai", ciphertext: "fixture", nonce: "fixture", authTag: "fixture", keyVersion: 1,
+  }).returning({ id: aiCredentials.id });
+  await db.insert(userSettings).values({ userId });
+  expect(await db.select().from(userSettings).where(ownedBy(b).settings)).toHaveLength(0);
+  expect(await db.delete(userSettings).where(ownedBy(b).settings).returning()).toHaveLength(0);
+  expect(await db.select().from(userSettings).where(ownedBy(a).settings)).toHaveLength(1);
+  for (const [table, row] of [[scans, scan], [bookmarks, mark], [aiCredentials, key]] as const) {
+    expect(await db.select({ id: table.id }).from(table).where(ownedBy(b).record(table, row.id))).toHaveLength(0);
+    expect((await db.delete(table).where(ownedBy(b).record(table, row.id))).rowCount).toBe(0);
+    expect(await db.select({ id: table.id }).from(table).where(ownedBy(a).record(table, row.id))).toHaveLength(1);
+  }
+  const usage = { userId, scanId: scan.id, requestId: randomUUID(), provider: "openai",
+    model: "fixture", operation: "identify", billingMode: "byok", status: "failed" } as const;
+  await expect(db.insert(aiUsage).values({ ...usage, userId: b.id })).rejects.toMatchObject({ cause: { code: "23503" } });
+  await expect(db.insert(aiUsage).values({ ...usage, inputTokens: -1 })).rejects.toMatchObject({ cause: { code: "23514" } });
+  await expect(db.insert(bookmarks).values({ userId, albumId: album.id })).rejects.toMatchObject({ cause: { code: "23505" } });
+  await db.delete(scans).where(ownedBy(a).record(scans, scan.id));
+  expect(await db.select().from(bookmarks).where(ownedBy(a).record(bookmarks, mark.id))).toHaveLength(1);
+});
+
+test("sign-in throttling cannot be bypassed by changing forwarding headers", async () => {
+  const statuses = [];
+  for (let i = 0; i < 11; i++) {
+    const response = await auth.handler(new Request(origin + "/api/auth/sign-in/email", {
+      method: "POST",
+      headers: { origin, "content-type": "application/json", "x-forwarded-for": "192.0.2." + i },
+      body: JSON.stringify({ email: "missing@example.com", password }),
+    }));
+    statuses.push(response.status);
+  }
+  expect(statuses[0]).toBe(401);
+  expect(statuses.at(-1)).toBe(429);
+});

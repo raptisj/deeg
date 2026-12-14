@@ -12,6 +12,6 @@ export default defineConfig({
   ],
   webServer: {
     command: "pnpm start --hostname 127.0.0.1 --port 3100",
-    url: baseURL + "/discover",
+    url: baseURL + "/sign-in",
   },
 });

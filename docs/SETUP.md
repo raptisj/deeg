@@ -1,0 +1,190 @@
+# Local setup and command reference
+
+Run shell commands from the repository root, next to `compose.yaml`. See [first setup](#first-setup), [keys and sign-in](#keys-and-sign-in), [psql](#open-psql), [checks](#checks) and [troubleshooting](#troubleshooting).
+
+## Everyday commands
+
+Once setup is complete, start Docker Desktop or your Docker engine, then run:
+
+```sh
+docker compose --env-file .env.local up -d --wait db
+pnpm dev
+```
+
+Open [the sign-in page](http://localhost:3000/sign-in). Use a second terminal for database commands. Stop Next.js with Ctrl+C. To stop PostgreSQL while keeping its data, run:
+
+```sh
+docker compose --env-file .env.local stop db
+```
+
+## First setup
+
+Use Node.js 24.24.0 from [`.nvmrc`](../.nvmrc), pnpm 12.29.0 from [`package.json`](../package.json), and Docker with Compose. The database container includes `psql`.
+
+```sh
+node --version
+pnpm --version
+docker compose version
+```
+
+If pnpm is missing, run `npm install --global pnpm@12.29.0` with the pinned Node version active.
+
+```sh
+pnpm install --frozen-lockfile
+node scripts/local-env.mjs
+docker compose --env-file .env.local up -d --wait db
+```
+
+The [setup script](../scripts/local-env.mjs) creates the ignored `.env.local` file and appends missing settings. **It preserves existing values, including blank entries.** Start with the script on a fresh checkout. Use [`.env.example`](../.env.example) as a reference. If you already copied the template, remove only blank entries for the four generated settings and rerun the script. Keep the original password for any existing database volume.
+
+Before migrating, confirm the effective database target without printing credentials. An exported shell variable can override the file.
+
+```sh
+node --env-file=.env.local -e 'const u = new URL(process.env.DATABASE_URL); console.log(u.host, u.pathname)'
+```
+
+For the default local database expect `127.0.0.1:5433 /deeg`. If it differs, check your shell and file before proceeding. Apply the checked-in migrations and start the app:
+
+```sh
+pnpm db:migrate
+pnpm dev
+```
+
+After pulling changes, repeat the frozen install if dependencies changed and run `pnpm db:migrate` if new migrations were added.
+
+## Keys and sign-in
+
+Edit `.env.local` in the repository root. **Never commit real credentials**, paste them into shell commands or put secrets in `NEXT_PUBLIC_*`. Restart `pnpm dev` after edits. You can check that Git ignores the file with `git check-ignore .env.local`.
+
+### Generated settings
+
+| Variable | Local value or purpose |
+| --- | --- |
+| `POSTGRES_PASSWORD` | Random password used when Compose initializes the volume. Keep it for the volume’s lifetime. |
+| `DATABASE_URL` | PostgreSQL connection for Drizzle and Better Auth. The script encodes the database password in the URL. |
+| `BETTER_AUTH_SECRET` | Random 32-byte secret encoded as hex. Keep it stable across restarts. |
+| `BETTER_AUTH_URL` | `http://localhost:3000`. Use the exact browser origin with no trailing slash. |
+
+Next.js sets `NODE_ENV`. Leave `NEXT_PUBLIC_APP_URL` unset for local development unless needed. If supplied, use a public HTTP(S) origin with no credentials or path.
+
+**Choose at least one sign-in method to access the dashboard.** You can enable both. Each method requires both of its settings. Without either method, the sign-in page shows a setup notice. Automated tests need neither provider.
+
+### Google OAuth
+
+1. In [Google Cloud Console](https://console.cloud.google.com/auth/clients), select a project, configure the consent screen and add test users if the app is in testing.
+2. Create a **Web application** OAuth client. Register `http://localhost:3000` as the JavaScript origin and `http://localhost:3000/api/auth/callback/google` as the authorized redirect URI.
+3. Save the client ID as `GOOGLE_CLIENT_ID` and the secret as `GOOGLE_CLIENT_SECRET` in `.env.local`. Restart the app and select **Continue with Google**.
+
+```dotenv
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+```
+
+If you change the app port, update the browser origin, `BETTER_AUTH_URL` and both Google entries together. See [Better Auth’s Google setup](https://www.better-auth.com/docs/authentication/google).
+
+### Email, verification and password reset
+
+1. Add your sending domain in [Resend Domains](https://resend.com/domains), publish the DNS records Resend provides and wait for [domain verification](https://resend.com/docs/dashboard/domains/introduction).
+2. In [Resend API Keys](https://resend.com/api-keys), create a sending-only key scoped to that domain. Save it as `RESEND_API_KEY`. Use a bare sender address on that domain for `RESEND_FROM`. Replace the example address below.
+3. Restart the app. Select **Create account**, follow the verification email and sign in. Use **Forgot password?** for recovery. A successful reset revokes existing sessions.
+
+```dotenv
+RESEND_API_KEY=
+RESEND_FROM=accounts@your-domain.example
+```
+
+### Reserved for later phases
+
+Leave these unset. No AI or MusicBrainz credentials are needed in Phase 2.
+
+| Variables | Planned use |
+| --- | --- |
+| `OPENAI_API_KEY`, `OPENAI_MODEL` | Hosted OpenAI configuration |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Hosted Gemini configuration |
+| `AI_CREDENTIALS_ENCRYPTION_KEY` | Separate encryption secret for user-provided keys |
+| `HOSTED_AI_ENABLED`, `HOSTED_SCAN_LIMIT_PER_DAY` | Hosted usage controls |
+| `MUSICBRAINZ_USER_AGENT` | MusicBrainz client identification |
+
+When adding a key, environment variable or setup dependency, update this guide and [`.env.example`](../.env.example) together. Document where to obtain it, when it is required, how to verify it and whether a restart is needed. Use placeholders only.
+
+## Open psql
+
+**With Docker**, run this from the repository root:
+
+```sh
+docker compose --env-file .env.local exec db psql -U deeg -d deeg
+```
+
+**With a locally installed psql**, connect through the published host port and enter the value of `POSTGRES_PASSWORD` at the password prompt:
+
+```sh
+psql -h 127.0.0.1 -p 5433 -U deeg -d deeg -W
+```
+
+Use the same host, port, user and database in a desktop database client. The container uses port `5432` internally. The host uses `5433`.
+
+### Inside psql
+
+At the `deeg=#` prompt, type one command at a time. Backslash commands need no semicolon. SQL statements end in a semicolon.
+
+| Command | Purpose |
+| --- | --- |
+| `\conninfo` | Confirm the active database and user |
+| `\l` | List databases |
+| `\dn` | List schemas |
+| `\dt public.*` | List the 12 Phase 2 tables |
+| `\d public.scans` | Inspect columns, indexes and constraints |
+| `SELECT count(*) FROM drizzle.__drizzle_migrations;` | Count applied migrations, currently two |
+| `SELECT count(*) FROM public."user";` | Count accounts without displaying personal data |
+| `\?` | Show psql help |
+| `\q` | Return to your shell |
+
+If a result opens in a pager, press `q` to return to the prompt. Avoid dumping auth or credential rows, which can expose tokens and other secrets. See the [PostgreSQL 18 psql reference](https://www.postgresql.org/docs/18/app-psql.html).
+
+### Database checks from the shell
+
+```sh
+docker compose --env-file .env.local ps db
+docker compose --env-file .env.local exec -T db pg_isready -U deeg -d deeg
+docker compose --env-file .env.local exec -T db psql -U deeg -d deeg -c 'SELECT 1'
+docker compose --env-file .env.local exec -T db psql -U deeg -d deeg -c '\dt public.*'
+```
+
+Use `-T` for one-off commands and scripts. Omit it for an interactive session.
+
+## Checks
+
+Keep PostgreSQL running for integration and browser tests. The suites create disposable databases on the local Compose instance. Playwright uses the production build on port `3100`.
+
+```sh
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm test:integration
+pnpm build
+pnpm exec playwright install --only-shell chromium
+pnpm test:e2e
+```
+
+Install Chromium once per required browser version. Rebuild before browser tests after changing the app. See [testing](TESTING.md) for what the suites cover.
+
+### Schema maintenance
+
+| Command | When to use it |
+| --- | --- |
+| `pnpm db:migrate` | Apply pending reviewed migrations to the configured database |
+| `pnpm exec drizzle-kit check` | Check migration metadata consistency |
+| `pnpm auth:generate` | Regenerate the Better Auth schema only after relevant model changes. This overwrites the generated file. |
+| `pnpm db:generate --name descriptive_name` | Generate a migration after changing the schema. Review its SQL before applying. |
+
+See the [database workflow](DATABASE.md) before changing schemas. Routine startup requires no code generation.
+
+## Troubleshooting
+
+- **Docker cannot connect** — Start Docker Desktop or the Docker engine and retry `docker compose --env-file .env.local ps db`.
+- **Connection refused** — Start the service with `up -d --wait db` as shown above. Check that the host port is `5433`.
+- **Password authentication failed** — Check that the original volume password matches both local database settings. Editing `POSTGRES_PASSWORD` alone does not change an initialized database. Preserve the volume.
+- **Missing tables** — Check the target database, then run `pnpm db:migrate` and inspect `\dt public.*`.
+- **Sign-in unavailable or configuration error** — Complete both entries for one provider, remove any incomplete pair and restart Next.js.
+- **Origin or redirect mismatch** — Use `localhost` consistently for the app. Google and Better Auth treat `localhost` and `127.0.0.1` as different hosts.
+- **No verification email** — Confirm the sending domain, sender address and API key permissions in Resend. Signing in with the correct password for an unverified account requests a fresh link.

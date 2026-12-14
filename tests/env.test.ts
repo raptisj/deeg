@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
-import { validateEnvironment } from "../src/server/env";
+import { readAuthEnvironment, validateEnvironment } from "../src/server/env";
 
-test("the shell needs no credentials", () => {
+test("build-time validation needs no credentials", () => {
   expect(validateEnvironment({})).toBeUndefined();
   expect(validateEnvironment({ NODE_ENV: "", DATABASE_URL: "" })).toBeUndefined();
 });
@@ -25,4 +25,27 @@ test.each([
   expect(() => validateEnvironment({ [key]: value })).toThrowError(
     new Error(`Invalid environment variables: ${key}`),
   );
+});
+
+const valid = {
+  DATABASE_URL: "postgresql://localhost/deeg",
+  BETTER_AUTH_URL: "http://localhost:3000",
+  BETTER_AUTH_SECRET: "x".repeat(64),
+};
+
+test("runtime allows an unconfigured provider without enabling it", () => {
+  const env = readAuthEnvironment({ ...valid, RESEND_API_KEY: "", GOOGLE_CLIENT_ID: "" });
+  expect(env.RESEND_API_KEY).toBeUndefined();
+  expect(env.GOOGLE_CLIENT_ID).toBeUndefined();
+});
+
+test.each([
+  { BETTER_AUTH_SECRET: "short" },
+  { DATABASE_URL: "" },
+  { GOOGLE_CLIENT_SECRET: "incomplete" },
+  { RESEND_API_KEY: "incomplete" },
+  { BETTER_AUTH_URL: "http://example.org" },
+  { BETTER_AUTH_URL: "https://example.org/other" },
+])("rejects incomplete or insecure runtime configuration", (settings) => {
+  expect(() => readAuthEnvironment({ ...valid, ...settings })).toThrow(/^Invalid authentication configuration: [A-Z_]+$/);
 });

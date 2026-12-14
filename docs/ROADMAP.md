@@ -1,6 +1,6 @@
 # Implementation roadmap
 
-Phase 1 is implemented and verified locally. Phase 2 and later phases are pending.
+Phases 1 and 2 are implemented and verified locally. Phase 3 and later phases are pending.
 
 ## Phase 1 — Foundation
 - [x] Inspect existing repository, preserve existing work, pin supported Node/pnpm and dependency versions.
@@ -9,12 +9,14 @@ Phase 1 is implemented and verified locally. Phase 2 and later phases are pendin
 - [x] Add Docker Compose local PostgreSQL, env validation skeleton, .gitignore and official AGPL-3.0 license.
 - [x] Update README with tested setup commands.
 
-Local verification on 2026-12-14 passed frozen installation, lint, typecheck, 8 Vitest tests, production build, 6 Chromium tests across desktop and mobile layouts, a development server smoke test and a PostgreSQL health check and query. The GitHub Actions workflow has not run remotely. All screens are public shell previews without user data.
+Local verification on 2026-12-14 passed frozen installation, lint, typecheck, 8 Vitest tests, production build, 6 Chromium tests across desktop and mobile layouts, a development server smoke test and a PostgreSQL health check and query. The GitHub Actions workflow has not run remotely. The original public previews are now behind the Phase 2 session checks.
 
 ## Phase 2 — Database and auth
-- [ ] Configure Drizzle and generate Better Auth four core tables; add app schema and migrations.
-- [ ] Implement Google and email/password, verification/reset through Resend; protected routes.
-- [ ] Test migrations and owner isolation.
+- [x] Configure Drizzle and generate Better Auth four core tables; add app schema and migrations.
+- [x] Implement Google and email/password, verification/reset through Resend; protected routes.
+- [x] Test migrations and owner isolation.
+
+Local verification on 2026-12-14 passed frozen installation, migration metadata checks, lint, typecheck, 17 unit tests, 6 PostgreSQL integration tests, the production build and 12 Chromium tests. Reviewed both SQL migrations and applied them to local PostgreSQL. Reapplication preserved the 12 tables. Tested OAuth initiation and callback configuration, captured email links and mocked Resend. Live Google consent, email delivery and remote CI remain unverified.
 
 ## Phase 3 — AI infrastructure
 - [ ] Implement OpenAI/Gemini adapters and Zod contracts.
