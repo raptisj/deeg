@@ -123,12 +123,14 @@ export const aiUsage = pgTable("ai_usage", {
   status: usageStatus().notNull(),
   inputTokens: integer("input_tokens"),
   outputTokens: integer("output_tokens"),
+  reservedCost: numeric("reserved_cost"),
   estimatedCost: numeric("estimated_cost"),
   currency: text(),
   createdAt: created(),
 }, (t) => [
   foreignKey({ name: "usage_scan_owner", columns: [t.userId, t.scanId], foreignColumns: [scans.userId, scans.id] }),
   index("usage_quota").on(t.userId, t.billingMode, t.createdAt, t.status),
+  check("valid_reservation", sql`${t.reservedCost} > 0 and ${t.reservedCost} < 'Infinity'::numeric`),
   check("nonnegative_usage", sql`${t.inputTokens} >= 0 and ${t.outputTokens} >= 0 and ${t.estimatedCost} >= 0 and ${t.estimatedCost} < 'Infinity'::numeric`),
 ]);
 

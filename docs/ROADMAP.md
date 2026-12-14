@@ -1,6 +1,6 @@
 # Implementation roadmap
 
-Phases 1 and 2 are implemented and verified locally. Phase 3 and later phases are pending.
+Phases 1 through 3 are implemented and verified locally. Phase 4 and later phases are pending.
 
 ## Phase 1 — Foundation
 - [x] Inspect existing repository, preserve existing work, pin supported Node/pnpm and dependency versions.
@@ -19,9 +19,11 @@ Local verification on 2026-12-14 passed frozen installation, lint, typecheck, 8 
 Local verification on 2026-12-14 passed frozen installation, migration metadata checks, lint, typecheck, 17 unit tests, 6 PostgreSQL integration tests, the production build and 12 Chromium tests. Reviewed both SQL migrations and applied them to local PostgreSQL. Reapplication preserved the 12 tables. Tested OAuth initiation and callback configuration, captured email links and mocked Resend. Live Google consent, email delivery and remote CI remain unverified.
 
 ## Phase 3 — AI infrastructure
-- [ ] Implement OpenAI/Gemini adapters and Zod contracts.
-- [ ] Implement BYOK encryption/settings, hosted quotas, usage accounting and provider error handling.
-- [ ] Build mocks and provider contract tests.
+- [x] Implement OpenAI/Gemini adapters and Zod contracts.
+- [x] Implement BYOK encryption/settings, hosted quotas, usage accounting and provider error handling.
+- [x] Build mocks and provider contract tests.
+
+Local verification on 2026-12-14 passed frozen installation, dependency and migration checks, lint, typecheck, 29 unit tests, 9 PostgreSQL integration tests, the production build and 16 Chromium tests. Applied and reapplied the additive reservation migration. Both SDKs used mocked HTTP responses. Live provider access, benchmark results, models, timeout, pricing and hosted limits remain unverified or undecided. Hosted AI stays disabled by default.
 
 ## Phase 4 — Metadata
 - [ ] Confirm MusicBrainz terms; implement release-group search/verification, provenance, cache, shared throttle for single instance.

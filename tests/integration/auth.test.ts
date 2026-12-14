@@ -1,3 +1,4 @@
+import { aiScenarios } from "./ai-scenarios";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -136,4 +137,11 @@ test("sign-in throttling cannot be bypassed by changing forwarding headers", asy
   }
   expect(statuses[0]).toBe(401);
   expect(statuses.at(-1)).toBe(429);
+});
+
+aiScenarios(db, async () => {
+  const email = randomUUID() + "@example.com";
+  await (await register(email, password))();
+  const { headers } = await login(email);
+  return (await auth.api.getSession({ headers }))!.user;
 });

@@ -17,3 +17,9 @@ The dashboard layout and each page call a request-scoped server session check. O
 The Next.js auth handler restricts paths and requires the configured origin for POST. Better Auth handles request validation, sessions, CSRF, password hashing, verification, reset and Google OAuth. Production cookies are secure. Incoming development request logging is disabled and the site sends a no-referrer policy. Configure upstream access logs to omit sensitive auth paths, queries, bodies and headers.
 
 Better Auth uses in-memory rate limiting on the single instance. No forwarded IP headers are trusted. Clients share per-path limits, including ten email sign-ins and five signup or reset requests per respective path per minute. Configure a verified proxy boundary and review rate limits before public use. Background email failures report a fixed error code. Delivery is best effort, with no persistent queue.
+
+## AI credentials
+
+Credential writes require a verified session and exact application origin. The server validates the chosen provider and key before replacing the owner's encrypted row. Each write generates a fresh 96-bit nonce for AES-256-GCM. Authenticated data binds the user ID, provider and key version. The database holds Base64 ciphertext, nonce and 128-bit tag with version 1. Missing keys, altered rows and unsupported versions fail closed. Five validation attempts per owner are allowed in a rolling minute, including failures.
+
+Keep the independent 32-byte encryption secret in encrypted server configuration. Before rotating, retain the old secret securely, implement version-aware decryption for both versions, re-encrypt each row with a new nonce and version, verify recovery, then retire the previous version according to backup policy. Automated rotation is pending. Replacing the sole configured secret today makes existing keys unusable.

@@ -1,0 +1,117 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import { afterEach, expect, test, vi } from "vitest";
+import { seal, unseal } from "../src/lib/encryption";
+import { readAIConfig } from "../src/server/ai/config";
+import { createProvider } from "../src/server/ai/providers";
+import { provider } from "../src/lib/ai-settings";
+
+const secret = randomBytes(32);
+const image = { mimeType: "image/png", bytes: new Uint8Array([0, 1, 2]) } as const;
+const album = { musicbrainzReleaseGroupId: randomUUID(), artist: "Example", title: "Test", firstReleaseDate: null };
+const insights = {
+  summary: "Short description.", genres: [], subgenres: [], moods: [], instrumentation: [],
+  characteristics: [], context: null,
+};
+afterEach(() => { vi.unstubAllGlobals(); });
+
+test("encryption authenticates nonce, ciphertext, tag, owner, provider and version", () => {
+  const value = randomUUID();
+  const first = seal(secret, "user", "openai", value);
+  const next = seal(secret, "user", "openai", value);
+  expect(first.nonce).not.toEqual(next.nonce);
+  expect(JSON.stringify(first).includes(value)).toBe(false);
+  expect(unseal(secret, "user", "openai", first) === value).toBe(true);
+  for (const field of ["nonce", "authTag", "ciphertext"] as const) {
+    expect(() => unseal(secret, "user", "openai", { ...first, [field]: next[field] })).toThrow();
+  }
+  expect(() => unseal(secret, "user", "openai", { ...first, keyVersion: 2 })).toThrow();
+  expect(() => unseal(secret, "other", "openai", first)).toThrow();
+  expect(() => unseal(secret, "user", "gemini", first)).toThrow();
+  expect(() => unseal(randomBytes(32), "user", "openai", first)).toThrow();
+});
+
+test("incomplete or invalid configuration fails closed", () => {
+  const config = readAIConfig({
+    HOSTED_AI_ENABLED: "true", HOSTED_SCAN_LIMIT_PER_DAY: "-1",
+    AI_CREDENTIALS_ENCRYPTION_KEY: "bad", AI_REQUEST_TIMEOUT_MS: "0", OPENAI_MODEL: "../outside",
+  });
+  expect(config.hosted).toBeUndefined();
+  expect(config.key).toBeUndefined();
+  expect(config.timeout).toBeUndefined();
+  expect(config.openai.model).toBeUndefined();
+});
+
+for (const name of provider.options) {
+  const isOpenAI = name === "openai";
+  const client = () => createProvider(name, "fixture", "test-only", 2000);
+  function output(text: string, refused = false) {
+    return Response.json(isOpenAI ? {
+      status: "completed", usage: { input_tokens: 7, output_tokens: 2 },
+      output: [{ type: "message", content: [{ type: refused ? "refusal" : "output_text", text }] }],
+    } : {
+      candidates: [{ finishReason: refused ? "SAFETY" : "STOP", content: { parts: [{ text }] } }],
+      usageMetadata: { promptTokenCount: 7, candidatesTokenCount: 2 },
+    });
+  }
+
+  test(name + " SDK sends structured inputs and returns provenance and usage", async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(Response.json(isOpenAI ? { id: "fixture" } : { name: "models/fixture" }))
+      .mockResolvedValueOnce(output('{"candidates":[]}'))
+      .mockResolvedValueOnce(output(JSON.stringify(insights)));
+    vi.stubGlobal("fetch", fetch);
+    const adapter = client();
+    expect(await adapter.validateCredentials()).toBe(true);
+    expect(await adapter.identifyAlbum(image)).toMatchObject({
+      data: { candidates: [] }, provider: name, model: "fixture", promptVersion: "identify_v1",
+      usage: { inputTokens: 7, outputTokens: 2 },
+    });
+    expect((await adapter.enrichAlbum(album)).data).toEqual(insights);
+    expect(fetch).toHaveBeenCalledTimes(3);
+    const body = JSON.parse(fetch.mock.calls[1][1].body);
+    expect(JSON.stringify(body).includes("AAEC")).toBe(true);
+    if (isOpenAI) expect(body).toMatchObject({ store: false, text: { format: { strict: true } } });
+    else expect(body.generationConfig.responseMimeType).toBe("application/json");
+  });
+
+  test(name + " rejects malformed, oversized, invented fields and refusals", async () => {
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(output("not json"))
+      .mockResolvedValueOnce(output(" ".repeat(17000) + '{"candidates":[]}'))
+      .mockResolvedValueOnce(output('{"candidates":[],"verified":true}'))
+      .mockResolvedValueOnce(output("sensitive content", true)));
+    const adapter = client();
+    for (let i = 0; i < 3; i++) {
+      await expect(adapter.identifyAlbum(image)).rejects.toMatchObject({
+        code: "INVALID_RESPONSE", usage: { inputTokens: 7 },
+      });
+    }
+    await expect(adapter.enrichAlbum(album)).rejects.toMatchObject({ code: "REFUSED" });
+  });
+
+  test(name + " rejects external fields before sending and limits retries", async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(Response.json({ error: { message: "private" } }, { status: 429 }));
+    vi.stubGlobal("fetch", fetch);
+    const adapter = client();
+    const untrusted = { ...album, spotify: "ignored" };
+    await expect(adapter.enrichAlbum(untrusted)).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    expect(fetch).not.toHaveBeenCalled();
+    await expect(adapter.enrichAlbum(album)).rejects.toMatchObject({ code: "RATE_LIMIT" });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  test(name + " times out a stalled transport without retrying", async () => {
+    const fetch = vi.fn((_url, options) => new Promise((_resolve, reject) => {
+      options.signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+    }));
+    vi.stubGlobal("fetch", fetch);
+    const adapter = createProvider(name, "fixture", "test-only", 50);
+    await expect(adapter.validateCredentials()).rejects.toMatchObject({ code: "TIMEOUT", status: 504 });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  test(name + " rejects bad credentials without echoing provider details", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json({ error: { message: "private" } }, { status: 403 })));
+    expect(await client().validateCredentials()).toBe(false);
+  });
+}

@@ -25,6 +25,10 @@ Run the [local checks](../README.md#checks). The database wrapper connects only 
 
 - Unit tests cover configuration validation and mock the Resend HTTP boundary.
 - Integration tests migrate an empty database through the auth migration, insert an existing identity, apply the application migration and repeat migration. They exercise verification, reset, session revocation and expiry, Google authorization URL construction, origin checks, throttling, cross-owner reads and deletes, and database constraints.
-- Playwright applies both migrations to an empty database and tests the production build with mobile and desktop Chromium. Mail-producing signup and recovery requests use Better Auth with an in-memory sender. Verification and reset links, sign-in and logout run through Next.js. The browser suite also checks keyboard navigation, protected pages and disallowed auth requests.
+- Playwright applies all migrations to an empty database and tests the production build with mobile and desktop Chromium. Mail-producing signup and recovery requests use Better Auth with an in-memory sender. Verification and reset links, sign-in and logout run through Next.js. The browser suite also checks keyboard navigation, protected pages and disallowed auth requests.
 
 Live OAuth consent and actual email delivery require configured accounts and a separate authorized smoke test. Never include full links, cookies or credentials in test reports.
+
+## Phase 3 coverage
+
+Vitest runs the actual SDK request builders against mocked HTTP responses. Cases include malformed and oversized JSON, refusals, rate limits, invalid credentials, timeout cancellation and versioned provenance. Encryption tests cover nonce uniqueness, authenticated context, tampering and wrong keys. PostgreSQL tests exercise verified owners, concurrent credential validation and quota reservations, duplicate request IDs, cost reconciliation and BYOK failure. Playwright checks protected endpoints and saved AI settings on both layouts. The test wrapper overrides AI environment settings with fixtures. Default tests make no live AI requests.

@@ -1,0 +1,2 @@
+ALTER TABLE "ai_usage" ADD COLUMN "reserved_cost" numeric;--> statement-breakpoint
+ALTER TABLE "ai_usage" ADD CONSTRAINT "valid_reservation" CHECK ("ai_usage"."reserved_cost" > 0 and "ai_usage"."reserved_cost" < 'Infinity'::numeric);

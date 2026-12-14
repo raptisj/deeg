@@ -37,4 +37,8 @@ Run `pnpm db:migrate` explicitly with the intended `DATABASE_URL`. The Drizzle c
 - `0001_application.sql` adds the eight application tables, constraints and indexes. User references are text, application record IDs are UUIDs, and application timestamps use time zones. Nullable provider and billing preferences express an unset choice.
 - After editing schema modules, run `pnpm db:generate --name descriptive_name`, review the SQL and snapshots, then test on isolated databases. Use `pnpm exec drizzle-kit check` to check migration metadata.
 
-The composite usage-to-scan reference enforces matching owners. A future scan deletion must first detach any usage references within the same transaction. The usage-to-user reference blocks deletion while usage rows exist pending approval of a retention or anonymization policy. No usage processing, credential storage service or deletion endpoint is implemented in this phase.
+The composite usage-to-scan reference enforces matching owners. A future scan deletion must first detach any usage references within the same transaction. The usage-to-user reference blocks deletion while usage rows exist pending approval of a retention or anonymization policy. Phase 3 adds usage accounting and credential management. Account deletion policy remains pending.
+
+## Phase 3 migration
+
+`0002_hosted_reservation.sql` adds nullable `ai_usage.reserved_cost` with a positive finite amount check. The table count stays at 12. Existing usage remains intact. Hosted calls reserve a decimal USD amount before dispatch. The separate `estimated_cost` stays null when pricing is unknown. A legacy hosted row missing both amounts blocks further reservations for its UTC day as a precaution. See [accounting](AI.md#phase-3-accounting).

@@ -12,6 +12,12 @@ const db = "deeg_test_" + randomBytes(10).toString("hex");
 const admin = new pg.Client({ host: "127.0.0.1", port: 5433, database: "deeg", user: "deeg", password, ssl: false });
 const env = {
   ...process.env,
+  AI_CREDENTIALS_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
+  OPENAI_API_KEY: "test-only", OPENAI_MODEL: "test-model",
+  GEMINI_API_KEY: "", GEMINI_MODEL: "",
+  HOSTED_AI_ENABLED: "true", HOSTED_SCAN_LIMIT_PER_DAY: "1",
+  HOSTED_DAILY_BUDGET_MICRO_USD: "10", HOSTED_REQUEST_MAX_MICRO_USD: "5",
+  AI_REQUEST_TIMEOUT_MS: "1000",
   DATABASE_URL: `postgresql://deeg:${encodeURIComponent(password)}@127.0.0.1:5433/${db}`,
   BETTER_AUTH_URL: "http://127.0.0.1:3100",
   BETTER_AUTH_SECRET: randomBytes(32).toString("hex"),

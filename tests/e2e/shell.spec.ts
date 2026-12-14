@@ -32,6 +32,37 @@ test.describe("verified account", () => {
     await expect(page).toHaveURL(/\/discover$/);
   });
 
+  test("AI settings enforce origin and ownership and persist explicit billing selection", async ({ page }) => {
+    await page.goto("/settings");
+    const headers = { origin: new URL(page.url()).origin };
+    const data = { preferredProvider: "openai", billingMode: "hosted" };
+    const request = page.request;
+    await expect(page.getByText("No provider selected.")).toBeVisible();
+    await expect(page.getByLabel("OpenAI API key")).toHaveAttribute("type", "password");
+    expect((await request.patch("/api/settings", { data, headers: { origin: "https://example.invalid" } })).status()).toBe(403);
+    expect((await request.patch("/api/settings", { data: { ...data, userId: "other" }, headers })).status()).toBe(400);
+    expect((await request.patch("/api/settings", { data: { ...data, billingMode: "byok" }, headers })).status()).toBe(409);
+    const invalid = await request.post("/api/providers/credentials", {
+      data: { provider: "unknown", apiKey: "invalid fixture" }, headers,
+    });
+    expect(invalid.status()).toBe(400);
+    expect(await invalid.json()).toMatchObject({ error: { code: "INVALID_INPUT" }, requestId: expect.any(String) });
+    expect((await invalid.text()).includes("invalid fixture")).toBe(false);
+    const providers = await request.get("/api/providers");
+    expect(providers.headers()["cache-control"]).toContain("no-store");
+    expect(await providers.json()).toEqual([
+      { provider: "openai", byok: true, hosted: true, hasCredential: false },
+      { provider: "gemini", byok: false, hosted: false, hasCredential: false },
+    ]);
+    await page.getByRole("button", { name: "Use hosted" }).click();
+    await expect(page.getByText("Selected: OpenAI · Hosted")).toBeVisible();
+    await page.reload();
+    await expect(page.getByText("Selected: OpenAI · Hosted")).toBeVisible();
+    expect(await (await request.get("/api/settings")).json()).toEqual(data);
+    expect(await (await request.get("/api/usage")).json()).toMatchObject({ used: 0, limit: 1 });
+    expect((await request.delete("/api/providers/credentials/openai", { headers })).status()).toBe(204);
+  });
+
   test("root opens Discover and primary navigation fits the screen", async ({ page }) => {
     await page.goto("/");
     await expect(page).toHaveURL(/\/discover$/);
@@ -113,5 +144,17 @@ test("signup and recovery forms work with captured verification and reset mail",
     await expect(page).toHaveURL(/\/sign-in$/);
   } finally {
     await pool.end();
+  }
+});
+
+
+test("AI endpoints require authentication", async ({ request }) => {
+  for (const [method, path] of [
+    ["GET", "providers"], ["GET", "settings"], ["PATCH", "settings"], ["GET", "usage"],
+    ["DELETE", "providers/credentials/openai"], ["POST", "providers/credentials"],
+  ]) {
+    const response = await request.fetch("/api/" + path, { method });
+    expect(response.status()).toBe(401);
+    expect((await response.json()).error.code).toBe("UNAUTHORIZED");
   }
 });

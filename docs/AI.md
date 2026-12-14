@@ -25,3 +25,19 @@ Initial weights: genre/subgenre 30, mood 25, musical characteristics 20, instrum
 ## Benchmark
 
 Compare both providers using diverse album covers, obscure releases, multilingual text, glare, crops, CD cases and ambiguous covers. Measure verified accuracy, failure modes, latency, request cost and enrichment quality. Track cached vs uncached. Review results before choosing defaults.
+
+## Phase 3 provider boundary
+
+The server-only factory in `src/server/ai/providers.ts` uses OpenAI Responses and Gemini generateContent. It requests structured JSON, disables automatic retries and sets explicit timeouts. Generation is bounded to 2,048 output tokens and the parser rejects text longer than 16,384 characters. The versioned prompts treat cover text and metadata as data. Successful calls wrap validated data with the configured provider, model, prompt version and usage. An empty candidate array means unknown. A refusal, incomplete response or malformed payload is an error.
+
+Key validation retrieves metadata for the configured model. It does not generate content or prove the model will support a future image request. Provider permissions, quotas and terms still apply. See [setup](SETUP.md#ai-providers).
+
+Only settings, credential management and usage are exposed through HTTP. The internal execution service requires an owned scan, a unique request ID and a saved billing selection. Future callers must supply already validated, stripped image bytes or verified release-group fields. This phase has no upload route, metadata requests, scan pipeline or album enrichment workflow.
+
+## Phase 3 accounting
+
+- The service reads provider and billing preferences for the verified session owner. Missing, invalid or undecryptable personal keys stop the operation. Neither the provider nor billing mode changes on failure.
+- PostgreSQL transaction advisory locks serialize hosted reservations globally and validation attempts per account. The transaction verifies ownership and reserves a unique request ID before provider I/O. A duplicate cannot dispatch twice. Use a new request ID for each distinct operation.
+- Hosted scans count once per distinct scan ID per UTC day. Each request reserves its own worst-case amount against the shared daily budget. The configuration uses integer micro-USD and the ledger stores exact decimal USD. Use an approved upper bound for every allowed input and model before enabling hosted execution.
+- Successful responses record reported token counts. Errors retain known usage, including malformed output. Uncertain transport outcomes use `unknown`. Unfinished reservations remain charged against the daily allowance. A supplied cost estimate replaces the reservation in the budget calculation. No pricing has been approved, so the current SDK adapters leave costs null. Unknown cost consumes the full reservation for that day.
+- Usage reports the owner's scan count, configured limit or null when unavailable, and next UTC midnight. It never includes credentials, another user's activity or a provider payload.

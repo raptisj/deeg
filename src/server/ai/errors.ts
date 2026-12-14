@@ -1,0 +1,29 @@
+const errors = {
+  UNAUTHORIZED: [401, "Sign in to continue."],
+  ORIGIN: [403, "Invalid request origin."],
+  INVALID_INPUT: [400, "Check the submitted fields."],
+  INVALID_KEY: [400, "Check the key and its model access."],
+  KEY_REQUIRED: [409, "Save a valid key for this provider first."],
+  NOT_CONFIGURED: [409, "This provider or billing mode is unavailable."],
+  DUPLICATE_REQUEST: [409, "This request was already reserved."],
+  NOT_FOUND: [404, "Record not found."],
+  RATE_LIMIT: [429, "Too many attempts. Try again later."],
+  QUOTA: [429, "Hosted allowance exhausted."],
+  TIMEOUT: [504, "The provider timed out."],
+  REFUSED: [502, "The provider declined the request."],
+  INVALID_RESPONSE: [502, "The provider returned an invalid response."],
+  UNAVAILABLE: [503, "Service temporarily unavailable."],
+} as const;
+
+export type Usage = { inputTokens?: number; outputTokens?: number; estimatedCost?: string };
+export class AIError extends Error {
+  constructor(readonly code: keyof typeof errors, readonly usage: Usage = {}) {
+    super(errors[code][1]);
+  }
+  get status() { return errors[this.code][0]; }
+  get retryable() { return ["RATE_LIMIT", "TIMEOUT", "UNAVAILABLE"].includes(this.code); }
+}
+
+export function safeError(error: unknown) {
+  return error instanceof AIError ? error : new AIError("UNAVAILABLE");
+}

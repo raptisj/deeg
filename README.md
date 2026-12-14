@@ -2,7 +2,7 @@
 
 A mobile-first, open-source music discovery PWA. Photograph an unfamiliar vinyl or CD cover, identify the album, understand its sound, save it for later and connect it to previous discoveries.
 
-Phase 2 adds PostgreSQL migrations and verified sign-in. Discover, history, bookmarks, album details and settings require a session. The music screens remain placeholders. Scanning, AI and PWA support are planned.
+Phase 3 adds AI provider settings, encrypted personal keys and hosted usage controls. Discover, history, bookmarks, album details and settings require a session. The music screens remain placeholders. Scanning, metadata verification and PWA support are planned.
 
 ## MVP
 
@@ -14,7 +14,7 @@ Next.js App Router / TypeScript / pnpm / Tailwind CSS / shadcn/ui / PostgreSQL /
 
 ## Local development
 
-See the [setup guide](docs/SETUP.md) for [keys and sign-in](docs/SETUP.md#keys-and-sign-in), [psql commands](docs/SETUP.md#open-psql) and [troubleshooting](docs/SETUP.md#troubleshooting).
+See the [setup guide](docs/SETUP.md) for [keys and sign-in](docs/SETUP.md#keys-and-sign-in), [AI configuration](docs/SETUP.md#ai-providers), [psql commands](docs/SETUP.md#open-psql) and [troubleshooting](docs/SETUP.md#troubleshooting).
 
 Use Node.js 24.24.0 (see `.nvmrc`) and pnpm 12.29.0 (see `package.json`). With that Node version active, install pnpm if needed using `npm install --global pnpm@12.29.0`.
 
@@ -30,7 +30,7 @@ pnpm dev
 
 Open [Sign in](http://localhost:3000/sign-in). Configure at least one sign-in method below and restart Next.js before logging in. Without a provider, the page displays a setup notice and the dashboard stays locked.
 
-The local setup script appends missing values for `POSTGRES_PASSWORD`, `DATABASE_URL`, `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` to ignored `.env.local`. It preserves existing entries, including blanks. Start with the script on a fresh checkout. If you already have a file, check for empty values and confirm the migration target is local before migrating. Use the same database password for the lifetime of the volume. Keep the auth secret stable and private. Next.js sets `NODE_ENV` automatically.
+The local setup script appends missing values for `POSTGRES_PASSWORD`, `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and `AI_CREDENTIALS_ENCRYPTION_KEY` to ignored `.env.local`. It preserves existing entries, including blanks. Start with the script on a fresh checkout. If you already have a file, check for empty values and confirm the migration target is local before migrating. Use the same database password for the lifetime of the volume. Keep the auth secret stable and private. Next.js sets `NODE_ENV` automatically.
 
 ### Sign-in methods
 

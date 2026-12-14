@@ -9,6 +9,7 @@ const defaults = {
   POSTGRES_PASSWORD: password,
   DATABASE_URL: `postgresql://deeg:${encodeURIComponent(password)}@127.0.0.1:5433/deeg`,
   BETTER_AUTH_URL: "http://localhost:3000",
+  AI_CREDENTIALS_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
   BETTER_AUTH_SECRET: randomBytes(32).toString("hex"),
 };
 const missing = Object.entries(defaults).filter(([name]) => !(name in current));

@@ -1,0 +1,106 @@
+import "server-only";
+import { and, eq, gte, sql } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { aiCredentials, aiUsage, scans, userSettings } from "../../db/schema/app";
+import type { Provider } from "../../lib/ai-settings";
+import type { seal } from "../../lib/encryption";
+import type { AIConfig } from "../ai/config";
+import { AIError, type Usage } from "../ai/errors";
+import { ownedBy } from "./ownership";
+
+type Entry = Pick<typeof aiUsage.$inferInsert, "provider" | "model" | "operation" | "billingMode" | "requestId" | "scanId">;
+
+function utcDay(now: Date) {
+  const start = new Date(now);
+  start.setUTCHours(0, 0, 0, 0);
+  return { start, resetAt: new Date(start.getTime() + 86400000).toISOString() };
+}
+
+export function aiRepository(db: NodePgDatabase, owner: { id: string }) {
+  const userId = owner.id;
+  const scope = ownedBy(owner);
+  const matches = (provider: Provider) =>
+    and(eq(aiCredentials.userId, userId), eq(aiCredentials.provider, provider));
+
+  return {
+    async settings() {
+      const [row] = await db.select({
+        preferredProvider: userSettings.preferredProvider, billingMode: userSettings.billingMode,
+      }).from(userSettings).where(scope.settings);
+      return row ?? { preferredProvider: null, billingMode: null };
+    },
+    async configure(preferredProvider: Provider, billingMode: "byok" | "hosted") {
+      const values = { preferredProvider, billingMode };
+      await db.insert(userSettings).values({ userId, ...values })
+        .onConflictDoUpdate({ target: userSettings.userId, set: values });
+    },
+    async present() {
+      return db.select({ provider: aiCredentials.provider }).from(aiCredentials).where(eq(aiCredentials.userId, userId));
+    },
+    async read(provider: Provider) {
+      const [row] = await db.select().from(aiCredentials).where(matches(provider));
+      if (!row) throw new AIError("KEY_REQUIRED");
+      return row;
+    },
+    async save(provider: Provider, encrypted: ReturnType<typeof seal>) {
+      await db.insert(aiCredentials).values({ userId, provider, ...encrypted })
+        .onConflictDoUpdate({ target: [aiCredentials.userId, aiCredentials.provider], set: encrypted });
+    },
+    async remove(provider: Provider) {
+      await db.delete(aiCredentials).where(matches(provider));
+    },
+    async allowance(limit?: number) {
+      const { start, resetAt } = utcDay(new Date());
+      const [row] = await db.select({ used: sql<number>`count(distinct ${aiUsage.scanId})::int` })
+        .from(aiUsage).where(and(eq(aiUsage.userId, userId), eq(aiUsage.billingMode, "hosted"), gte(aiUsage.createdAt, start)));
+      return { limit: limit ?? null, used: row.used, resetAt };
+    },
+    async reserve(entry: Entry, limits: AIConfig["hosted"]) {
+      await db.transaction(async (tx) => {
+        // Only the check and ledger insert are serialized. No provider I/O in this transaction.
+        if (entry.billingMode === "hosted") {
+          await tx.execute(sql`select pg_advisory_xact_lock(301, 1)`);
+        } else if (entry.operation === "validate") {
+          await tx.execute(sql`select pg_advisory_xact_lock(302, hashtext(${userId}))`);
+        }
+        const now = new Date();
+        if (entry.operation === "validate") {
+          const recent = await tx.select({ id: aiUsage.id }).from(aiUsage).where(and(
+            eq(aiUsage.userId, userId), eq(aiUsage.operation, "validate"),
+            gte(aiUsage.createdAt, new Date(now.getTime() - 60000)),
+          )).limit(5);
+          if (recent.length >= 5) throw new AIError("RATE_LIMIT");
+        } else {
+          if (!entry.scanId) throw new AIError("INVALID_INPUT");
+          const [scan] = await tx.select({ id: scans.id }).from(scans)
+            .where(scope.record(scans, entry.scanId)).for("key share");
+          if (!scan) throw new AIError("NOT_FOUND");
+        }
+        let reservedCost: string | null = null;
+        if (entry.billingMode === "hosted") {
+          if (!limits || !entry.scanId) throw new AIError("NOT_CONFIGURED");
+          const [state] = await tx.select({
+            used: sql<number>`count(distinct ${aiUsage.scanId}) filter (where ${aiUsage.userId} = ${userId})::int`,
+            sameScan: sql<boolean>`bool_or(${aiUsage.scanId} = ${entry.scanId})`,
+            overBudget: sql<boolean>`coalesce(sum(coalesce(${aiUsage.estimatedCost}, ${aiUsage.reservedCost},
+              ${limits.budget}::numeric / 1000000)), 0) * 1000000 + ${limits.reserve} > ${limits.budget}`,
+          }).from(aiUsage).where(and(eq(aiUsage.billingMode, "hosted"), gte(aiUsage.createdAt, utcDay(now).start)));
+          if (state.overBudget || (!state.sameScan && state.used >= limits.limit)) throw new AIError("QUOTA");
+          reservedCost = (BigInt(limits.reserve) / 1000000n).toString() + "." +
+            (limits.reserve % 1000000).toString().padStart(6, "0");
+        }
+        const inserted = await tx.insert(aiUsage).values({
+          ...entry, userId, status: "reserved", createdAt: now, reservedCost,
+          currency: reservedCost ? "USD" : null,
+        }).onConflictDoNothing().returning({ id: aiUsage.id });
+        if (!inserted.length) throw new AIError("DUPLICATE_REQUEST");
+      });
+    },
+    async finish(requestId: string, status: "succeeded" | "failed" | "unknown", usage: Usage) {
+      await db.update(aiUsage).set({
+        status, inputTokens: usage.inputTokens, outputTokens: usage.outputTokens,
+        estimatedCost: usage.estimatedCost, currency: usage.estimatedCost != null ? "USD" : undefined,
+      }).where(and(eq(aiUsage.requestId, requestId), eq(aiUsage.userId, userId), eq(aiUsage.status, "reserved")));
+    },
+  };
+}

@@ -15,6 +15,13 @@
       "when": 1797265332871,
       "tag": "0001_application",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797266254855,
+      "tag": "0002_hosted_reservation",
+      "breakpoints": true
     }
   ]
 }

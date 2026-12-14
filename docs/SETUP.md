@@ -1,6 +1,6 @@
 # Local setup and command reference
 
-Run shell commands from the repository root, next to `compose.yaml`. See [first setup](#first-setup), [keys and sign-in](#keys-and-sign-in), [psql](#open-psql), [checks](#checks) and [troubleshooting](#troubleshooting).
+Run shell commands from the repository root, next to `compose.yaml`. See [first setup](#first-setup), [keys and sign-in](#keys-and-sign-in), [AI providers](#ai-providers), [psql](#open-psql), [checks](#checks) and [troubleshooting](#troubleshooting).
 
 ## Everyday commands
 
@@ -35,7 +35,7 @@ node scripts/local-env.mjs
 docker compose --env-file .env.local up -d --wait db
 ```
 
-The [setup script](../scripts/local-env.mjs) creates the ignored `.env.local` file and appends missing settings. **It preserves existing values, including blank entries.** Start with the script on a fresh checkout. Use [`.env.example`](../.env.example) as a reference. If you already copied the template, remove only blank entries for the four generated settings and rerun the script. Keep the original password for any existing database volume.
+The [setup script](../scripts/local-env.mjs) creates the ignored `.env.local` file and appends missing settings. **It preserves existing values, including blank entries.** Start with the script on a fresh checkout. Use [`.env.example`](../.env.example) as a reference. If you already copied the template, remove only blank entries for the five generated settings and rerun the script. Keep the original password for any existing database volume.
 
 Before migrating, confirm the effective database target without printing credentials. An exported shell variable can override the file.
 
@@ -63,6 +63,7 @@ Edit `.env.local` in the repository root. **Never commit real credentials**, pas
 | `POSTGRES_PASSWORD` | Random password used when Compose initializes the volume. Keep it for the volume’s lifetime. |
 | `DATABASE_URL` | PostgreSQL connection for Drizzle and Better Auth. The script encodes the database password in the URL. |
 | `BETTER_AUTH_SECRET` | Random 32-byte secret encoded as hex. Keep it stable across restarts. |
+| `AI_CREDENTIALS_ENCRYPTION_KEY` | Independent random 32-byte key encoded as 64 hex characters. Back it up securely before saving user keys. |
 | `BETTER_AUTH_URL` | `http://localhost:3000`. Use the exact browser origin with no trailing slash. |
 
 Next.js sets `NODE_ENV`. Leave `NEXT_PUBLIC_APP_URL` unset for local development unless needed. If supplied, use a public HTTP(S) origin with no credentials or path.
@@ -93,17 +94,47 @@ RESEND_API_KEY=
 RESEND_FROM=accounts@your-domain.example
 ```
 
-### Reserved for later phases
+## AI providers
 
-Leave these unset. No AI or MusicBrainz credentials are needed in Phase 2.
+Phase 3 adds AI settings and internal adapters. You can run the app and tests with **no live AI keys**. Models, provider timeout and hosted limits have no built-in deployment values. Leave them unset until approved. Scanning is still unavailable.
 
-| Variables | Planned use |
+### Upgrading from Phase 2
+
+Run these commands from the repository root with Docker running. Check the migration target as described in [first setup](#first-setup).
+
+```sh
+pnpm install --frozen-lockfile
+node scripts/local-env.mjs
+docker compose --env-file .env.local up -d --wait db
+pnpm db:migrate
+```
+
+If `AI_CREDENTIALS_ENCRYPTION_KEY` already exists but is empty, remove the blank line and rerun the script. **Never replace an existing encryption key casually.** Without the original secret, saved keys cannot be decrypted. Keep this secret separate from `BETTER_AUTH_SECRET`. Restart Next.js after any environment change.
+
+### Personal API keys (BYOK)
+
+1. The server operator sets `OPENAI_MODEL` or `GEMINI_MODEL` to an approved vision model that supports structured JSON. Use a bare model ID, without a URL or `models/` prefix. Set `AI_REQUEST_TIMEOUT_MS` to the approved positive integer timeout in milliseconds. These settings apply to both billing modes.
+2. Obtain an API key from the [OpenAI project dashboard](https://platform.openai.com/api-keys) or [Google AI Studio](https://aistudio.google.com/apikey). Review the provider’s billing and key permissions. [OpenAI API billing](https://developers.openai.com/api/docs/quickstart) is separate from ChatGPT. Google OAuth credentials do not provide Gemini API access.
+3. Sign in, open [Settings](http://localhost:3000/settings), enter the key under its provider and choose **Validate and save**. The app requests model metadata using that key. This sends a real provider request without generating content. Provider limits and billing terms apply. Check for **Key saved**, then choose **Use my key** to select it.
+4. Use **Replace key** to validate a new value or **Delete key** to remove the stored credential. Deletion does not revoke the key at the provider or switch billing. Revoke compromised keys in the provider dashboard.
+
+Personal keys belong in the settings form only. The server never displays a saved key. If a provider is unavailable, check its model ID, timeout and encryption configuration. A partially configured provider remains disabled.
+
+### Hosted AI
+
+Keep `HOSTED_AI_ENABLED=false` until model benchmarks, spending limits and the per-request cost bound have been approved. These settings apply only to hosted usage.
+
+| Variable | Required value when enabled |
 | --- | --- |
-| `OPENAI_API_KEY`, `OPENAI_MODEL` | Hosted OpenAI configuration |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | Hosted Gemini configuration |
-| `AI_CREDENTIALS_ENCRYPTION_KEY` | Separate encryption secret for user-provided keys |
-| `HOSTED_AI_ENABLED`, `HOSTED_SCAN_LIMIT_PER_DAY` | Hosted usage controls |
-| `MUSICBRAINZ_USER_AGENT` | MusicBrainz client identification |
+| `OPENAI_API_KEY` or `GEMINI_API_KEY` | Server-owned API key for each enabled provider, from the dashboards above |
+| `HOSTED_AI_ENABLED` | Exactly `true` for explicit opt-in |
+| `HOSTED_SCAN_LIMIT_PER_DAY` | Positive integer limit on distinct hosted scans per account per UTC day |
+| `HOSTED_DAILY_BUDGET_MICRO_USD` | Shared daily budget in millionths of a US dollar, as a positive integer |
+| `HOSTED_REQUEST_MAX_MICRO_USD` | Conservative upper bound per request in the same units, positive and no greater than the daily budget |
+
+The bound must cover the most expensive permitted model and input/output combination. A provider invoice can exceed a poorly chosen bound. Unknown costs retain their full reservation for the UTC day. Verify availability and the displayed scan allowance under Settings after restart. See [AI billing](AI.md#phase-3-accounting) before enabling.
+
+Leave `MUSICBRAINZ_USER_AGENT` unset until the metadata phase.
 
 When adding a key, environment variable or setup dependency, update this guide and [`.env.example`](../.env.example) together. Document where to obtain it, when it is required, how to verify it and whether a restart is needed. Use placeholders only.
 
@@ -132,9 +163,9 @@ At the `deeg=#` prompt, type one command at a time. Backslash commands need no s
 | `\conninfo` | Confirm the active database and user |
 | `\l` | List databases |
 | `\dn` | List schemas |
-| `\dt public.*` | List the 12 Phase 2 tables |
+| `\dt public.*` | List the 12 application and auth tables |
 | `\d public.scans` | Inspect columns, indexes and constraints |
-| `SELECT count(*) FROM drizzle.__drizzle_migrations;` | Count applied migrations, currently two |
+| `SELECT count(*) FROM drizzle.__drizzle_migrations;` | Count applied migrations, currently three |
 | `SELECT count(*) FROM public."user";` | Count accounts without displaying personal data |
 | `\?` | Show psql help |
 | `\q` | Return to your shell |
