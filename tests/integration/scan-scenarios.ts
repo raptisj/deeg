@@ -53,6 +53,41 @@ export function scanScenarios(db: NodePgDatabase) {
     expect(enrichAlbum).not.toHaveBeenCalled();
   });
 
+  test("one-cover selection survives retries, preserves defaults and refuses a billing switch", async () => {
+    const { owner, metadata } = await setup();
+    const config = readAIConfig({ ...process.env, GEMINI_MODEL: "test-gemini", GEMINI_API_KEY: "test-only" });
+    const identifyAlbum = vi.fn().mockRejectedValueOnce(new AIError("TIMEOUT")).mockResolvedValue({
+      data: { candidates: [hint] }, provider: "gemini", model: "test-gemini", usage: {},
+    });
+    const ai = aiService(db, owner, config, () => ({
+      validateCredentials: async () => true, identifyAlbum, enrichAlbum: vi.fn(),
+    }));
+    const saved = { preferredProvider: "openai", billingMode: "byok" };
+    await ai.save({ provider: "openai", apiKey: randomUUID() });
+    await ai.configure(saved);
+    const service = scanService(db, owner, ai, metadata);
+    const choice = { provider: "gemini", expectedBillingMode: "byok" } as const;
+    const missing = await service.start(randomUUID(), image(), deadline(), choice);
+    expect(missing.row.failure?.error.code).toBe("AI_KEY_REQUIRED");
+    expect(identifyAlbum).not.toHaveBeenCalled();
+    await ai.save({ provider: "gemini", apiKey: randomUUID() });
+    const key = randomUUID();
+    const { row } = await service.start(key, image(), deadline(), choice);
+    expect(row.failure?.error.code).toBe("AI_TIMEOUT");
+    await service.start(key, image(), deadline(), { ...choice, provider: "openai" });
+    expect(identifyAlbum).toHaveBeenCalledTimes(1);
+    const retry = await service.retry(row.id, row.revision, deadline(), image());
+    expect(view(retry)).toMatchObject({ status: "completed", recognitionProvider: "gemini" });
+    expect(await ai.settings()).toEqual(saved);
+    const usage = await db.select().from(aiUsage).where(eq(aiUsage.scanId, row.id));
+    expect(usage).toHaveLength(2);
+    expect(usage.every(r => r.provider === "gemini" && r.billingMode === "byok")).toBe(true);
+    await ai.configure({ ...saved, billingMode: "hosted" });
+    const stale = await service.retry(missing.row.id, missing.row.revision, deadline(), image());
+    expect(stale.failure?.error.code).toBe("AI_SETTINGS_CHANGED");
+    expect(identifyAlbum).toHaveBeenCalledTimes(2);
+  });
+
   test("clear recognition requires verification, persists one completed scan and supports repeat scans", async () => {
     const { service, execute, lookup, match } = await setup();
     const key = randomUUID();

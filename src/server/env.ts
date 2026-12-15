@@ -27,6 +27,7 @@ export function validateEnvironment(input: Record<string, string | undefined>) {
 
 const credential = z.preprocess((v) => v === "" ? undefined : v, z.string().trim().min(1).optional());
 const authEnvironment = z.object({
+  LOCAL_SKIP_EMAIL_VERIFICATION: z.enum(["true", "false", ""]).optional(),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/, hostname: /.+/ }),
   BETTER_AUTH_URL: z.url({ protocol: /^https?$/ }).refine((value) => {
     if (!URL.canParse(value)) return false;
@@ -48,5 +49,12 @@ export function readAuthEnvironment(input: Record<string, string | undefined>) {
     throw new Error("Invalid authentication configuration: " +
       result.error.issues.map((issue) => issue.path[0]).join(", "));
   }
-  return result.data;
+  const env = result.data;
+  const localHosts = ["localhost", "127.0.0.1", "[::1]"];
+  const database = new URL(env.DATABASE_URL);
+  const localEmailTesting = input.NODE_ENV === "development" &&
+    env.LOCAL_SKIP_EMAIL_VERIFICATION === "true" &&
+    localHosts.includes(new URL(env.BETTER_AUTH_URL).hostname) &&
+    localHosts.includes(database.hostname) && !database.searchParams.has("host");
+  return { ...env, localEmailTesting };
 }

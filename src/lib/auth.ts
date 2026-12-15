@@ -16,3 +16,12 @@ let instance: ReturnType<typeof initialize> | undefined;
 export function getAuth() {
   return instance ??= initialize();
 }
+
+export async function getAppSession(headers: Headers) {
+  const auth = getAuth();
+  const session = await auth.api.getSession({ headers });
+  if (!session || (!session.user.emailVerified && auth.options.emailAndPassword.requireEmailVerification)) {
+    return null;
+  }
+  return session;
+}

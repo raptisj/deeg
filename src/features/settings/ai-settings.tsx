@@ -2,7 +2,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError, jsonBody, request } from "@/lib/api";
-import { useRef, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { z } from "zod";
 import { Card, CardContent } from "@/components/ui/card";
@@ -15,6 +15,10 @@ import {
 } from "@/lib/ai-settings";
 
 const labels = { openai: "OpenAI", gemini: "Google Gemini" };
+function optionLabel(provider: Provider, mode: "hosted" | "byok") {
+  return `${labels[provider]} · ${mode === "hosted" ? "Hosted" : "Your key"}`;
+}
+
 const errors: Record<string, string> = {
   INVALID_KEY: "Check the key and its access to the configured model.",
   KEY_REQUIRED: "Add a valid key for this provider first.",
@@ -42,14 +46,19 @@ const saved = z.object({
 
 export function AISettings({ providers, settings, usage }: Props) {
   const router = useRouter();
-  const active = providers.find(
-    (item) => item.provider === settings.preferredProvider,
+  const [draft, setDraft] = useState<string>();
+  const choices = providers.flatMap(({ provider, hosted, byok, hasCredential }) =>
+    (["hosted", "byok"] as const)
+      .filter((mode) => mode === "hosted" ? hosted : byok && hasCredential)
+      .map((mode) => ({
+        provider, mode, value: `${provider}-${mode}`,
+        label: optionLabel(provider, mode),
+      })),
   );
-  const available =
-    active &&
-    (settings.billingMode === "byok"
-      ? active.byok && active.hasCredential
-      : active.hosted);
+  const current = choices.find(({ provider, mode }) =>
+    provider === settings.preferredProvider && mode === settings.billingMode,
+  );
+  const selected = choices.find(({ value }) => value === draft) ?? current;
   const client = useQueryClient();
   // Never put a personal key in mutation variables or results.
   const secret = useRef<string | null>(null);
@@ -61,7 +70,7 @@ export function AISettings({ providers, settings, usage }: Props) {
           method: "PATCH",
           ...jsonBody({ preferredProvider: provider, billingMode: input.mode }),
         });
-        return "Preference saved.";
+        return "Default provider saved.";
       }
       if (input.action === "delete") {
         await request("/api/providers/credentials/" + provider, z.undefined(), {
@@ -100,22 +109,67 @@ export function AISettings({ providers, settings, usage }: Props) {
     <Card className="mt-6">
       <CardContent className="space-y-5">
         <h2 className="text-xl font-bold">AI providers</h2>
-        <p>
-          {active && settings.billingMode
-            ? `Selected: ${labels[active.provider]} · ${settings.billingMode === "byok" ? "Your key" : "Hosted"}${available ? "" : " (unavailable)"}`
-            : "No provider selected."}
-        </p>
-        <p className="text-sm text-muted-foreground">
-          Your key is encrypted on the server. Validation asks the provider for
-          model details without generating content. Your provider bills your own
-          key usage. Billing modes never switch automatically.
-        </p>
+        <div className="space-y-3 rounded-xl border bg-background p-4">
+          <div className="flex flex-wrap items-center gap-2" aria-live="polite">
+            <span className="rounded-full bg-accent px-3 py-1 text-xs font-semibold">
+              Current default
+            </span>
+            <span className="font-semibold">
+              {current?.label ?? (settings.preferredProvider && settings.billingMode
+                ? `${optionLabel(settings.preferredProvider, settings.billingMode)} (unavailable)`
+                : "No provider selected.")}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="min-w-0 flex-auto text-sm font-medium">
+              Default provider
+              <select
+                className="mt-1 block w-full rounded-lg border bg-card p-3 text-base"
+                value={selected?.value ?? ""}
+                disabled={busy || !choices.length}
+                onChange={(event) => {
+                  change.reset();
+                  setDraft(event.target.value);
+                }}
+              >
+                <option value="" disabled>
+                  {choices.length ? "Choose a provider" : "No providers available"}
+                </option>
+                {choices.map(({ value, label }) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+            </label>
+            <button
+              className={button + " min-h-12"}
+              disabled={busy || !selected || selected.value === current?.value}
+              onClick={() => selected && change.mutate({
+                action: "select", provider: selected.provider, mode: selected.mode,
+              })}
+            >
+              Save default
+            </button>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            This applies to scans and insights. You can switch providers for a
+            single cover in Discover using the same billing mode.
+          </p>
+          {change.variables?.action === "select" && (
+            <p role="status">{busy ? "Updating…" : notice}</p>
+          )}
+        </div>
         {usage.limit !== null && (
           <p>
             Hosted scans today: {usage.used} of {usage.limit}. Resets at
             midnight UTC. A shared spending limit also applies.
           </p>
         )}
+        <h3 className="font-semibold">Personal API keys</h3>
+        <p className="text-sm text-muted-foreground">
+          Your key is encrypted on the server. Validation asks the provider for
+          model details without generating content. Your provider bills your own
+          key usage. Billing modes never switch automatically.
+        </p>
         {providers.map(({ provider, hasCredential, byok, hosted }) => (
           <fieldset
             key={provider}
@@ -151,37 +205,19 @@ export function AISettings({ providers, settings, usage }: Props) {
                 Unavailable until configured on the server.
               </p>
             )}
-            <div className="flex flex-wrap gap-3">
-              {(["byok", "hosted"] as const).map(
-                (mode) =>
-                  (mode === "byok" ? byok && hasCredential : hosted) && (
-                    <button
-                      key={mode}
-                      className={button}
-                      aria-pressed={
-                        settings.preferredProvider === provider &&
-                        settings.billingMode === mode
-                      }
-                      onClick={() =>
-                        change.mutate({ action: "select", provider, mode })
-                      }
-                    >
-                      {mode === "byok" ? "Use my key" : "Use hosted"}
-                    </button>
-                  ),
-              )}
-              {hasCredential && (
-                <button
-                  className="py-2 text-sm underline"
-                  onClick={() => change.mutate({ action: "delete", provider })}
-                >
-                  Delete key
-                </button>
-              )}
-            </div>
+            {hasCredential && (
+              <button
+                className="py-2 text-sm underline"
+                onClick={() => change.mutate({ action: "delete", provider })}
+              >
+                Delete key
+              </button>
+            )}
           </fieldset>
         ))}
-        <p role="status">{busy ? "Updating…" : notice}</p>
+        {change.variables && change.variables.action !== "select" && (
+          <p role="status">{busy ? "Updating…" : notice}</p>
+        )}
       </CardContent>
     </Card>
   );

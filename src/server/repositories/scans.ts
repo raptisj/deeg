@@ -4,7 +4,8 @@ import { and, eq, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { z } from "zod";
 import { scans } from "../../db/schema/app";
-import { problem, scanView } from "../../lib/scans";
+import { provider } from "../../lib/ai-settings";
+import { problem, scanChoice, scanView, type ScanChoice } from "../../lib/scans";
 import { identification } from "../ai/contracts";
 import { candidate } from "../metadata/contracts";
 import { ScanError } from "../scanner/errors";
@@ -12,6 +13,8 @@ import { ownedBy } from "./ownership";
 
 const progress = z.object({
   revision: z.uuid(),
+  choice: scanChoice.optional(),
+  recognitionProvider: provider.optional(),
   hints: identification.shape.candidates.default([]),
   matches: z.array(candidate).max(50).default([]),
   selected: candidate.optional(),
@@ -32,6 +35,7 @@ export function view(row: Attempt) {
     row.selected || row.hints.length ? "metadata" : "image";
   return scanView.parse({
     id: row.id, status: row.status, revision: row.revision, albumId: row.albumId,
+    recognitionProvider: row.recognitionProvider,
     candidates: row.matches, verified: row.albumId ? row.selected : null,
     error: row.failure?.error ?? null, retry,
   });
@@ -41,9 +45,9 @@ export function scanRepository(db: NodePgDatabase, owner: { id: string }) {
   const userId = owner.id;
   const scope = ownedBy(owner);
   return {
-    async create(idempotencyKey: string, deadline: number) {
+    async create(idempotencyKey: string, deadline: number, choice?: ScanChoice) {
       const [created] = await db.insert(scans).values({
-        userId, idempotencyKey, status: "identifying", candidates: { revision: randomUUID(), deadline },
+        userId, idempotencyKey, status: "identifying", candidates: { revision: randomUUID(), deadline, choice },
       }).onConflictDoNothing({ target: [scans.userId, scans.idempotencyKey] }).returning();
       if (created) return { created: true, row: unpack(created) };
       const [existing] = await db.select().from(scans).where(and(eq(scans.userId, userId), eq(scans.idempotencyKey, idempotencyKey)));
@@ -57,7 +61,9 @@ export function scanRepository(db: NodePgDatabase, owner: { id: string }) {
     },
     // One writer can consume this revision. Provider calls never run inside transactions.
     async move(row: Attempt, status: Row["status"], data: Omit<Progress, "revision">, albumId?: string) {
-      const next = progress.parse({ ...data, revision: randomUUID() });
+      const next = progress.parse({
+        choice: row.choice, recognitionProvider: row.recognitionProvider, ...data, revision: randomUUID(),
+      });
       const [updated] = await db.update(scans).set({
         status, candidates: next, errorCode: next.failure?.error.code ?? null,
         ...(albumId && { albumId, scannedAt: new Date() }),

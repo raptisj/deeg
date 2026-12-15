@@ -13,7 +13,7 @@ export default async function SignIn() {
       <div className="mb-8 flex items-center gap-2 text-3xl font-black tracking-tighter">
         <Disc3 aria-hidden className="size-8 fill-accent" />deeg
       </div>
-      <AuthForm google={!!env.GOOGLE_CLIENT_ID} email={!!env.RESEND_API_KEY} />
+      <AuthForm google={!!env.GOOGLE_CLIENT_ID} mail={!!env.RESEND_API_KEY} localEmailTesting={env.localEmailTesting} />
     </main>
   );
 }

@@ -16,6 +16,8 @@ import journal from "../../drizzle/meta/_journal.json";
 import { session, user } from "../../src/db/schema/auth";
 import { scans, aiCredentials, userSettings, bookmarks, albums, aiUsage } from "../../src/db/schema/app";
 import { ownedBy } from "../../src/server/repositories/ownership";
+import { createAuth } from "../../src/server/create-auth";
+import { readAuthEnvironment } from "../../src/server/env";
 import { testAuth } from "../test-auth";
 
 const { auth, pool, register, inbox } = testAuth();
@@ -76,6 +78,26 @@ test("unverified users are blocked, verification enables login, expiry revokes a
   expect(current?.user.email).toBe(email);
   await db.update(session).set({ expiresAt: new Date(0) }).where(eq(session.userId, current!.user.id));
   expect(!!await auth.api.getSession({ headers })).toBe(false);
+});
+
+test("local password login keeps the email unverified until the owner follows a requested link", async () => {
+  const local = createAuth(pool, readAuthEnvironment({
+    ...process.env, NODE_ENV: "development", LOCAL_SKIP_EMAIL_VERIFICATION: "true",
+  }), async (to, _, link) => { inbox.set(to, link); });
+  const email = "local@example.com";
+  await local.api.signUpEmail({ body: { name: "Local", email, password } });
+  const response = await local.api.signInEmail({ body: { email, password }, asResponse: true });
+  const headers = new Headers({ cookie: response.headers.getSetCookie().map(c => c.split(";")[0]).join("; ") });
+  expect((await local.api.getSession({ headers }))?.user.emailVerified).toBe(false);
+  expect(inbox.has(email)).toBe(false);
+  const requestLink = (address: string) => local.api.sendVerificationEmail({
+    headers, body: { email: address, callbackURL: "/settings" }, asResponse: true,
+  });
+  expect((await requestLink("other@example.com")).status).toBe(400);
+  expect((await requestLink(email)).ok).toBe(true);
+  const verify = await local.handler(new Request(inbox.get(email)!, { headers }));
+  expect(verify.status).toBe(302);
+  expect((await local.api.getSession({ headers }))?.user.emailVerified).toBe(true);
 });
 
 test("reset is non-enumerating, single use and revokes existing sessions", async () => {

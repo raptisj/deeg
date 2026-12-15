@@ -23,16 +23,16 @@ export function createAuth(pool: Pool, env: Config, send?: Mail) {
     account: { encryptOAuthTokens: true },
     socialProviders: { google },
     emailAndPassword: {
-      enabled: !!send,
+      enabled: !!send || env.localEmailTesting,
       minPasswordLength: 12,
       maxPasswordLength: 128,
-      requireEmailVerification: true,
+      requireEmailVerification: !env.localEmailTesting,
       revokeSessionsOnPasswordReset: true,
       sendResetPassword: send && (({ user, url }) => send(user.email, "Reset your deeg password", url)),
     },
     emailVerification: {
-      sendOnSignUp: true,
-      sendOnSignIn: true,
+      sendOnSignUp: !env.localEmailTesting,
+      sendOnSignIn: !env.localEmailTesting,
       sendVerificationEmail: send && (({ user, url }) => send(user.email, "Verify your deeg email", url)),
     },
     rateLimit: {
@@ -41,6 +41,7 @@ export function createAuth(pool: Pool, env: Config, send?: Mail) {
       customRules: {
         "/sign-in/email": { window: 60, max: 10 },
         "/sign-up/email": { window: 60, max: 5 },
+        "/send-verification-email": { window: 60, max: 5 },
         "/request-password-reset": { window: 60, max: 5 },
       },
     },

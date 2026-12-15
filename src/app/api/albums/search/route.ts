@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { getAuth } from "@/lib/auth";
+import { getAppSession } from "@/lib/auth";
 import { MetadataError } from "@/server/metadata/contracts";
 import { getMetadata } from "@/server/services/metadata";
 
@@ -9,8 +9,8 @@ export async function GET(request: Request) {
   const requestId = randomUUID();
   const headers = { "Cache-Control": "private, no-store", "X-Request-Id": requestId };
   try {
-    const session = await getAuth().api.getSession({ headers: request.headers });
-    if (!session?.user.emailVerified) throw new MetadataError("UNAUTHORIZED");
+    const session = await getAppSession(request.headers);
+    if (!session) throw new MetadataError("UNAUTHORIZED");
     const params = new URL(request.url).searchParams;
     if (new Set(params.keys()).size !== params.size) throw new MetadataError("INVALID_INPUT");
     const candidates = await getMetadata().search(session.user, Object.fromEntries(params));

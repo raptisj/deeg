@@ -23,6 +23,7 @@ Beta metrics in PRD are targets, not verified claims. Use labeled recognition te
 
 Run the [local checks](../README.md#checks). The database wrapper connects only to Compose on loopback, creates a randomly named database for each suite and removes it on exit. It replaces the application connection and provider settings for test processes. Do not run these suites against production infrastructure.
 
+- Stop any running `pnpm dev` in this checkout to release the Next.js development lock. Run `node scripts/test-db.mjs local-auth` separately to test development signup, sign-out, password login, API access and the Settings reminder without Resend. The integration suite uses an in-memory sender to verify the manual link and reject a different address.
 - Unit tests cover configuration validation and mock the Resend HTTP boundary.
 - Integration tests migrate an empty database through the auth migration, insert an existing identity, apply the application migration and repeat migration. They exercise verification, reset, session revocation and expiry, Google authorization URL construction, origin checks, throttling, cross-owner reads and deletes, and database constraints.
 - Playwright applies all migrations to an empty database and tests the production build with mobile and desktop Chromium. Mail-producing signup and recovery requests use Better Auth with an in-memory sender. Verification and reset links, sign-in and logout run through Next.js. The browser suite also checks keyboard navigation, protected pages and disallowed auth requests.

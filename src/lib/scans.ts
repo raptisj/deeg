@@ -1,5 +1,9 @@
 import { z } from "zod";
+import { billing, provider } from "./ai-settings";
 import { candidate, mbid } from "./metadata";
+
+export const scanChoice = z.strictObject({ provider, expectedBillingMode: billing });
+export type ScanChoice = z.infer<typeof scanChoice>;
 
 export const scanId = z.uuid();
 export const confirmInput = z.strictObject({
@@ -11,6 +15,7 @@ export const problem = z.object({
 });
 export const scanView = z.object({
   id: scanId,
+  recognitionProvider: provider.optional(),
   revision: z.uuid(),
   status: z.enum(["identifying", "verifying", "needs_confirmation", "failed", "completed"]),
   candidates: z.array(candidate),

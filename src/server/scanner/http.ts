@@ -1,8 +1,8 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { getAuth } from "../../lib/auth";
+import { getAppSession } from "../../lib/auth";
 import { getDb } from "../../db";
-import { scanId } from "../../lib/scans";
+import { scanChoice, scanId } from "../../lib/scans";
 import { readAIConfig } from "../ai/config";
 import { aiService } from "../services/ai";
 import { getMetadata } from "../services/metadata";
@@ -34,8 +34,8 @@ export async function scanRoute(request: Request, action: "start" | "read" | "co
   const requestId = randomUUID();
   const headers = { "Cache-Control": "private, no-store", "X-Request-Id": requestId };
   try {
-    const session = await getAuth().api.getSession({ headers: request.headers });
-    if (!session?.user.emailVerified) throw new ScanError("UNAUTHORIZED");
+    const session = await getAppSession(request.headers);
+    if (!session) throw new ScanError("UNAUTHORIZED");
     if (action !== "read") {
       if (request.headers.get("origin") !== process.env.BETTER_AUTH_URL) throw new ScanError("ORIGIN");
       throttle(session.user.id);
@@ -50,11 +50,16 @@ export async function scanRoute(request: Request, action: "start" | "read" | "co
     const deadline = Date.now() + limits.timeout;
     let status = 200;
     let row: Attempt;
+    const provider = request.headers.get("X-Scan-Provider");
+    const expectedBillingMode = request.headers.get("X-Expected-Billing-Mode");
+    const choice = scanChoice.optional().safeParse(provider === null && expectedBillingMode === null
+      ? undefined : { provider, expectedBillingMode });
+    if (!choice.success || (choice.data && action !== "start")) throw new ScanError("INVALID_INPUT");
     if (action === "start") {
       const key = uuid(request.headers.get("Idempotency-Key"));
       const image = await readImage(request, limits, deadline);
       try {
-        const result = await service.start(key, image, deadline);
+        const result = await service.start(key, image, deadline, choice.data);
         row = result.row;
         if (result.created) status = 201;
       } finally {

@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { getAuth } from "../../lib/auth";
+import { getAppSession } from "../../lib/auth";
 import { getDb } from "../../db";
 import { aiService } from "../services/ai";
 import { readAIConfig } from "./config";
@@ -36,8 +36,8 @@ export async function accountRoute(request: Request, action: (
   const requestId = randomUUID();
   const headers = { "Cache-Control": "private, no-store", "X-Request-Id": requestId };
   try {
-    const session = await getAuth().api.getSession({ headers: request.headers });
-    if (!session?.user.emailVerified) throw new AIError("UNAUTHORIZED");
+    const session = await getAppSession(request.headers);
+    if (!session) throw new AIError("UNAUTHORIZED");
     if (request.method !== "GET" && request.headers.get("origin") !== process.env.BETTER_AUTH_URL) {
       throw new AIError("ORIGIN");
     }

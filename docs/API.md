@@ -4,7 +4,7 @@ JSON responses except multipart scan input. All application endpoints require Be
 
 | Method | Path | Contract |
 |---|---|---|
-| POST | /api/scans | multipart image + idempotency key; selected provider/mode from settings; return scan status, candidates or album ID |
+| POST | /api/scans | multipart image + idempotency key; optional recognition provider, saved billing mode; return scan status, candidates or album ID |
 | GET | /api/scans | cursor, limit, q; user's confirmed history |
 | GET | /api/scans/:id | own attempt status, candidates, album and safe error |
 | POST | /api/scans/:id/confirm | selected candidate MBID; verify candidate or independently validate manual choice and complete |
@@ -64,6 +64,8 @@ The four operations below require a verified session. The server scopes every at
 | GET `/api/scans/:id` | Attempt UUID | Current state. An interrupted attempt past its deadline becomes a recoverable failure on access. |
 | POST `/api/scans/:id/confirm` | JSON `{musicbrainzId}` or `{musicbrainzId, query}` | The ID must be among the saved choices or the results of an independent server search for the manual query. The server verifies the selected identity before saving. |
 | POST `/api/scans/:id/retry` | Set `Idempotency-Key` to the failed attempt's current `revision`. Send a multipart image only for an image retry. | A metadata retry resumes catalog search or verification. A recognition retry incurs a new AI attempt. A consumed revision returns current state or a concurrent transition conflict. |
+
+For one cover, send both `X-Scan-Provider` (`openai` or `gemini`) and `X-Expected-Billing-Mode` (`hosted` or `byok`) on creation. Omitting both uses saved settings. Invalid or incomplete pairs return 400. Billing mode comes from the authenticated account and a mismatch stops recognition before dispatch. The original choice is retained for retries. Replaying a creation key returns the existing attempt. The optional `recognitionProvider` response field reports which provider completed cover analysis, including when a manual match is needed.
 
 A scan response contains `id`, `revision`, `status`, `albumId`, `candidates`, `verified`, `retry` and `error`. The two metadata fields contain only MusicBrainz facts. AI hints are private to the server. The retry value is `image`, `metadata` or null. Failed operations after attempt creation include the scan state alongside the safe error and request ID. Invalid uploads fail before recognition. Poll the status endpoint after an interrupted request if the ID is known.
 

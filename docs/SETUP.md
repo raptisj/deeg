@@ -68,7 +68,21 @@ Edit `.env.local` in the repository root. **Never commit real credentials**, pas
 
 Next.js sets `NODE_ENV`. Leave `NEXT_PUBLIC_APP_URL` unset for local development unless needed. If supplied, use a public HTTP(S) origin with no credentials or path.
 
-**Choose at least one sign-in method to access the dashboard.** You can enable both. Each method requires both of its settings. Without either method, the sign-in page shows a setup notice. Automated tests need neither provider.
+**Choose at least one sign-in method to access the dashboard.** Google and Resend each require a complete pair of settings when configured. Automated tests need neither provider.
+
+### Local password testing
+
+To test without email delivery, add this line to `.env.local` and restart `pnpm dev`.
+
+```dotenv
+LOCAL_SKIP_EMAIL_VERIFICATION=true
+```
+
+Open [Sign in](http://localhost:3000/sign-in) and select **Create account** or use an existing password. New accounts open Discover immediately. Signup and login send no verification mail. Leave both Resend variables blank to test without a sender. Password reset requires Resend.
+
+**Settings → Account** reminds you to verify your address. With Resend configured, choose **Send verification email** and follow the link. The reminder disappears once verified. To test mandatory verification, configure Resend, remove the flag or set it to `false`, then restart the app. Existing unverified sessions lose dashboard and API access.
+
+Use disposable accounts and a private local database. This option requires development mode and loopback hosts for both `BETTER_AUTH_URL` and `DATABASE_URL`. Production builds always require verification for password login.
 
 ### Google OAuth
 
@@ -87,7 +101,7 @@ If you change the app port, update the browser origin, `BETTER_AUTH_URL` and bot
 
 1. Add your sending domain in [Resend Domains](https://resend.com/domains), publish the DNS records Resend provides and wait for [domain verification](https://resend.com/docs/dashboard/domains/introduction).
 2. In [Resend API Keys](https://resend.com/api-keys), create a sending-only key scoped to that domain. Save it as `RESEND_API_KEY`. Use a bare sender address on that domain for `RESEND_FROM`. Replace the example address below.
-3. Restart the app. Select **Create account**, follow the verification email and sign in. Use **Forgot password?** for recovery. A successful reset revokes existing sessions.
+3. Leave `LOCAL_SKIP_EMAIL_VERIFICATION` unset or set it to `false`. Restart the app. Select **Create account**, follow the verification email and sign in. Use **Forgot password?** for recovery. A successful reset revokes existing sessions.
 
 ```dotenv
 RESEND_API_KEY=
@@ -115,7 +129,7 @@ If `AI_CREDENTIALS_ENCRYPTION_KEY` already exists but is empty, remove the blank
 
 1. The server operator sets `OPENAI_MODEL` or `GEMINI_MODEL` to an approved vision model that supports structured JSON. Use a bare model ID, without a URL or `models/` prefix. Set `AI_REQUEST_TIMEOUT_MS` to the approved positive integer timeout in milliseconds. These settings apply to both billing modes.
 2. Obtain an API key from the [OpenAI project dashboard](https://platform.openai.com/api-keys) or [Google AI Studio](https://aistudio.google.com/apikey). Review the provider’s billing and key permissions. [OpenAI API billing](https://developers.openai.com/api/docs/quickstart) is separate from ChatGPT. Google OAuth credentials do not provide Gemini API access.
-3. Sign in, open [Settings](http://localhost:3000/settings), enter the key under its provider and choose **Validate and save**. The app requests model metadata using that key. This sends a real provider request without generating content. Provider limits and billing terms apply. Check for **Key saved**, then choose **Use my key** to select it.
+3. Sign in, open [Settings](http://localhost:3000/settings), enter the key under its provider and choose **Validate and save**. The app requests model metadata using that key. This sends a real provider request without generating content. Provider limits and billing terms apply. Check for **Key saved**, then select the **Your key** option for that provider in **Default provider** and click **Save default**.
 4. Use **Replace key** to validate a new value or **Delete key** to remove the stored credential. Deletion does not revoke the key at the provider or switch billing. Revoke compromised keys in the provider dashboard.
 
 Personal keys belong in the settings form only. The server never displays a saved key. If a provider is unavailable, check its model ID, timeout and encryption configuration. A partially configured provider remains disabled.
@@ -164,9 +178,9 @@ When adding a key, environment variable or setup dependency, update this guide a
 
 Start PostgreSQL, apply the existing migrations and run `pnpm install --frozen-lockfile` to install the pinned Sharp image processor. Phase 5 uses the existing tables. The automated test suites use synthetic images and mocked providers.
 
-1. Configure [sign-in](#keys-and-sign-in), [an AI provider](#ai-providers) and [MusicBrainz](#musicbrainz). Sign in and select a provider and billing mode in Settings. Manual catalog searches require MusicBrainz but no new AI call.
+1. Configure [sign-in](#keys-and-sign-in), [an AI provider](#ai-providers) and [MusicBrainz](#musicbrainz). Sign in and select one default provider and billing mode in Settings. For server keys, select **OpenAI · Hosted** or **Google Gemini · Hosted** in **Default provider** and click **Save default**. The **Current default** indicator shows the saved provider and billing mode. Manual catalog searches require MusicBrainz but no new AI call.
 2. Run `pnpm dev` and open [Discover](http://localhost:3000/discover). On a phone, use a reachable HTTPS origin and update the auth origin and Google callback accordingly. Phone localhost refers to the phone.
-3. Choose **Take photo** or **Choose image**. Camera capture is a browser hint and may open a file chooser. Use a still JPEG, PNG or WebP for reliable gallery support. The browser prepares a JPEG locally. **Scan cover** submits it. Only use images you can share with your selected provider.
+3. Choose **Take photo** or **Choose image**. Camera capture is a browser hint and may open a file chooser. Use a still JPEG, PNG or WebP for reliable gallery support. The browser prepares a JPEG locally. Check the preview and choose OpenAI or Gemini for this cover. The selector lists configured providers in your saved billing mode. Personal keys must be saved separately for each provider. Hosted scans share a daily allowance and spending limit across providers. **Scan cover** submits to just the selected provider. Retries keep that choice. The next cover and album insights use your Settings default. Only use images you can share with your selected provider.
 4. A single high-confidence exact match still needs a successful MusicBrainz lookup. Otherwise select a candidate or search by artist and title. **Scan saved** means the release group was verified and linked to your scan. Choose **View album** to see the [album details](#album-details).
 
 ### Image limits
@@ -246,7 +260,13 @@ See [production readiness](PROD.md) for physical-device checks, provider benchma
 
 ## Open psql
 
-**With Docker**, run this from the repository root:
+With the Compose database running, open an interactive session from the repository root. Type `\q` to exit.
+
+```sh
+pnpm db:psql
+```
+
+The shortcut runs this Docker command.
 
 ```sh
 docker compose --env-file .env.local exec db psql -U deeg -d deeg
@@ -312,6 +332,7 @@ Install Chromium once per required browser version. Rebuild before browser tests
 | Command | When to use it |
 | --- | --- |
 | `pnpm db:migrate` | Apply pending reviewed migrations to the configured database |
+| `pnpm db:psql` | Open psql in the running local Compose database container |
 | `pnpm exec drizzle-kit check` | Check migration metadata consistency |
 | `pnpm auth:generate` | Regenerate the Better Auth schema only after relevant model changes. This overwrites the generated file. |
 | `pnpm db:generate --name descriptive_name` | Generate a migration after changing the schema. Review its SQL before applying. |

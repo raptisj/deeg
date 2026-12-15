@@ -4,6 +4,7 @@ import { readAIConfig } from "@/server/ai/config";
 import { getDb } from "@/db";
 import { requireUser } from "@/server/session";
 import { Card, CardContent } from "@/components/ui/card";
+import { VerifyEmail } from "./verify-email";
 import { SignOut } from "./sign-out";
 
 export const metadata = { title: "Settings" };
@@ -19,6 +20,7 @@ export default async function Settings() {
         <CardContent className="space-y-4">
           <h2 className="font-bold">Account</h2>
           <p className="break-all">{user.email}</p>
+          {!user.emailVerified && <VerifyEmail email={user.email} canSend={!!process.env.RESEND_API_KEY} />}
           <SignOut />
         </CardContent>
       </Card>

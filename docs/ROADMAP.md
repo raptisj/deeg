@@ -16,6 +16,8 @@ Local verification on 2026-12-14 passed frozen installation, lint, typecheck, 8 
 - [x] Implement Google and email/password, verification/reset through Resend; protected routes.
 - [x] Test migrations and owner isolation.
 
+On 2026-12-15, added [optional local email verification](SETUP.md#local-password-testing) and an Account reminder. Local checks passed for password access without a sender and verification with an in-memory sender. Production still requires verified email.
+
 Local verification on 2026-12-14 passed frozen installation, migration metadata checks, lint, typecheck, 17 unit tests, 6 PostgreSQL integration tests, the production build and 12 Chromium tests. Reviewed both SQL migrations and applied them to local PostgreSQL. Reapplication preserved the 12 tables. Tested OAuth initiation and callback configuration, captured email links and mocked Resend. Live Google consent, email delivery and remote CI remain unverified.
 
 ## Phase 3 — AI infrastructure
@@ -34,6 +36,7 @@ Local verification on 2026-12-14 passed frozen installation, migration metadata 
 ## Phase 5 — Scanning
 - [x] Camera/gallery, compression and validation; temporary processing only.
 - [x] Recognition pipeline, persisted status, candidate confirmation, manual lookup and retries.
+- [x] Per-cover provider choice, preview, hosted allowance and recognition attribution. Verified locally with mocked AI, PostgreSQL and desktop and mobile Chromium on 2026-12-15.
 
 Local verification on 2026-12-14 passed frozen installation, peer dependency and migration checks, lint, typecheck, 54 unit tests, 22 PostgreSQL integration tests, the production build and 22 Chromium tests across desktop and mobile layouts. Tests used synthetic images and mocked providers. Physical camera capture, live provider calls and remote CI remain unverified. [Local image limits](SETUP.md#image-limits) require explicit configuration in production. Phase 5 ends with a verified release group.
 

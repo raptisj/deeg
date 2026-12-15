@@ -52,6 +52,7 @@ test.describe("verified account", () => {
     const headers = { origin: new URL(page.url()).origin };
     const data = { preferredProvider: "openai", billingMode: "hosted" };
     const request = page.request;
+    await expect(page.getByText("To do: Verify your email")).toHaveCount(0);
     await expect(page.getByText("No provider selected.")).toBeVisible();
     await expect(page.getByLabel("OpenAI API key")).toHaveAttribute("type", "password");
     expect((await request.patch("/api/settings", { data, headers: { origin: "https://example.invalid" } })).status()).toBe(403);
@@ -67,21 +68,48 @@ test.describe("verified account", () => {
     expect(providers.headers()["cache-control"]).toContain("no-store");
     expect(await providers.json()).toEqual([
       { provider: "openai", byok: true, hosted: true, hasCredential: false },
-      { provider: "gemini", byok: false, hosted: false, hasCredential: false },
+      { provider: "gemini", byok: true, hosted: true, hasCredential: false },
     ]);
-    await page.getByRole("button", { name: "Use hosted" }).click();
-    await expect(page.getByText("Selected: OpenAI · Hosted")).toBeVisible();
+    const picker = page.getByRole("combobox", { name: "Default provider" });
+    const save = page.getByRole("button", { name: "Save default" });
+    const current = page.locator('[aria-live="polite"]').filter({ hasText: "Current default" });
+    await expect(save).toBeDisabled();
+    await expect(picker.locator("option")).toHaveText(["Choose a provider", "OpenAI · Hosted", "Google Gemini · Hosted"]);
+    await picker.selectOption({ label: "Google Gemini · Hosted" });
+    await expect(current).toContainText("No provider selected.");
+    await save.click();
+    await expect(current).toContainText("Google Gemini · Hosted");
+    await expect(save).toBeDisabled();
+    await picker.selectOption({ label: "OpenAI · Hosted" });
+    await expect(current).toContainText("Google Gemini · Hosted");
+    await page.route("**/api/settings", route => route.fulfill({ status: 503, json: {} }), { times: 1 });
+    await save.click();
+    await expect(page.getByText(/Couldn’t update AI settings/)).toBeVisible();
+    await expect(current).toContainText("Google Gemini · Hosted");
+    await save.click();
+    await expect(current).toContainText("OpenAI · Hosted");
     await page.reload();
-    await expect(page.getByText("Selected: OpenAI · Hosted")).toBeVisible();
+    await expect(current).toContainText("OpenAI · Hosted");
+    await expect(picker).toHaveValue("openai-hosted");
+    await expect(save).toBeDisabled();
     expect(await (await request.get("/api/settings")).json()).toEqual(data);
     expect(await (await request.get("/api/usage")).json()).toMatchObject({ used: 0, limit: 1 });
     expect((await request.delete("/api/providers/credentials/openai", { headers })).status()).toBe(204);
   });
 
-  test("root opens Discover and primary navigation fits the screen", async ({ page }) => {
+  test("root opens Discover and primary navigation fits the screen", async ({ page, isMobile }) => {
+    if (isMobile) await page.setViewportSize({ width: 375, height: 667 });
     await page.goto("/");
     await expect(page).toHaveURL(/\/discover$/);
-    await expect(page.getByRole("button", { name: "Take photo" })).toBeVisible();
+    const nav = page.getByRole("navigation", { name: "Primary" });
+    for (const name of ["Take photo", "Choose image"]) {
+      const button = page.getByRole("button", { name });
+      await expect(button).toBeInViewport({ ratio: 1 });
+      if (isMobile) {
+        const bottom = await button.evaluate((el) => el.getBoundingClientRect().bottom);
+        expect(bottom).toBeLessThan(await nav.evaluate((el) => el.getBoundingClientRect().top));
+      }
+    }
     await expect(page.getByLabel("Camera image")).toHaveAttribute("capture", "environment");
     await expect(page.getByLabel("Gallery image")).not.toHaveAttribute("capture");
     const buffer = await sharp({ create: { width: 48, height: 48, channels: 3, background: "blue" } }).png().toBuffer();
@@ -93,7 +121,24 @@ test.describe("verified account", () => {
     expect((await page.request.post("/api/scans", {
       headers, multipart: { image: { ...file, mimeType: "image/jpeg" } },
     })).status()).toBe(400);
+    expect((await page.request.post("/api/scans", {
+      headers: { ...headers, "X-Scan-Provider": "unknown", "X-Expected-Billing-Mode": "hosted" },
+      multipart: { image: file },
+    })).status()).toBe(400);
     await page.getByLabel("Gallery image").setInputFiles(file);
+    await expect(page.getByRole("link", { name: /Choose an available AI provider/ })).toBeVisible();
+    await page.getByRole("button", { name: "Discard cover" }).click();
+    // Simulate settings that are no longer available on the server.
+    await page.route("**/api/providers", route => route.fulfill({ json: [
+      { provider: "openai", byok: true, hosted: true, hasCredential: false },
+      { provider: "gemini", byok: true, hosted: false, hasCredential: false },
+    ] }), { times: 1 });
+    await page.route("**/api/settings", route => route.fulfill({ json: {
+      preferredProvider: "openai", billingMode: "hosted",
+    } }));
+    await page.getByLabel("Gallery image").setInputFiles(file);
+    await expect(page.getByRole("radio", { name: "OpenAI" })).toBeChecked();
+    await expect(page.getByRole("radio", { name: "Gemini" })).toHaveCount(0);
     const started = page.waitForResponse((response) => response.url().endsWith("/api/scans"));
     await page.getByRole("button", { name: "Scan cover" }).click();
     const result = await (await started).json();
@@ -117,8 +162,26 @@ test.describe("verified account", () => {
     await expect(page.getByRole("link", { name: "View album" })).toHaveAttribute("href", /^\/albums\/[a-f0-9-]+$/);
     await page.getByRole("button", { name: "Scan another cover" }).click();
     await expect(page.getByRole("button", { name: "Take photo" })).toBeVisible();
+    await page.route("**/api/scans", route => {
+      const headers = route.request().headers();
+      expect(headers["x-scan-provider"]).toBe("gemini");
+      expect(headers["x-expected-billing-mode"]).toBe("hosted");
+      return route.fulfill({ json: {
+        ...result, status: "completed", verified: item, albumId: randomUUID(), error: null, retry: null,
+        recognitionProvider: "gemini",
+      } });
+    });
+    await page.getByLabel("Gallery image").setInputFiles(file);
+    await expect(page.getByText("Hosted · 1 scan left today")).toBeVisible();
+    await expect(page.getByRole("radio", { name: "OpenAI" })).toBeChecked();
+    await page.getByRole("radio", { name: "Gemini" }).check();
+    await page.getByRole("button", { name: "Scan cover" }).click();
+    await expect(page.getByText("Cover analysis by Gemini")).toBeVisible();
+    await page.getByRole("button", { name: "Scan another cover" }).click();
+    await page.getByLabel("Gallery image").setInputFiles(file);
+    await expect(page.getByRole("radio", { name: "OpenAI" })).toBeChecked();
+    await page.getByRole("button", { name: "Discard cover" }).click();
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);
-    const nav = page.getByRole("navigation", { name: "Primary" });
     for (const name of ["History", "Bookmarks", "Discover"]) {
       const link = nav.getByRole("link", { name });
       await expect(link).toBeInViewport({ ratio: 1 });

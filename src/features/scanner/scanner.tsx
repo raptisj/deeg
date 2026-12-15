@@ -4,6 +4,7 @@ import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { ApiError, jsonBody, request } from "@/lib/api";
 import { invalidateLibrary } from "@/lib/queries";
 import Link from "next/link";
+import Image from "next/image";
 import { Camera, ImagePlus } from "lucide-react";
 import {
   useEffect,
@@ -12,7 +13,8 @@ import {
   type ChangeEvent,
   type FormEvent,
 } from "react";
-import { choices, scanView, type ScanView } from "@/lib/scans";
+import { ScanOptions, providerNames } from "./scan-options";
+import { choices, scanView, type ScanChoice, type ScanView } from "@/lib/scans";
 import type { Candidate } from "@/lib/metadata";
 import { compress } from "./compress";
 
@@ -43,7 +45,16 @@ export function Scanner({ limits }: Props) {
         { signal },
       ),
   });
-  const [ready, setReady] = useState(false);
+  const [preview, setPreview] = useState("");
+  useEffect(() => {
+    if (!preview) return;
+    const release = () => URL.revokeObjectURL(preview);
+    window.addEventListener("pagehide", release);
+    return () => {
+      window.removeEventListener("pagehide", release);
+      release();
+    };
+  }, [preview]);
 
   useEffect(() => {
     function discard() {
@@ -52,7 +63,7 @@ export function Scanner({ limits }: Props) {
     }
     function onReturn(event: PageTransitionEvent) {
       if (event.persisted) {
-        setReady(false);
+        setPreview("");
         setProgress("");
         setScan(null);
         setQuery("");
@@ -72,7 +83,7 @@ export function Scanner({ limits }: Props) {
     controller.current?.abort();
     mutation.reset();
     photo.current = null;
-    setReady(false);
+    setPreview("");
     setScan(null);
     setQuery("");
     setNotice("");
@@ -112,7 +123,7 @@ export function Scanner({ limits }: Props) {
         const blob = await compress(file, limits.edge, limits.bytes);
         if (signal.aborted) return;
         photo.current = { blob, key: crypto.randomUUID() };
-        setReady(true);
+        setPreview(URL.createObjectURL(blob));
       } catch {
         if (!signal.aborted)
           setNotice(
@@ -125,10 +136,11 @@ export function Scanner({ limits }: Props) {
   type Write = {
     action: "scan" | "confirm" | "retry";
     selected?: Candidate;
+    choice?: ScanChoice;
     signal: AbortSignal;
   };
   const mutation = useMutation({
-    mutationFn: ({ action, selected, signal }: Write) => {
+    mutationFn: ({ action, selected, choice, signal }: Write) => {
       const path = action === "scan" ? "" : `/${scan?.id}/${action}`;
       const options: RequestInit = { method: "POST", signal };
       if (action === "confirm") {
@@ -141,6 +153,10 @@ export function Scanner({ limits }: Props) {
         );
       } else {
         const headers = new Headers();
+        if (action === "scan" && choice) {
+          headers.set("X-Scan-Provider", choice.provider);
+          headers.set("X-Expected-Billing-Mode", choice.expectedBillingMode);
+        }
         if (action === "scan" || scan?.retry === "image") {
           // The file stays in a transient ref, never in the mutation variables.
           if (!photo.current)
@@ -162,6 +178,7 @@ export function Scanner({ limits }: Props) {
   async function submit(
     action: Write["action"] | "check",
     selected?: Candidate,
+    choice?: ScanChoice,
   ) {
     await run(
       action === "confirm" ? "Verifying with MusicBrainz…" : "Checking cover…",
@@ -173,9 +190,10 @@ export function Scanner({ limits }: Props) {
                 queryFn: () =>
                   request("/api/scans/" + scan?.id, scanView, { signal }, true),
               })
-            : await mutation.mutateAsync({ action, selected, signal });
+            : await mutation.mutateAsync({ action, selected, choice, signal });
         if (signal.aborted) return;
         setScan(result);
+        setPreview("");
         if (result.status === "completed")
           void invalidateLibrary(client, "scans");
         setQuery("");
@@ -185,7 +203,6 @@ export function Scanner({ limits }: Props) {
           result.retry === "metadata"
         ) {
           photo.current = null;
-          setReady(false);
         }
       },
     );
@@ -214,6 +231,7 @@ export function Scanner({ limits }: Props) {
     "AI_KEY_REQUIRED",
     "AI_NOT_CONFIGURED",
     "AI_INVALID_KEY",
+    "AI_SETTINGS_CHANGED",
   ].includes(scan?.error?.code ?? "");
   return (
     <div className="mt-6 max-w-lg space-y-4">
@@ -221,7 +239,7 @@ export function Scanner({ limits }: Props) {
         <p>Cover scanning is unavailable until image limits are configured.</p>
       ) : (
         !scan &&
-        !ready && (
+        !preview && (
           <div className="flex flex-wrap justify-center gap-3 md:justify-start">
             <input
               ref={camera}
@@ -261,20 +279,15 @@ export function Scanner({ limits }: Props) {
           </div>
         )
       )}
-      {ready && !scan && (
+      {preview && !scan && (
         <>
-          <p>
-            Scanning sends this cover to your selected AI provider. Deeg keeps
-            no photo. Provider retention policies and usage charges may apply.
-          </p>
-          <button
-            className={primary}
-            disabled={busy}
-            onClick={() => submit("scan")}
-          >
-            Scan cover
-          </button>
+          <Image unoptimized src={preview} alt="Selected cover" width={112} height={112}
+            className="mx-auto size-28 rounded-lg bg-card object-contain shadow-md md:mx-0" />
+          <ScanOptions busy={busy} onScan={(choice) => submit("scan", undefined, choice)} />
         </>
+      )}
+      {scan?.recognitionProvider && (
+        <p className="text-sm font-medium">Cover analysis by {providerNames[scan.recognitionProvider]}</p>
       )}
       <p role="status" aria-live="polite">
         {searchResults.isFetching
@@ -358,7 +371,7 @@ export function Scanner({ limits }: Props) {
           ))}
         </fieldset>
       )}
-      {(ready || scan || busy) && (
+      {(preview || scan || busy) && (
         <button type="button" className="block py-2 underline" onClick={reset}>
           {scan?.verified ? "Scan another cover" : "Discard cover"}
         </button>

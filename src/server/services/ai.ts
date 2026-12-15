@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { credential, provider, selection, type Provider } from "../../lib/ai-settings";
+import { scanChoice } from "../../lib/scans";
 import { seal, unseal } from "../../lib/encryption";
 import { aiRepository } from "../repositories/ai";
 import { type AIConfig } from "../ai/config";
@@ -12,7 +13,7 @@ import { AIError, safeError, type Usage } from "../ai/errors";
 
 const ids = { requestId: z.uuid(), scanId: z.uuid() };
 const operation = z.discriminatedUnion("operation", [
-  z.strictObject({ ...ids, operation: z.literal("identify"), input: imageInput }),
+  z.strictObject({ ...ids, operation: z.literal("identify"), input: imageInput, choice: scanChoice.optional() }),
   z.strictObject({ ...ids, operation: z.literal("enrich"), input: verifiedAlbum }),
 ]);
 
@@ -90,8 +91,11 @@ export function aiService(db: NodePgDatabase, owner: { id: string }, config: AIC
     },
     async execute(input: z.infer<typeof operation>, deadline?: number, expected?: z.infer<typeof selection>) {
       const task = validate(operation, input);
-      const { preferredProvider: name, billingMode } = await repo.settings();
-      if (!name || !billingMode) throw new AIError("NOT_CONFIGURED");
+      const { preferredProvider, billingMode } = await repo.settings();
+      const choice = task.operation === "identify" ? task.choice : undefined;
+      const name = choice?.provider ?? preferredProvider;
+      if (!preferredProvider || !name || !billingMode) throw new AIError("NOT_CONFIGURED");
+      if (choice && choice.expectedBillingMode !== billingMode) throw new AIError("SETTINGS_CHANGED");
       if (expected && (expected.preferredProvider !== name || expected.billingMode !== billingMode)) {
         throw new AIError("SETTINGS_CHANGED");
       }

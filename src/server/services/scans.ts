@@ -5,7 +5,7 @@ import type { ImageInput } from "../ai/contracts";
 import { AIError } from "../ai/errors";
 import { identification } from "../ai/contracts";
 import { candidate, type Candidate } from "../metadata/contracts";
-import { confirmInput } from "../../lib/scans";
+import { confirmInput, type ScanChoice } from "../../lib/scans";
 import { failure, ScanError } from "../scanner/errors";
 import { scanRepository, type Attempt } from "../repositories/scans";
 import type { aiService } from "./ai";
@@ -83,25 +83,27 @@ export function scanService(db: NodePgDatabase, owner: { id: string }, ai: AI, m
 
   async function identify(row: Attempt, image: ImageInput, deadline: number) {
     let hints: Attempt["hints"];
+    let recognitionProvider: Attempt["recognitionProvider"];
     try {
       const result = await bounded(deadline, () => ai.execute({
-        operation: "identify", input: image, requestId: randomUUID(), scanId: row.id,
+        operation: "identify", choice: row.choice, input: image, requestId: randomUUID(), scanId: row.id,
       }, deadline));
       const output = identification.safeParse(result.data);
       if (!output.success) throw new AIError("INVALID_RESPONSE");
       hints = output.data.candidates;
+      recognitionProvider = result.provider;
     } catch (error) {
       return failed(row, error);
     } finally {
       image.bytes.fill(0);
     }
-    if (!hints.length) return repo.move(row, "needs_confirmation", {});
-    return search(await repo.move(row, "verifying", { hints, deadline }), deadline);
+    if (!hints.length) return repo.move(row, "needs_confirmation", { recognitionProvider });
+    return search(await repo.move(row, "verifying", { hints, deadline, recognitionProvider }), deadline);
   }
 
   return {
-    async start(key: string, image: ImageInput, deadline: number) {
-      const { created, row } = await repo.create(key, deadline);
+    async start(key: string, image: ImageInput, deadline: number, choice?: ScanChoice) {
+      const { created, row } = await repo.create(key, deadline, choice);
       return { created, row: await (created ? identify(row, image, deadline) : recover(row)) };
     },
     async read(id: string) {

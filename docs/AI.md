@@ -47,7 +47,7 @@ The server-only factory in `src/server/ai/providers.ts` uses OpenAI Responses an
 
 Key validation retrieves metadata for the configured model. It does not generate content or prove the model will support a future image request. Provider permissions, quotas and terms still apply. See [setup](SETUP.md#ai-providers).
 
-The scan service invokes identification only after validating and re-encoding a cover. The internal execution service requires an owned scan, a unique request ID and a saved billing selection. It caps the provider timeout at the remaining scan deadline. The separate album action uses the configured provider timeout.
+The scan service invokes identification only after validating and re-encoding a cover. The internal execution service requires an owned scan, a unique request ID and a saved billing selection. Discover can select an available recognition provider for one cover without writing account preferences. The server checks the expected billing mode against saved settings, resolves that provider’s credentials and records its usage. Recognition retries reuse the selection. Enrichment continues to use the account default. The scan service caps the provider timeout at the remaining scan deadline. The separate album action uses the configured provider timeout.
 
 ## Phase 3 accounting
 

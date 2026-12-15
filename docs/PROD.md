@@ -52,6 +52,7 @@ Start with [.env.example](../.env.example). See [key setup](SETUP.md#keys-and-si
 | `DATABASE_URL`, `POSTGRES_PASSWORD` | Use a managed connection with verified TLS and the intended database role. Supply separate migration credentials to the job through its own `DATABASE_URL`. The Compose password is local only. |
 | `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET` | Exact public HTTPS origin without trailing slash and stable high-entropy secret. Review rotation and session invalidation. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Configure together. Register the exact origin and `/api/auth/callback/google` URL. Complete consent and publishing review. |
+| `LOCAL_SKIP_EMAIL_VERIFICATION` | Leave unset. Production ignores the local opt-in. Confirm that unverified password accounts cannot access protected pages or APIs. |
 | `RESEND_API_KEY`, `RESEND_FROM` | Configure together. Verify sender domain and DNS, restrict sending permissions and test verification, reset and delivery failures. |
 | `AI_CREDENTIALS_ENCRYPTION_KEY` | Independent random 32-byte key encoded as 64 hex characters. Back up securely and test recovery using a test credential. Version-aware rotation is pending. Replacing the sole key breaks existing credentials. |
 | `OPENAI_MODEL`, `GEMINI_MODEL`, `AI_REQUEST_TIMEOUT_MS` | Approved bare model IDs for enabled providers and a bounded positive timeout in milliseconds. |

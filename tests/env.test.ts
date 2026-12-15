@@ -49,3 +49,21 @@ test.each([
 ])("rejects incomplete or insecure runtime configuration", (settings) => {
   expect(() => readAuthEnvironment({ ...valid, ...settings })).toThrow(/^Invalid authentication configuration: [A-Z_]+$/);
 });
+
+const local = { ...valid, NODE_ENV: "development", LOCAL_SKIP_EMAIL_VERIFICATION: "true" };
+
+test("local email testing requires an explicit opt-in and local services", () => {
+  expect(readAuthEnvironment(local).localEmailTesting).toBe(true);
+  for (const override of [
+    { LOCAL_SKIP_EMAIL_VERIFICATION: undefined },
+    { LOCAL_SKIP_EMAIL_VERIFICATION: "false" },
+    { NODE_ENV: "production" },
+    { NODE_ENV: "test" },
+    { BETTER_AUTH_URL: "https://localhost.example.org" },
+    { DATABASE_URL: "postgres://db.example.org/deeg" },
+    { DATABASE_URL: "postgres://localhost/deeg?host=db.example.org" },
+  ]) {
+    expect(readAuthEnvironment({ ...local, ...override }).localEmailTesting).toBe(false);
+  }
+  expect(() => readAuthEnvironment({ ...local, LOCAL_SKIP_EMAIL_VERIFICATION: "yes" })).toThrow();
+});

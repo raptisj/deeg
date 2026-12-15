@@ -87,10 +87,13 @@ export function aiScenarios(db: NodePgDatabase, identity: () => Promise<{ id: st
       client.identifyAlbum.mockResolvedValueOnce({
         ...success, data: { candidates: [] }, usage: { ...success.usage, estimatedCost: "0.000002" },
       });
-      const services = [a, b, c].map((owner) => aiService(db, owner, config, () => client));
+      const both = { ...config, gemini: { model: "test-gemini", key: "test-only" } };
+      const services = [a, b, c].map((owner) => aiService(db, owner, both, () => client));
       await Promise.all(services.map((service) => service.configure(hosted)));
       const calls = await Promise.all([task(a), task(a)]);
-      const results = await Promise.allSettled(calls.map((call) => services[0].execute(call)));
+      const choice = { provider: "gemini", expectedBillingMode: "hosted" } as const;
+      const results = await Promise.allSettled(calls.map((call) => services[0].execute({ ...call, choice })));
+      expect(await services[0].settings()).toEqual(hosted);
       expect(results.filter((r) => r.status === "rejected")).toMatchObject([{ reason: { code: "QUOTA" } }]);
       expect(await services[0].usage()).toMatchObject({ used: 1, limit: 1 });
       expect((await services[1].usage()).used).toBe(0);
@@ -103,7 +106,7 @@ export function aiScenarios(db: NodePgDatabase, identity: () => Promise<{ id: st
       expect(rows.map((r) => r.status).sort()).toEqual(["succeeded", "unknown"]);
       expect(rows.every((r) => r.reservedCost === "0.000005")).toBe(true);
       expect(rows.find((r) => r.status === "succeeded")).toMatchObject({
-        estimatedCost: "0.000002", inputTokens: 7, outputTokens: 3, currency: "USD",
+        provider: "gemini", estimatedCost: "0.000002", inputTokens: 7, outputTokens: 3, currency: "USD",
       });
       expect(rows.find((r) => r.status === "unknown")?.estimatedCost).toBeNull();
       await expect(services[2].execute(await task(c))).rejects.toMatchObject({ code: "QUOTA" });

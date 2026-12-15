@@ -2,15 +2,11 @@
 
 A mobile-first, open-source music discovery PWA. Photograph an unfamiliar vinyl or CD cover, identify the album, understand its sound, save it for later and connect it to previous discoveries.
 
-Discover supports camera and gallery scanning. The app identifies the cover with the selected AI provider, checks the release group with MusicBrainz and saves a verified scan. Ambiguous results require confirmation. Manual search and retries are available. Open **View album** for verified facts and Spotify, YouTube and Bandcamp searches. Choose **Generate insights** to request an AI interpretation. Results are private to your account. History keeps each confirmed scan. Bookmark albums independently and search both lists by artist or title across signed-in devices. Album details show up to three related discoveries from your own history and bookmarks, with shared tags and a scan or save date. The production build includes an installable web app and a public offline page. Scanning and account data require a connection.
+Discover supports camera and gallery scanning. Choose a default AI provider in Settings and optionally switch providers for one cover in Discover. The app identifies the cover with the selected AI provider, checks the release group with MusicBrainz and saves a verified scan. Ambiguous results require confirmation. Manual search and retries are available. Open **View album** for verified facts and Spotify, YouTube and Bandcamp searches. Choose **Generate insights** to request an AI interpretation. Results are private to your account. History keeps each confirmed scan. Bookmark albums independently and search both lists by artist or title across signed-in devices. Album details show up to three related discoveries from your own history and bookmarks, with shared tags and a scan or save date. The production build includes an installable web app and a public offline page. Scanning and account data require a connection.
 
 ## MVP
 
-Cover recognition, verified album metadata, AI album insights, Spotify/YouTube/Bandcamp links, scan history, bookmarks and related discoveries. No collection management, social network, marketplace or pressing identification.
-
-## Stack
-
-Next.js App Router / TypeScript / pnpm / Tailwind CSS / shadcn/ui / PostgreSQL / Drizzle / Better Auth (Google + email/password) / Resend / Zod / official OpenAI and Google SDKs / MusicBrainz / Vitest / Playwright. DigitalOcean App Platform and Managed PostgreSQL in Frankfurt (FRA1). Hybrid BYOK and hosted AI. AGPL-3.0.
+Cover recognition, verified album metadata, AI album insights, Spotify/YouTube/Bandcamp links, scan history, bookmarks and related discoveries.
 
 ## Local development
 
@@ -28,14 +24,15 @@ pnpm db:migrate
 pnpm dev
 ```
 
-Open [Sign in](http://localhost:3000/sign-in). Configure at least one sign-in method below and restart Next.js before logging in. Without a provider, the page displays a setup notice and the dashboard stays locked.
+Open [Sign in](http://localhost:3000/sign-in). Configure at least one sign-in method below and restart Next.js before logging in. Without a sign-in method, the page displays a setup notice and the dashboard stays locked.
 
 The local setup script appends missing values for `POSTGRES_PASSWORD`, `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and `AI_CREDENTIALS_ENCRYPTION_KEY` to ignored `.env.local`. It preserves existing entries, including blanks. Start with the script on a fresh checkout. If you already have a file, check for empty values and confirm the migration target is local before migrating. Use the same database password for the lifetime of the volume. Keep the auth secret stable and private. Next.js sets `NODE_ENV` automatically.
 
 ### Sign-in methods
 
+- For [local password testing](docs/SETUP.md#local-password-testing), set `LOCAL_SKIP_EMAIL_VERIFICATION=true` in `.env.local` and restart `pnpm dev`. This works without mail credentials.
 - For Google, create a web OAuth client with origin `http://localhost:3000` and redirect URI `http://localhost:3000/api/auth/callback/google`. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
-- For email and password, set `RESEND_API_KEY` and `RESEND_FROM` to a sending key and a bare email address on a verified domain. Follow the emailed verification link before signing in. Signing in with a correct password on an unverified account requests a fresh link. A successful password reset revokes existing sessions.
+- For verified email and password, set `RESEND_API_KEY` and `RESEND_FROM` to a sending key and a bare email address on a verified domain. Follow the emailed verification link before signing in. Signing in with a correct password on an unverified account requests a fresh link. A successful password reset revokes existing sessions.
 
 See [provider setup](docs/DEPLOYMENT.md) and [.env.example](.env.example). Keep secret values server-side. The origin must match `BETTER_AUTH_URL` exactly, including the port, without a trailing slash. Use HTTPS outside local development.
 

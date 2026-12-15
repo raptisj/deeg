@@ -12,7 +12,7 @@
 
 ## Current authentication boundary
 
-The dashboard layout and each page call a request-scoped server session check. Only a verified user reaches dashboard content. Personal record queries must apply the owner predicates in `src/server/repositories/ownership.ts` with a server-resolved user. This is application-level isolation. Database access alone does not enforce row-level visibility.
+The dashboard layout and each page call a request-scoped server session check. Dashboard pages and private APIs require an authenticated session and a verified email by default. The [local testing option](SETUP.md#local-password-testing) relaxes the email check only in development with loopback auth and database hosts. It never sets the verification status. Keep this environment isolated from shared data and untrusted clients. Manual verification requests require a matching session email, configured sender and exact origin, with a limit of five per minute. Personal record queries must apply the owner predicates in `src/server/repositories/ownership.ts` with a server-resolved user. This is application-level isolation. Database access alone does not enforce row-level visibility.
 
 The Next.js auth handler restricts paths and requires the configured origin for POST. Better Auth handles request validation, sessions, CSRF, password hashing, verification, reset and Google OAuth. Production cookies are secure. Incoming development request logging is disabled and the site sends a no-referrer policy. Configure upstream access logs to omit sensitive auth paths, queries, bodies and headers.
 
@@ -20,7 +20,7 @@ Better Auth uses in-memory rate limiting on the single instance. No forwarded IP
 
 ## AI credentials
 
-Credential writes require a verified session and exact application origin. The server validates the chosen provider and key before replacing the owner's encrypted row. Each write generates a fresh 96-bit nonce for AES-256-GCM. Authenticated data binds the user ID, provider and key version. The database holds Base64 ciphertext, nonce and 128-bit tag with version 1. Missing keys, altered rows and unsupported versions fail closed. Five validation attempts per owner are allowed in a rolling minute, including failures.
+Credential writes require an authenticated session and exact application origin. The server validates the chosen provider and key before replacing the owner's encrypted row. Each write generates a fresh 96-bit nonce for AES-256-GCM. Authenticated data binds the user ID, provider and key version. The database holds Base64 ciphertext, nonce and 128-bit tag with version 1. Missing keys, altered rows and unsupported versions fail closed. Five validation attempts per owner are allowed in a rolling minute, including failures.
 
 Keep the independent 32-byte encryption secret in encrypted server configuration. Before rotating, retain the old secret securely, implement version-aware decryption for both versions, re-encrypt each row with a new nonce and version, verify recovery, then retire the previous version according to backup policy. Automated rotation is pending. Replacing the sole configured secret today makes existing keys unusable.
 
@@ -34,15 +34,15 @@ Abandoned scan retention remains undecided. The application stores candidate inf
 
 ## Album access
 
-Album reads require a completed scan or bookmark owned by the verified session. New insight generation requires a completed scan. The client cannot supply an owner, prompt, album metadata, model or billing override. Generation also requires the configured Origin. The service validates provenance and reconstructs links on fixed HTTPS hosts. Model content is rendered as text. Unowned legacy insights and other accounts’ results are excluded even for identical releases.
+Album reads require a completed scan or bookmark owned by the authenticated session. New insight generation requires a completed scan. The client cannot supply an owner, prompt, album metadata, model or billing override. Generation also requires the configured Origin. The service validates provenance and reconstructs links on fixed HTTPS hosts. Model content is rendered as text. Unowned legacy insights and other accounts’ results are excluded even for identical releases.
 
 ## Personal discovery
 
-Every list query and mutation uses the verified session owner. Cursors only position a query within that owner’s records. Mutation routes check Origin. Opening or refocusing a list requests fresh private data without saving it to browser storage. Deleting a history event does not delete the shared album, account-specific insight cache or billing records. Removing both the last scan and bookmark revokes album access. Usage retention and account deletion policy remain open.
+Every list query and mutation uses the authenticated session owner. Cursors only position a query within that owner’s records. Mutation routes check Origin. Opening or refocusing a list requests fresh private data without saving it to browser storage. Deleting a history event does not delete the shared album, account-specific insight cache or billing records. Removing both the last scan and bookmark revokes album access. Usage retention and account deletion policy remain open.
 
 ## Related discoveries
 
-Target access, candidate history, bookmarks and insight versions use the verified session owner. A cached insight alone grants no album access. The server checks MusicBrainz provenance and validates cached interpretation data before comparing albums. The response includes only the displayed shared evidence and the account’s own activity dates. The UI renders explanations as text. No listening history, scan data or tags leave the application for similarity processing.
+Target access, candidate history, bookmarks and insight versions use the authenticated session owner. A cached insight alone grants no album access. The server checks MusicBrainz provenance and validates cached interpretation data before comparing albums. The response includes only the displayed shared evidence and the account’s own activity dates. The UI renders explanations as text. No listening history, scan data or tags leave the application for similarity processing.
 
 ## Offline boundary
 
