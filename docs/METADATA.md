@@ -7,7 +7,15 @@ Reviewed on 2026-12-14. API access, reuse of data and artwork rights are separat
 - The [MusicBrainz API](https://musicbrainz.org/doc/MusicBrainz_API) offers free non-commercial access. Its [rate limiting policy](https://musicbrainz.org/doc/MusicBrainz_API/Rate_Limiting) requires meaningful identification and limits the public service to an average of one request per second per IP. Other applications sharing an outbound IP can affect this allowance.
 - [MetaBrainz account guidance](https://metabrainz.org/supporters/account-type) points open-source developers to its non-profit tier for datasets and the live data feed. Confirm the applicable public API arrangement with MetaBrainz before hosted use. The project license alone does not determine eligibility. No hosted approval, account registration or subscription is claimed.
 - The [data license](https://musicbrainz.org/doc/About/Data_License) and [database breakdown](https://musicbrainz.org/doc/MusicBrainz_Database) distinguish CC0 core facts from supplementary material under CC BY-NC-SA 3.0. The adapter retains only the release-group MBID, title, joined artist credit and first release date. It discards annotations, ratings, tags, relationships, individual releases and other fields.
-- [Cover art](https://musicbrainz.org/doc/Cover_Art) has separate rights. No artwork source has been cleared. The application neither retrieves nor displays third-party cover images. Document permission for the chosen source and intended use before enabling artwork.
+- [Cover art](https://musicbrainz.org/doc/Cover_Art) has separate rights. No artwork source has been cleared. Artwork retrieval and display are disabled by default. Document permission for the chosen source and intended use before enabling artwork.
+
+## Optional album artwork
+
+The server flag `COVER_ART_ENABLED` defaults to false. Only the exact value `true` enables lookup and display on authorized album detail pages. Keep it off pending rights and privacy review. The [Cover Art Archive](https://coverartarchive.org/) states that image copyrights remain with their owners. Attribution and remote hosting do not establish permission.
+
+After a verified album is accessible through a completed scan or bookmark, the page independently checks the [release-group front thumbnail](https://musicbrainz.org/doc/Cover_Art_Archive/API) using HEAD, the configured MusicBrainz user agent and a three-second request timeout. The archive has a separate serialized queue. A valid 307 records the canonical 500px URL, a 404 records missing artwork, and temporary errors leave the last confirmed state unchanged. Results are reused for 24 hours, then checked on the next visit. No scan waits on this check. A representative release-group cover may differ from the photographed edition.
+
+The browser requests the external image directly without a referrer. The archive and its redirect hosts can see the visitor's IP and the artwork requested. Deeg stores no image bytes or redirect targets. Missing or failed images show a vinyl placeholder. To suppress a particular album, set its artwork status to `suppressed` and clear source, URL and checked time together. Refreshes cannot overwrite suppression. To disable all artwork, unset the flag and restart the server.
 
 ## Search and verification
 

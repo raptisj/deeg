@@ -8,7 +8,7 @@ All application IDs UUID; timestamps timestamptz UTC; user foreign keys use exac
 
 | Table | Columns and constraints |
 |---|---|
-| albums | id PK, musicbrainz_release_group_id unique not null, title, artist_credit, first_release_date nullable (preserve partial date precision), metadata jsonb, provenance jsonb, fetched_at, created_at, updated_at |
+| albums | id PK, musicbrainz_release_group_id unique not null, title, artist_credit, first_release_date nullable (preserve partial date precision), metadata jsonb, provenance jsonb, artwork_source, artwork_url, artwork_status, artwork_checked_at, fetched_at, created_at, updated_at |
 | album_insights | id PK, user_id FK, album_id FK, summary, context nullable, genres/subgenres/moods/instrumentation/characteristics jsonb arrays, provider, model, prompt_version, created_at; unique user/album/provider/model/prompt version; select current valid version deterministically |
 | album_links | id PK, album_id FK, platform enum, url, link_type (direct/search), source, updated_at; unique album/platform |
 | scans | id PK, user_id FK, album_id nullable FK until verified, status, candidates jsonb nullable, error_code nullable, idempotency_key, created_at, updated_at, scanned_at nullable; unique user/idempotency_key |
@@ -60,3 +60,8 @@ The service selects the latest completed scan by confirmation time and UUID. It 
 `0004_detached_quota.sql` adds a nullable UUID to `ai_usage`. Existing rows need no backfill. Deletion locks the owned completed scan, detaches its usage rows and deletes the scan in one transaction. Each hosted UTC day for that scan gets a separate random accounting UUID. The original scan ID is cleared on both hosted and BYOK rows. Usage, reservations and costs remain available for reconciliation.
 
 History and bookmarks use the existing owner and timestamp indexes with UUID tie-breaking. Pagination preserves microseconds. Bookmark creation locks the completed scan against deletion and relies on the unique account/album constraint to resolve concurrent saves.
+
+
+## Album artwork
+
+Migration `0005_album_artwork` initializes all albums to `unknown` without fetching artwork. The check constraint limits available URLs to the album’s canonical Cover Art Archive thumbnail. Missing artwork keeps only source and check time. Unknown and suppressed records contain no artwork details. Metadata refreshes preserve this independent [artwork state](METADATA.md#optional-album-artwork).

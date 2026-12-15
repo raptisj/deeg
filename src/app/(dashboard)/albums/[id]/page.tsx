@@ -1,3 +1,6 @@
+import { Suspense } from "react";
+import { AlbumCover } from "@/features/discovery/album-cover";
+import { albumArtwork } from "@/server/services/artwork";
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, BadgeCheck } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -11,6 +14,11 @@ import { AlbumInsights } from "@/features/discovery/album-insights";
 
 export const metadata = { title: "Album details" };
 const platforms = { spotify: "Spotify", youtube: "YouTube", bandcamp: "Bandcamp" };
+
+async function Artwork({ group, title }: { group: string; title: string }) {
+  const url = await albumArtwork(getDb(), group);
+  return <AlbumCover key={url} url={url} title={title} />;
+}
 
 export default async function AlbumDetails({ params }: PageProps<"/albums/[id]">) {
   const owner = await requireUser();
@@ -29,7 +37,13 @@ export default async function AlbumDetails({ params }: PageProps<"/albums/[id]">
     <>
       {back}
       <div className="relative isolate overflow-hidden rounded-2xl bg-accent p-6 sm:p-10">
-        <div aria-hidden className="vinyl absolute -right-16 top-1/2 -z-10 hidden size-80 -translate-y-1/2 rounded-full shadow-xl md:block" />
+        {process.env.COVER_ART_ENABLED === "true" ? (
+          <Suspense key={album.id} fallback={<AlbumCover url={null} title={album.title} />}>
+            <Artwork group={album.musicbrainzId} title={album.title} />
+          </Suspense>
+        ) : (
+          <div aria-hidden className="vinyl absolute -right-16 top-1/2 -z-10 hidden size-80 -translate-y-1/2 rounded-full shadow-xl md:block" />
+        )}
         <div className="space-y-3 wrap-anywhere md:mr-64">
           <p className="flex items-center gap-2 text-sm font-semibold">
             <BadgeCheck aria-hidden size={18} />Verified with

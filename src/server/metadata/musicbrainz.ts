@@ -4,7 +4,7 @@ import { mbid, MetadataError, releaseGroup, searchInput, searchResult, type Sear
 import { sharedThrottle } from "./throttle";
 
 const endpoint = "https://musicbrainz.org/ws/2/release-group/";
-const agent = z.string().max(256).regex(/^[\w.-]+\/[\w.-]+ +\( *(?:https?:\/\/[^\s()]+|[^\s()@]+@[^\s()@]+\.[^\s()@]+) *\)$/)
+export const musicBrainzAgent = z.string().max(256).regex(/^[\w.-]+\/[\w.-]+ +\( *(?:https?:\/\/[^\s()]+|[^\s()@]+@[^\s()@]+\.[^\s()@]+) *\)$/)
   .regex(/^[ -~]+$/);
 
 function literal(value: string) {
@@ -44,7 +44,7 @@ async function json(response: Response): Promise<unknown> {
 
 export function musicBrainz(userAgent: string | undefined, throttle = sharedThrottle) {
   async function get(url: URL) {
-    if (!agent.safeParse(userAgent).success) throw new MetadataError("UNAVAILABLE");
+    if (!musicBrainzAgent.safeParse(userAgent).success) throw new MetadataError("UNAVAILABLE");
     url.searchParams.set("fmt", "json");
     for (let attempt = 0; attempt < 2; attempt++) {
       const result = await throttle.run(async () => {

@@ -1,0 +1,41 @@
+import "server-only";
+import { and, eq, lt, or, isNull, ne } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { albums } from "../../db/schema/app";
+import { checkCover, coverUrl } from "../metadata/cover-art";
+
+const freshFor = 24 * 60 * 60 * 1000;
+const pending = new Map<string, Promise<string | null>>();
+
+async function resolveCover(db: NodePgDatabase, group: string, probe: typeof checkCover) {
+  const canonical = coverUrl(group);
+  const match = eq(albums.musicbrainzReleaseGroupId, group);
+  const [row] = await db.select({
+    url: albums.artworkUrl, status: albums.artworkStatus, checked: albums.artworkCheckedAt,
+  }).from(albums).where(match);
+  if (!row || row.status === "suppressed") return null;
+  if (row.checked && Date.now() - row.checked.getTime() < freshFor) {
+    return row.status === "available" && row.url === canonical ? row.url : null;
+  }
+
+  const started = new Date();
+  const status = await probe(group);
+  if (!status) return null;
+  const url = status === "available" ? canonical : null;
+  const [saved] = await db.update(albums).set({
+    artworkSource: "cover-art-archive", artworkStatus: status, artworkUrl: url, artworkCheckedAt: started,
+  }).where(and(match, ne(albums.artworkStatus, "suppressed"),
+    or(isNull(albums.artworkCheckedAt), lt(albums.artworkCheckedAt, started))))
+    .returning({ url: albums.artworkUrl });
+  return saved?.url ?? null;
+}
+
+// Shared catalog data only. Call after the page has authorized the verified album.
+export async function albumArtwork(db: NodePgDatabase, group: string, probe = checkCover) {
+  if (process.env.COVER_ART_ENABLED !== "true") return null;
+  const existing = pending.get(group);
+  if (existing) return existing;
+  const task = resolveCover(db, group, probe).catch(() => null).finally(() => pending.delete(group));
+  pending.set(group, task);
+  return task;
+}

@@ -28,12 +28,26 @@ export const albums = pgTable("albums", {
   title: text().notNull(),
   artistCredit: text("artist_credit").notNull(),
   firstReleaseDate: text("first_release_date"),
+  artworkSource: text("artwork_source"),
+  artworkUrl: text("artwork_url"),
+  artworkStatus: text("artwork_status", { enum: ["unknown", "available", "missing", "suppressed"] })
+    .notNull().default("unknown"),
+  artworkCheckedAt: time("artwork_checked_at"),
   metadata: jsonb().notNull(),
   provenance: jsonb().notNull(),
   fetchedAt: time("fetched_at").notNull(),
   createdAt: created(),
   updatedAt: updated(),
-});
+}, (t) => [
+  check("album_artwork_state", sql`
+    (${t.artworkStatus} in ('unknown', 'suppressed') and ${t.artworkSource} is null
+      and ${t.artworkUrl} is null and ${t.artworkCheckedAt} is null)
+    or (${t.artworkSource} is not distinct from 'cover-art-archive' and ${t.artworkCheckedAt} is not null
+      and ((${t.artworkStatus} = 'missing' and ${t.artworkUrl} is null)
+        or (${t.artworkStatus} = 'available' and ${t.artworkUrl} is not null
+          and ${t.artworkUrl} = 'https://coverartarchive.org/release-group/' || ${t.musicbrainzReleaseGroupId}::text || '/front-500')))
+  `),
+]);
 
 export const albumInsights = pgTable("album_insights", {
   id: id(),

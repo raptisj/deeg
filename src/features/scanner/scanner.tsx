@@ -227,6 +227,21 @@ export function Scanner({ limits }: Props) {
   const waiting =
     scan?.status === "identifying" || scan?.status === "verifying";
   const results = searchResults.data?.candidates ?? scan?.candidates ?? [];
+  const showSuggestions = !query && results.length > 0;
+  const searchForm = (
+    <form onSubmit={search} className="flex flex-wrap gap-2">
+      <input
+        name="q"
+        defaultValue={query}
+        required
+        maxLength={200}
+        aria-label="Search by artist or album"
+        placeholder="Artist or album"
+        className="min-w-0 flex-auto rounded-xl bg-card p-3"
+      />
+      <button className={primary}>Search</button>
+    </form>
+  );
   const needsSettings = [
     "AI_KEY_REQUIRED",
     "AI_NOT_CONFIGURED",
@@ -338,17 +353,7 @@ export function Scanner({ limits }: Props) {
                 : "Retry recognition (may incur charges)"}
             </button>
           )}
-          <form onSubmit={search} className="flex flex-wrap gap-2">
-            <input
-              name="q"
-              required
-              maxLength={200}
-              aria-label="Search by artist or album"
-              placeholder="Artist or album"
-              className="min-w-0 flex-auto rounded-xl bg-card p-3"
-            />
-            <button className={primary}>Search</button>
-          </form>
+          {!showSuggestions && searchForm}
           {query && (
             <button className="underline" onClick={() => setQuery("")}>
               Back to scan matches
@@ -369,6 +374,14 @@ export function Scanner({ limits }: Props) {
               {item.firstReleaseDate?.slice(0, 4)}
             </button>
           ))}
+          {showSuggestions && (
+            <details className="space-y-3">
+              <summary className="cursor-pointer py-2 underline">
+                None of these? Search manually.
+              </summary>
+              {searchForm}
+            </details>
+          )}
         </fieldset>
       )}
       {(preview || scan || busy) && (

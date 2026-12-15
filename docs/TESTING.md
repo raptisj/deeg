@@ -75,3 +75,7 @@ See [local PWA checks](SETUP.md#testing-the-pwa) and [release evidence](PROD.md)
 ## Dashboard request handling
 
 `tests/queries.test.ts` exercises the real TanStack Query client with mocked HTTP responses. Cases cover cursor and filter separation, account cache isolation, invalidation, concurrent read deduplication, abort propagation, no offline mutation replay, recoverable scan failures and deletion errors. Existing Playwright flows exercise the dashboard with a production build, including cross-session focus refresh and the static-only service worker.
+
+## Album artwork
+
+Run `pnpm test:e2e` with the default disabled flag and `TEST_COVER_ART=true pnpm test:e2e` for the enabled path. Both use isolated albums and no live archive calls. The enabled run seeds a fresh URL and intercepts the image in Playwright. The test server has no MusicBrainz user agent for uncached lookups.

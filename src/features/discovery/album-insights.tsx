@@ -92,10 +92,6 @@ export function AlbumInsights({
               </div>
             )}
           </dl>
-          <p className="border-t pt-4 text-sm text-muted-foreground">
-            {data.provider === "openai" ? "OpenAI" : "Gemini"} · {data.model} ·{" "}
-            {data.promptVersion} · {data.createdAt.slice(0, 10)}
-          </p>
         </>
       ) : (
         <>

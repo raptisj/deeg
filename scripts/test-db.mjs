@@ -19,6 +19,7 @@ const env = {
   LOCAL_SKIP_EMAIL_VERIFICATION: "true",
   TEST_LOCAL_AUTH: localAuth ? "1" : "0",
   SCAN_MAX_BYTES: "5242880", SCAN_MAX_PIXELS: "16000000", SCAN_MAX_EDGE: "1600", SCAN_TIMEOUT_MS: "30000",
+  COVER_ART_ENABLED: process.argv[2] === "e2e" && process.env.TEST_COVER_ART === "true" ? "true" : "false",
   MUSICBRAINZ_USER_AGENT: "", MUSICBRAINZ_CACHE_TTL_SECONDS: "",
   AI_CREDENTIALS_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
   OPENAI_API_KEY: "test-only", OPENAI_MODEL: "test-model",

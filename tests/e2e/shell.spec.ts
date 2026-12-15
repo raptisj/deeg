@@ -180,6 +180,26 @@ test.describe("verified account", () => {
     await page.getByRole("button", { name: "Scan another cover" }).click();
     await page.getByLabel("Gallery image").setInputFiles(file);
     await expect(page.getByRole("radio", { name: "OpenAI" })).toBeChecked();
+    const suggestion = { ...item, musicbrainzId: randomUUID(), title: "Suggested" };
+    await page.route("**/api/scans", route => route.fulfill({ json: {
+      ...result, status: "needs_confirmation", candidates: [suggestion], error: null, retry: null,
+    } }), { times: 1 });
+    await page.getByRole("button", { name: "Scan cover" }).click();
+    const match = page.getByRole("button", { name: /Suggested.*Example/ });
+    const manual = page.getByText("None of these? Search manually.");
+    const searchField = page.getByLabel("Search by artist or album");
+    await expect(match).toBeVisible();
+    await expect(searchField).toBeHidden();
+    await match.focus();
+    await page.keyboard.press("Tab");
+    await expect(manual).toBeFocused();
+    await page.keyboard.press("Enter");
+    await searchField.fill("Test");
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(page.getByRole("button", { name: /Test.*Example/ })).toBeVisible();
+    await page.getByRole("button", { name: "Back to scan matches" }).click();
+    await expect(match).toBeVisible();
+    await expect(searchField).toBeHidden();
     await page.getByRole("button", { name: "Discard cover" }).click();
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);
     for (const name of ["History", "Bookmarks", "Discover"]) {
@@ -242,8 +262,27 @@ test.describe("verified account", () => {
       const response = await page.request.get(api);
       expect(response.headers()["cache-control"]).toContain("no-store");
       expect(await response.json()).toMatchObject({ title: "Day & Night", insights: null });
+      const cover = "https://coverartarchive.org/release-group/" + group + "/front-500";
+      await pool.query(`update albums set artwork_url=$2, artwork_source='cover-art-archive',
+        artwork_status='available', artwork_checked_at=now() where id=$1`, [id, cover]);
+      let requests = 0;
+      await page.route(cover, route => {
+        requests++;
+        return route.fulfill({ contentType: "image/svg+xml",
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="50" height="50"><rect width="50" height="50"/></svg>' });
+      });
       await page.goto("/albums/" + id);
       await expect(page.getByRole("heading", { name: "Day & Night" })).toBeVisible();
+      const art = page.getByRole("img", { name: "Day & Night album cover" });
+      if (process.env.COVER_ART_ENABLED === "true") {
+        await expect(art).toHaveAttribute("src", cover);
+        await expect(art).toHaveAttribute("referrerpolicy", "no-referrer");
+        await expect(art).toHaveJSProperty("naturalWidth", 50);
+        await expect(page.getByRole("link", { name: /Cover Art Archive/ })).toBeVisible();
+      } else {
+        await expect(art).toHaveCount(0);
+        expect(requests).toBe(0);
+      }
       const related = api + "/related";
       expect((await page.request.get(related + "?userId=other")).status()).toBe(400);
       expect((await page.request.get("/api/albums/bad/related")).status()).toBe(400);
@@ -282,11 +321,15 @@ test.describe("verified account", () => {
       expect(matches.headers()["cache-control"]).toContain("no-store");
       expect(await matches.json()).toMatchObject({ items: [{ albumId: prior, scannedAt: null }] });
       expect(await matches.text()).not.toMatch(/score|Private content|%/);
+      if (process.env.COVER_ART_ENABLED === "true") {
+        await page.route(cover, route => route.fulfill({ status: 404 }));
+      }
       await page.reload();
       await expect(page.getByRole("heading", { name: "AI interpretation" })).toBeVisible();
       await expect(page.getByText("soul", { exact: true })).toBeVisible();
       await expect(page.getByText("Instrumentation")).toHaveCount(0);
-      await expect(page.getByText(/OpenAI · test-model/)).toBeVisible();
+      await expect(art).toHaveCount(0);
+      await expect(page.locator("main")).not.toContainText(/test-model|enrich_v1/);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await expect(connections.getByRole("link")).toBeVisible();
       await connections.getByRole("link").click();
@@ -295,6 +338,9 @@ test.describe("verified account", () => {
       await pool.query("delete from scans where user_id=$1 and album_id=$2", [owner, id]);
       await page.reload();
       await expect(connections).toContainText("No close matches yet");
+      await page.goto("/albums/" + id);
+      await expect(page.getByText(/This album isn’t available/)).toBeVisible();
+      await expect(art).toHaveCount(0);
       expect((await pool.query("select id from ai_usage where user_id=$1", [owner])).rowCount).toBe(0);
     } finally {
       await pool.end();

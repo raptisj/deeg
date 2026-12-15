@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
+import { checkCover } from "../src/server/metadata/cover-art";
 import { releaseGroup } from "../src/server/metadata/contracts";
 import { musicBrainz } from "../src/server/metadata/musicbrainz";
 import { listeningLinks } from "../src/server/metadata/links";
@@ -16,6 +17,7 @@ const client = () => musicBrainz(agent, new MusicBrainzThrottle());
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 test.each(["2024", "2024-02", "2024-02-29", "", undefined, null])("preserves date precision %s", (value) => {
@@ -129,4 +131,22 @@ test("a missing release and network outage have distinct safe errors", async () 
     .mockRejectedValueOnce(new Error("private diagnostic")));
   await expect(client().lookup(id)).rejects.toMatchObject({ code: "NOT_FOUND", retryable: false });
   await expect(client().lookup(id)).rejects.toMatchObject({ code: "UNAVAILABLE", message: "Metadata service unavailable." });
+});
+
+test.each([
+  [307, "https://archive.org/download/example.jpg", "available"],
+  [307, "https://archive.org.invalid/example.jpg", null],
+  [307, "", null],
+  [404, "", "missing"],
+  [503, "", null],
+  [429, "", null],
+] as const)("cover availability %s %s", async (status, location, expected) => {
+  vi.stubEnv("MUSICBRAINZ_USER_AGENT", agent);
+  const fetcher = vi.fn().mockResolvedValue(new Response(null, { status, headers: { location } }));
+  vi.stubGlobal("fetch", fetcher);
+  expect(await checkCover(id, new MusicBrainzThrottle())).toBe(expected);
+  expect(fetcher).toHaveBeenCalledExactlyOnceWith(
+    "https://coverartarchive.org/release-group/" + id + "/front-500",
+    expect.objectContaining({ method: "HEAD", redirect: "manual", cache: "no-store" }),
+  );
 });

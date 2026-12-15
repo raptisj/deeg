@@ -9,6 +9,7 @@ import type { AIProvider } from "../../src/server/ai/contracts";
 import { AIError } from "../../src/server/ai/errors";
 import { metadataRepository } from "../../src/server/repositories/metadata";
 import { aiService } from "../../src/server/services/ai";
+import { albumArtwork } from "../../src/server/services/artwork";
 import { albumService } from "../../src/server/services/albums";
 
 const config = readAIConfig(process.env);
@@ -42,6 +43,42 @@ export function albumScenarios(db: NodePgDatabase) {
     }
     return { service, owner, album, client, confirm, ai };
   }
+
+  test("cover lookups are opt-in, shared, refreshable and respect suppression", async () => {
+    const { album } = await fixture();
+    const group = album.musicbrainzId;
+    const url = "https://coverartarchive.org/release-group/" + group + "/front-500";
+    const probe = vi.fn<() => Promise<"available" | "missing" | null>>().mockResolvedValue("available");
+    const lookup = () => albumArtwork(db, group, probe);
+    const match = eq(albums.id, album.id);
+    const read = async () => (await db.select().from(albums).where(match))[0];
+    try {
+      vi.stubEnv("COVER_ART_ENABLED", "false");
+      expect(await lookup()).toBeNull();
+      expect(probe).not.toHaveBeenCalled();
+      expect(await read()).toMatchObject({ artworkStatus: "unknown", artworkCheckedAt: null });
+      vi.stubEnv("COVER_ART_ENABLED", "true");
+      expect(await Promise.all([lookup(), lookup()])).toEqual([url, url]);
+      expect(await lookup()).toBe(url);
+      expect(probe).toHaveBeenCalledTimes(1);
+      expect(await read()).toMatchObject({ artworkSource: "cover-art-archive", artworkStatus: "available", artworkUrl: url });
+      await db.update(albums).set({ artworkCheckedAt: new Date(0) }).where(match);
+      probe.mockRejectedValueOnce(new Error("timeout")).mockResolvedValueOnce(null).mockResolvedValueOnce("missing");
+      expect(await lookup()).toBeNull();
+      expect(await lookup()).toBeNull();
+      expect(await read()).toMatchObject({ artworkStatus: "available", artworkCheckedAt: new Date(0) });
+      expect(await lookup()).toBeNull();
+      expect(await lookup()).toBeNull();
+      expect(await read()).toMatchObject({ artworkStatus: "missing", artworkUrl: null });
+      await db.update(albums).set({
+        artworkStatus: "suppressed", artworkSource: null, artworkCheckedAt: null,
+      }).where(match);
+      expect(await lookup()).toBeNull();
+      expect(probe).toHaveBeenCalledTimes(4);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 
   test("album details and generation require owned confirmation and valid provenance", async () => {
     const a = await fixture();

@@ -156,7 +156,7 @@ Use the public MusicBrainz API for the MVP. For qualifying non-commercial develo
 
 - Confirm the intended hosted use with MetaBrainz. Its [supporter tiers](https://metabrainz.org/supporters/account-type) include a non-profit option starting at $0/month for open-source authors. Ask whether registration applies to public API access and register if appropriate. Hosted eligibility is still unconfirmed.
 - Revisit access terms before commercial use, even before earning revenue. MetaBrainz lists its [Bronze tier](https://metabrainz.org/supporters/tiers/2) for startups with public products from $100/month. This is a planning reference, not a quote for deeg.
-- Keep third-party artwork disabled until rights are cleared. The [CC0 license for core metadata](https://musicbrainz.org/doc/About/Data_License) permits commercial reuse of those facts. API access, supplementary data and [cover art](https://musicbrainz.org/doc/Cover_Art) have separate conditions. See the [licensing review](METADATA.md#access-and-licensing-review).
+- Apply migration `0005_album_artwork` with `pnpm db:migrate` even when artwork is off. Leave `COVER_ART_ENABLED=false` until rights and privacy review are complete. See [optional artwork](METADATA.md#optional-album-artwork). The [CC0 license for core metadata](https://musicbrainz.org/doc/About/Data_License) permits commercial reuse of those facts. API access, supplementary data and [cover art](https://musicbrainz.org/doc/Cover_Art) have separate conditions. See the [licensing review](METADATA.md#access-and-licensing-review).
 
 ### Capacity planning
 
