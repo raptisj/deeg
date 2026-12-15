@@ -20,7 +20,7 @@ Hosted mode uses server env keys and per-user plus global limits. BYOK mode uses
 
 ## Similarity
 
-Phase 8 compares the current album with other verified release groups in the account’s completed scans and bookmarks. Both sides need valid, private insights for the selected provider, configured model and current prompt version. The engine reads cached tags without generating content, calling external services or using embeddings. Scanning an album implies curiosity only.
+Phase 8 compares the current album with other verified release groups in the account’s completed scans and bookmarks. Both sides need valid, private insights for the selected provider, configured model and current prompt version. The engine uses canonical names from shared tag IDs for both albums, preferring personal edits when available. It reads cached tags without generating content, calling external services or using embeddings. Scanning an album implies curiosity only.
 
 | Evidence | Weight | Comparison |
 | --- | ---: | --- |
@@ -59,7 +59,7 @@ The scan service invokes identification only after validating and re-encoding a 
 
 ## Phase 6 album interpretation
 
-Only an explicit request can start enrichment. The provider receives verified identity fields from MusicBrainz. The UI labels the result as AI interpretation, shows its provenance and omits unsupported tag groups and context. The app does not analyze audio.
+Only an explicit request can start enrichment. The provider receives verified identity fields from MusicBrainz. The UI distinguishes the original AI interpretation from personal edits and omits empty tag groups and context. Provenance is stored internally. The app does not analyze audio.
 
 The cache matches the account, album, selected provider, configured model and current prompt version. Reads validate the content with Zod. A matching entry remains readable without a working provider key. No cross-account reuse or time-based expiry has been enabled.
 

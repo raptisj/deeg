@@ -54,6 +54,8 @@ export const albumInsights = pgTable("album_insights", {
   // Pre-existing unowned entries remain inaccessible.
   userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
   albumId: uuid("album_id").notNull().references(() => albums.id),
+  revision: uuid("revision").defaultRandom().notNull(),
+  personal: jsonb(),
   summary: text().notNull(),
   context: text(),
   genres: tags("genres"),
@@ -157,3 +159,36 @@ export const userSettings = pgTable("user_settings", {
   billingMode: billing("billing_mode"),
   updatedAt: updated(),
 });
+
+export const tagCategory = pgEnum("tag_category", ["genres", "moods", "characteristics", "instrumentation"]);
+export const tagSource = pgEnum("tag_source", ["ai", "personal"]);
+
+export const dictionary = pgTable("tags", {
+  id: id(),
+  category: tagCategory().notNull(),
+  name: text().notNull(),
+}, (t) => [
+  unique("canonical_tag").on(t.category, t.name),
+  unique("tag_category_id").on(t.category, t.id),
+  check("valid_tag_name", sql`length(${t.name}) between 1 and 80`),
+]);
+
+export const tagAliases = pgTable("tag_aliases", {
+  category: tagCategory().notNull(),
+  alias: text().notNull(),
+  tagId: uuid("tag_id").notNull(),
+}, (t) => [
+  unique("category_alias").on(t.category, t.alias),
+  foreignKey({ columns: [t.category, t.tagId], foreignColumns: [dictionary.category, dictionary.id] }),
+]);
+
+export const insightTags = pgTable("insight_tags", {
+  insightId: uuid("insight_id").notNull().references(() => albumInsights.id, { onDelete: "cascade" }),
+  tagId: uuid("tag_id").notNull().references(() => dictionary.id),
+  source: tagSource().notNull(),
+  field: text().notNull(),
+  position: integer().notNull(),
+}, (t) => [
+  unique("insight_tag_assignment").on(t.insightId, t.source, t.field, t.tagId),
+  check("tag_field", sql`${t.field} in ('genres','subgenres','moods','characteristics','instrumentation')`),
+]);

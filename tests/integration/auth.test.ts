@@ -46,6 +46,12 @@ beforeAll(async () => {
       insert into album_insights (album_id, summary, provider, model, prompt_version)
       select id, 'Legacy insight', 'openai', 'test-model', 'enrich_v1' from legacy
     `);
+    const beforeTags = journal.entries.slice(0, 6);
+    writeFileSync(join(dir, "meta/_journal.json"), JSON.stringify({ ...journal, entries: beforeTags }));
+    for (const { tag } of beforeTags.slice(3)) copyFileSync("drizzle/" + tag + ".sql", join(dir, tag + ".sql"));
+    await migrate(db, { migrationsFolder: dir });
+    await pool.query(`insert into album_insights (album_id,user_id,summary,genres,provider,model,prompt_version)
+      select id,'fixture','Pre-migration','["Shoe gaze","shoegaze"]','openai','test-model','enrich_v1' from albums`);
     await migrate(db, { migrationsFolder: "drizzle" });
     await migrate(db, { migrationsFolder: "drizzle" });
   } finally {
@@ -54,9 +60,12 @@ beforeAll(async () => {
 });
 afterAll(() => pool.end());
 
-test("upgrade and repeat migration preserve identity and produce twelve tables", async () => {
+test("upgrade and repeat migration preserve identity and produce fifteen tables", async () => {
   const tables = await pool.query("select tablename from pg_tables where schemaname='public'");
-  expect(tables.rows).toHaveLength(12);
+  expect(tables.rows).toHaveLength(15);
+  const migrated = await pool.query(`select i.genres, t.name from album_insights i
+    join insight_tags it on it.insight_id=i.id join tags t on t.id=it.tag_id where i.user_id='fixture'`);
+  expect(migrated.rows).toEqual([{ genres: ["Shoe gaze", "shoegaze"], name: "shoegaze" }]);
   const legacy = await pool.query("select user_id from album_insights where summary = 'Legacy insight'");
   expect(legacy.rows).toEqual([{ user_id: null }]);
   expect(await db.select().from(user).where(eq(user.id, "fixture"))).toHaveLength(1);

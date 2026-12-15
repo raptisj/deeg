@@ -26,7 +26,7 @@ test("weighted Jaccard uses unions, zero for missing inputs and no rescaling", (
   const result = compare(prepare(full), prepare(partial));
   expect(result).toMatchObject({ score: 22.5, enoughEvidence: true });
   expect(compare(prepare(partial), prepare(full))).toEqual(result);
-  expect(explain(result)).toBe("Shared AI tags include genre (“soul”) and mood (“warm”).");
+  expect(explain(result)).toBe("Shared tags include genre (“soul”) and mood (“warm”).");
   expect(compare(prepare(blank), prepare(blank))).toMatchObject({ score: 0, enoughEvidence: false });
   expect(compare(prepare(full), prepare({ ...full, firstReleaseDate: "1990", artist: "The Example feat. X" })).score).toBe(85);
 });

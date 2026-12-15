@@ -211,6 +211,12 @@ pnpm dev
 3. Refresh the page to see the saved interpretation. Repeat scans reuse it for your account with the same provider, model and prompt version. Each account generates its own results.
 4. If generation fails, the verified album and search links remain available. Check settings or wait for the provider or quota to recover before choosing **Retry insights**. A new attempt after a provider failure may incur another charge. A network interruption retries the same request while the page stays open.
 
+### Editing an interpretation
+
+Apply `0006_shared_tags` with `pnpm db:migrate` before using album details. Open a saved interpretation and choose **Edit**. Change the summary or context, remove tags or add up to 12 per group. Use Enter or the plus button to add a tag. **Save changes** includes pending tags and refreshes related discoveries. **Cancel** discards the draft.
+
+Open **View original AI interpretation** to compare versions. **Restore original** asks for confirmation before removing your changes. Edits are private to the selected interpretation version. Switching AI providers or models can display a different version. Editing and restoring never call an AI provider.
+
 ## History and bookmarks
 
 Phase 7 adds `0004_detached_quota.sql`. No new keys or environment variables are needed. Check the [database target](#first-setup), then run these commands from the repository root.
@@ -289,7 +295,7 @@ At the `deeg=#` prompt, type one command at a time. Backslash commands need no s
 | `\conninfo` | Confirm the active database and user |
 | `\l` | List databases |
 | `\dn` | List schemas |
-| `\dt public.*` | List the 12 application and auth tables |
+| `\dt public.*` | List the 15 application and auth tables |
 | `\d public.album_insights` | Check the account column and owner-specific uniqueness constraint |
 | `\d public.ai_usage` | Check for `detached_quota_id` after the Phase 7 migration |
 | `\d public.scans` | Inspect columns, indexes and constraints |

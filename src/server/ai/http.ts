@@ -6,7 +6,7 @@ import { aiService } from "../services/ai";
 import { readAIConfig } from "./config";
 import { AIError, safeError } from "./errors";
 
-async function body(req: Request) {
+async function body(req: Request, limit: number) {
   if (req.headers.get("content-type")?.split(";")[0] !== "application/json" || !req.body) {
     throw new AIError("INVALID_INPUT");
   }
@@ -18,7 +18,7 @@ async function body(req: Request) {
       const { done, value } = await reader.read();
       if (done) break;
       length += value.length;
-      if (length > 8192) {
+      if (length > limit) {
         await reader.cancel();
         throw new AIError("INVALID_INPUT");
       }
@@ -32,7 +32,7 @@ async function body(req: Request) {
 
 export async function accountRoute(request: Request, action: (
   owner: { id: string }, input: unknown,
-) => Promise<unknown>) {
+) => Promise<unknown>, limit = 8192) {
   const requestId = randomUUID();
   const headers = { "Cache-Control": "private, no-store", "X-Request-Id": requestId };
   try {
@@ -41,7 +41,7 @@ export async function accountRoute(request: Request, action: (
     if (request.method !== "GET" && request.headers.get("origin") !== process.env.BETTER_AUTH_URL) {
       throw new AIError("ORIGIN");
     }
-    const input = ["PATCH", "POST"].includes(request.method) ? await body(request) : undefined;
+    const input = ["PATCH", "POST"].includes(request.method) ? await body(request, limit) : undefined;
     const data = await action(session.user, input);
     if (data instanceof Response) {
       for (const [key, value] of Object.entries(headers)) data.headers.set(key, value);

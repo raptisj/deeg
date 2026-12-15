@@ -7,6 +7,8 @@ import { user } from "../../src/db/schema/auth";
 import { readAIConfig } from "../../src/server/ai/config";
 import { metadataRepository } from "../../src/server/repositories/metadata";
 import { discoveryRepository } from "../../src/server/repositories/discovery";
+import { tagSuggestions } from "../../src/server/repositories/insights";
+import { insightTags, dictionary } from "../../src/db/schema/app";
 import { albumService } from "../../src/server/services/albums";
 
 export function relatedScenarios(db: NodePgDatabase) {
@@ -37,6 +39,50 @@ export function relatedScenarios(db: NodePgDatabase) {
     }
     return { owner, service, repo, factory, create, scan, enrich };
   }
+
+  test("aliases share IDs and private edits affect both sides of matching until restored", async () => {
+    const a = await fixture();
+    const b = await fixture();
+    const target = await a.create("Target");
+    const prior = await a.create("Prior");
+    await a.scan(target);
+    await a.scan(prior);
+    await a.enrich(target, { genres: ["Shoe gaze", "SHOE-GAZE"] });
+    await a.enrich(prior, { genres: [], subgenres: ["shoegaze"] });
+    const tags = await db.select({ id: dictionary.id, field: insightTags.field }).from(insightTags)
+      .innerJoin(dictionary, eq(dictionary.id, insightTags.tagId))
+      .innerJoin(albumInsights, eq(albumInsights.id, insightTags.insightId))
+      .where(eq(albumInsights.userId, a.owner.id));
+    const genres = tags.filter(t => t.field.endsWith("genres"));
+    expect(genres).toHaveLength(2);
+    expect(genres[0].id).toBe(genres[1].id);
+    const original = (await a.service.read(target))!.insights!;
+    expect(original.genres).toEqual(["shoegaze"]);
+    expect((await a.service.related(target)).items).toHaveLength(1);
+    const change = { revision: original.revision, personal: {
+      summary: "My version", context: "Personal notes", genres: ["Dream-Pop", "dreampop"],
+      subgenres: [], moods: ["private mood"], characteristics: [], instrumentation: ["synth"],
+    } };
+    await expect(b.service.edit(target, change)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await b.scan(target);
+    await b.enrich(target);
+    await expect(b.service.edit(target, change)).rejects.toMatchObject({ code: "INSIGHTS_CHANGED" });
+    await expect(a.service.edit(target, { ...change, userId: b.owner.id })).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    const edited = await a.service.edit(target, change);
+    expect(edited).toMatchObject({ summary: "My version", genres: ["dream pop"], instrumentation: ["synthesizer"],
+      original: { summary: "Private summary", genres: ["Shoe gaze", "SHOE-GAZE"] } });
+    expect((await a.service.read(target))?.insights).toEqual(edited);
+    expect((await b.service.read(target))?.insights?.genres).toEqual(["soul"]);
+    expect((await tagSuggestions(db, a.owner)).map(t => t.name)).toContain("private mood");
+    expect((await tagSuggestions(db, b.owner)).map(t => t.name)).not.toContain("private mood");
+    await expect(a.service.edit(target, change)).rejects.toMatchObject({ code: "INSIGHTS_CHANGED" });
+    expect((await a.service.related(target)).items).toHaveLength(0);
+    expect((await a.service.related(prior)).items).toHaveLength(0);
+    const restored = await a.service.edit(target, { revision: edited.revision, personal: null });
+    expect(restored).toEqual({ ...original, revision: expect.any(String) });
+    expect((await a.service.related(prior)).items).toHaveLength(1);
+    expect(a.factory).not.toHaveBeenCalled();
+  });
 
   test("combines owned scans and bookmarks, uses latest activity and respects removal", async () => {
     const { owner, service, repo, factory, create, scan, enrich } = await fixture();

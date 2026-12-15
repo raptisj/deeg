@@ -17,3 +17,10 @@ export function POST(request: Request, context: RouteContext<"/api/albums/[id]/i
     return albumService(getDb(), owner, readAIConfig(process.env)).generate(id, key);
   });
 }
+
+export function PATCH(request: Request, context: RouteContext<"/api/albums/[id]/insights">) {
+  return accountRoute(request, async (owner, input) => {
+    if (new URL(request.url).search) throw new AIError("INVALID_INPUT");
+    return albumService(getDb(), owner, readAIConfig(process.env)).edit((await context.params).id, input);
+  }, 32768);
+}

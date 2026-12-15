@@ -57,7 +57,7 @@ export default async function AlbumDetails({ params }: PageProps<"/albums/[id]">
       </div>
       <div className="mt-6 grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_18rem]">
         {album.hasScan || album.insights ? (
-          <AlbumInsights key={album.id + (album.insights?.createdAt ?? "")} albumId={album.id} initial={album.insights} />
+          <AlbumInsights key={album.id + (album.insights?.revision ?? "")} albumId={album.id} initial={album.insights} />
         ) : (
           <Card className="gap-2 px-6">
             <h2 className="text-xl font-bold">AI interpretation</h2>
@@ -75,7 +75,7 @@ export default async function AlbumDetails({ params }: PageProps<"/albums/[id]">
           ))}
         </Card>
       </div>
-      <Related key={album.id + (album.insights?.createdAt ?? "")} albumId={album.id} hasInsights={!!album.insights} />
+      <Related key={album.id + (album.insights?.revision ?? "")} albumId={album.id} hasInsights={!!album.insights} />
     </>
   );
 }

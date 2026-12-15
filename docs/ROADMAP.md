@@ -68,6 +68,13 @@ Local verification on 2026-12-15 passed frozen installation, peer dependency and
 
 Local verification on 2026-12-15 passed frozen installation, peer dependency and migration checks, lint, typecheck, 73 unit tests, 36 PostgreSQL integration tests, the production build and 32 desktop and mobile Chromium tests. Real-device installation, paid provider benchmarks, staging, remote CI and private beta remain unverified. No infrastructure was provisioned and no production deployment was attempted.
 
+## Album tags and personal corrections
+
+- [x] Tag phase 1 introduced shared tag IDs within each category, seeded aliases and migrated existing owned interpretations.
+- [x] Tag phase 2 added private tag and text editing, suggestions, original preview and restore. Related discoveries use the account’s effective tags.
+
+On 2026-12-15 the local migration, Drizzle checks, lint, typecheck, 86 unit tests, 40 PostgreSQL integration tests, the Webpack production build and 32 desktop and mobile Chromium tests passed. Tag browsing and library filters remain outside these two phases.
+
 ## Open decisions
 
 Versions for future dependencies and model choices; MusicBrainz hosted eligibility and cache expiry; artwork rights/source; hosted quotas and global budget; production similarity threshold after human review; production image size/dimensions and timeout; retention policy; domain/branding; exact deployment sizing. Do not silently resolve major changes. These do not prevent foundation setup.

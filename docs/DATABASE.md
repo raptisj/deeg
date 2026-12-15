@@ -2,14 +2,17 @@
 
 PostgreSQL with Drizzle ORM. Better Auth CLI generates its schema using the installed Drizzle adapter; do not manually define replacement auth tables. The four core tables are `user`, `session`, `account`, `verification`. Match actual generated ID types and names. Drizzle Kit handles all migrations. No plugin additions without review.
 
-## Proposed application schema (8 tables; 12 total including auth)
+## Application schema (11 application tables and 4 auth tables)
 
 All application IDs UUID; timestamps timestamptz UTC; user foreign keys use exact generated auth ID type. Columns below are logical contracts; refine SQL types/indexes during Phase 2.
 
 | Table | Columns and constraints |
 |---|---|
 | albums | id PK, musicbrainz_release_group_id unique not null, title, artist_credit, first_release_date nullable (preserve partial date precision), metadata jsonb, provenance jsonb, artwork_source, artwork_url, artwork_status, artwork_checked_at, fetched_at, created_at, updated_at |
-| album_insights | id PK, user_id FK, album_id FK, summary, context nullable, genres/subgenres/moods/instrumentation/characteristics jsonb arrays, provider, model, prompt_version, created_at; unique user/album/provider/model/prompt version; select current valid version deterministically |
+| album_insights | id PK, user_id FK, album_id FK, revision UUID, personal JSONB nullable, summary, context nullable, genres/subgenres/moods/instrumentation/characteristics jsonb arrays, provider, model, prompt_version, created_at; unique user/album/provider/model/prompt version; select current valid version deterministically |
+| tags | id UUID PK, category and normalized name unique together |
+| tag_aliases | category and alias unique together, category and tag_id reference the canonical tag |
+| insight_tags | insight_id FK with cascade, tag_id FK, source (ai or personal), field, position. Unique per insight, source, field and tag |
 | album_links | id PK, album_id FK, platform enum, url, link_type (direct/search), source, updated_at; unique album/platform |
 | scans | id PK, user_id FK, album_id nullable FK until verified, status, candidates jsonb nullable, error_code nullable, idempotency_key, created_at, updated_at, scanned_at nullable; unique user/idempotency_key |
 | bookmarks | id PK, user_id FK, album_id FK, saved_at; unique user/album |
@@ -65,3 +68,9 @@ History and bookmarks use the existing owner and timestamp indexes with UUID tie
 ## Album artwork
 
 Migration `0005_album_artwork` initializes all albums to `unknown` without fetching artwork. The check constraint limits available URLs to the album’s canonical Cover Art Archive thumbnail. Missing artwork keeps only source and check time. Unknown and suppressed records contain no artwork details. Metadata refreshes preserve this independent [artwork state](METADATA.md#optional-album-artwork).
+
+## Shared tags and private edits
+
+Migration `0006_shared_tags` seeds spelling aliases and indexes existing owned interpretations. A PostgreSQL trigger maintains assignments transactionally when an interpretation or personal version is written. Identity is scoped by category. Genres and subgenres share one dictionary category and retain separate display fields. Labels use NFC normalization, lowercase and collapsed spaces. Duplicate IDs in a group retain their first position. To add aliases, use a reviewed migration and reindex affected assignments.
+
+Each assignment inherits ownership from its interpretation. The original arrays, summary, context and generation details remain in place. The optional personal JSON holds the complete edited version, scoped to this account, album, provider, model and prompt version. A fresh revision UUID protects each write against stale updates. Restore clears the personal version and its assignments. Dictionary names can persist without assignments and are never listed globally to users.

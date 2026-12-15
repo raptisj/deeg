@@ -43,6 +43,13 @@
       "when": 1797366298676,
       "tag": "0005_album_artwork",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797367176460,
+      "tag": "0006_shared_tags",
+      "breakpoints": true
     }
   ]
 }

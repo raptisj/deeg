@@ -245,6 +245,9 @@ test.describe("verified account", () => {
     const api = "/api/albums/" + id;
     const endpoint = api + "/insights";
     const headers = { origin: new URL(page.url()).origin, "Idempotency-Key": randomUUID() };
+    expect((await page.request.patch(endpoint, { headers, data: { revision: randomUUID(), personal: null } })).status()).toBe(404);
+    expect((await page.request.patch(endpoint, { headers, data: { userId: "other" } })).status()).toBe(400);
+    expect((await page.request.patch(endpoint, { headers: { origin: "https://example.invalid" }, data: {} })).status()).toBe(403);
     expect((await page.request.get("/api/albums/bad")).status()).toBe(400);
     expect((await page.request.get(api)).status()).toBe(404);
     expect((await page.request.post(endpoint, { headers, data: {} })).status()).toBe(404);
@@ -315,7 +318,7 @@ test.describe("verified account", () => {
       await expect(page.getByText("A <strong>bright</strong> sound.")).toBeVisible();
       const connections = page.getByRole("region", { name: "Related discoveries" });
       await expect(connections.getByRole("link")).toHaveAttribute("href", "/albums/" + prior);
-      await expect(connections).toContainText("Shared AI tags include genre (“soul”) and mood (“dreamy”).");
+      await expect(connections).toContainText("Shared tags include genre (“soul”) and mood (“dreamy”).");
       await expect(connections).toContainText("Saved");
       const matches = await page.request.get(related);
       expect(matches.headers()["cache-control"]).toContain("no-store");
@@ -331,6 +334,34 @@ test.describe("verified account", () => {
       await expect(art).toHaveCount(0);
       await expect(page.locator("main")).not.toContainText(/test-model|enrich_v1/);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await expect(connections.getByRole("link")).toBeVisible();
+      const edit = page.getByRole("button", { name: "Edit", exact: true });
+      await edit.click();
+      await page.getByLabel("Summary").fill("Unsaved");
+      await page.getByRole("button", { name: "Cancel", exact: true }).click();
+      await expect(page.getByText("A <strong>bright</strong> sound.")).toBeVisible();
+      await edit.click();
+      await page.getByLabel("Summary").fill("My summary");
+      await page.getByLabel("Context", { exact: true }).fill("Personal context");
+      await page.getByRole("button", { name: "Remove soul from Genres" }).click();
+      await expect(page.locator('#options-genres option[value="shoegaze"]')).toHaveCount(1);
+      await page.getByLabel("New tag for Genres", { exact: true }).fill("shoe gaze");
+      await page.getByRole("button", { name: "Add tag to Genres", exact: true }).click();
+      await page.getByLabel("New tag for Instrumentation").fill("synth");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await page.getByRole("button", { name: "Save changes" }).click();
+      await expect(page.getByRole("heading", { name: "Your interpretation" })).toBeVisible();
+      await expect(connections).toContainText("No close matches yet");
+      await page.reload();
+      for (const text of ["My summary", "Personal context", "shoegaze", "synthesizer"]) {
+        await expect(page.getByText(text, { exact: true })).toBeVisible();
+      }
+      await page.getByText("View original AI interpretation").click();
+      await expect(page.getByText("A <strong>bright</strong> sound.")).toBeVisible();
+      page.once("dialog", dialog => dialog.accept());
+      await page.getByRole("button", { name: "Restore original" }).click();
+      await expect(page.getByRole("heading", { name: "AI interpretation" })).toBeVisible();
+      await expect(page.getByText("Personal context")).toHaveCount(0);
       await expect(connections.getByRole("link")).toBeVisible();
       await connections.getByRole("link").click();
       await expect(page.getByRole("heading", { name: "Earlier discovery" })).toBeVisible();
@@ -412,6 +443,8 @@ test("album reads and enrichment require a verified account", async ({ request }
   expect((await request.get(api)).status()).toBe(401);
   expect((await request.get(api + "/related")).status()).toBe(401);
   expect((await request.post(api + "/insights")).status()).toBe(401);
+  expect((await request.patch(api + "/insights")).status()).toBe(401);
+  expect((await request.get("/api/tags")).status()).toBe(401);
 });
 
 test("anonymous users cannot search metadata", async ({ request }) => {

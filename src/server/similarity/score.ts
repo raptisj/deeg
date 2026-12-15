@@ -72,7 +72,7 @@ export function compare(left: Prepared, right: Prepared) {
 
 export function explain(match: ReturnType<typeof compare>) {
   const shared = new Intl.ListFormat("en").format(match.evidence);
-  return "Shared AI tags include " + shared + "." +
+  return "Shared tags include " + shared + "." +
     (match.decade ? " Both were first released in the " + match.decade + "s." : "") +
     (match.sameCredit ? " The artist credits match." : "");
 }

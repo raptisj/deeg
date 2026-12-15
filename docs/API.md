@@ -73,12 +73,18 @@ Identification with no suggestions returns `needs_confirmation` and an empty lis
 
 ## Phase 6 album details
 
-Both routes use a verified session and an internal album UUID. They reject query parameters. Responses are private and non-cacheable with an `X-Request-Id`. Invalid input returns 400. A missing album, invalid provenance or absence of both a completed scan and a bookmark for this account returns 404.
+Album routes use a verified session and an internal album UUID. They reject query parameters. Responses are private and non-cacheable with an `X-Request-Id`. Invalid input returns 400. A missing album, invalid provenance or absence of both a completed scan and a bookmark for this account returns 404.
 
 - GET `/api/albums/:id` returns `{id, musicbrainzId, artist, title, firstReleaseDate, fetchedAt, provenance, links, insights, bookmarkId, hasScan}`. Dates retain their original precision or null. Insights are null when no valid matching entry exists. This operation never calls an external provider.
 - POST `/api/albums/:id/insights` requires the configured Origin, a UUID `Idempotency-Key` and an empty JSON object. The server selects the latest completed scan for this account and album. Bookmark-only access returns 409 `SCAN_REQUIRED` on POST. Matching cached insights remain available via GET. The response is the interpretation with `label`, `summary`, nullable `context`, five tag arrays, `provider`, `model`, `promptVersion` and UTC `createdAt`. A cache hit returns 200 without reserving usage.
 
 Reuse the key after a network interruption. If a reservation exists without a cached result, a replay cannot dispatch again and may return 409. A deliberate new attempt uses a new UUID. Other failures include unavailable settings (409), rate or quota limits (429), invalid or refused output (502), outages (503) and timeout (504). The verified scan stays completed throughout.
+
+### Editing interpretations
+
+- Album reads and generation return the effective interpretation with a UUID `revision` and an `original` field. The latter is null until edited, then holds the original AI summary, context and five tag groups. The generation metadata describes the original.
+- PATCH `/api/albums/:id/insights` accepts up to 32 KiB of JSON with exactly `{revision, personal}`. Send a full summary, nullable context and five tag arrays inside `personal`, or null to restore the AI version. The configured Origin and verified session are required. Responds with the saved interpretation. Missing access or interpretation returns 404. Stale revisions return 409. No usage is reserved.
+- GET `/api/tags` requires a verified session and no query parameters. Returns up to 1,000 category/name suggestions from curated alias targets and the account’s scanned or bookmarked albums. Free-form tags can be entered without a suggestion.
 
 ## Phase 7 personal discovery
 

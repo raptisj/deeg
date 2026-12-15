@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import { insights, type Interpretation } from "../../lib/insights";
+import { editInput, insights, type Interpretation } from "../../lib/insights";
 import type { AIConfig } from "../ai/config";
 import type { ProviderFactory } from "../ai/contracts";
 import { AIError } from "../ai/errors";
@@ -41,6 +41,15 @@ export function albumService(db: NodePgDatabase, owner: { id: string }, config: 
 
   return {
     read,
+    async edit(id: string, input: unknown): Promise<Interpretation> {
+      const parsed = editInput.safeParse(input);
+      if (!parsed.success || !z.uuid().safeParse(id).success) throw new AIError("INVALID_INPUT");
+      const current = await read(id);
+      if (!current?.insights) throw new AIError("NOT_FOUND");
+      const saved = await cache.edit(id, current.insights, parsed.data.revision, parsed.data.personal);
+      if (!saved) throw new AIError("INSIGHTS_CHANGED");
+      return saved;
+    },
     async related(id: string) {
       const current = await read(id);
       if (!current) throw new AIError("NOT_FOUND");
