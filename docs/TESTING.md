@@ -70,3 +70,7 @@ Unit tests also cover spelling variants, missing attributes, weighted overlap, h
 Worker unit tests execute the shipped script against isolated cache and network boundaries. They cover unmarked responses, HTTP errors, credential omission, ignored request types, network failure and removal of obsolete app caches only. Production Playwright tests inspect the manifest, image dimensions, worker scope and Chromium installability errors. They exercise offline navigation, failed API calls and reconnection. The authenticated scanner flow verifies the sole Cache Storage entry after uploads and private navigation.
 
 See [local PWA checks](SETUP.md#testing-the-pwa) and [release evidence](PROD.md). Automated browser checks do not establish device installation, camera behavior, live provider quality or production readiness.
+
+## Dashboard request handling
+
+`tests/queries.test.ts` exercises the real TanStack Query client with mocked HTTP responses. Cases cover cursor and filter separation, account cache isolation, invalidation, concurrent read deduplication, abort propagation, no offline mutation replay, recoverable scan failures and deletion errors. Existing Playwright flows exercise the dashboard with a production build, including cross-session focus refresh and the static-only service worker.

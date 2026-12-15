@@ -73,3 +73,11 @@ The root layout exposes a [Next.js manifest](https://nextjs.org/docs/app/guides/
 The production client registers a root-scoped [service worker](https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API/Using_Service_Workers) on secure origins. Every allowed document navigation tries the network first. A failed connection can return the self-contained public fallback. Normal HTTP responses, including access denials and server errors, pass through. The worker never writes runtime responses to Cache Storage. Installation is optional and ordinary online use continues if registration fails.
 
 When updating the shell, bump the version in `public/sw.js`. Leave the worker URL stable and revalidatable. The replacement waits for the previous worker’s clients to close before activating. Activation removes obsolete app shell caches and claims clients. No push or background synchronization is registered.
+
+## Dashboard data fetching
+
+[TanStack Query](https://tanstack.com/query/latest/docs/framework/react/overview) manages client-side API reads and writes within the authenticated dashboard. Each mounted account gets a separate in-memory query client. Shared HTTP handling in `src/lib/api.ts` validates responses with Zod, disables browser caching and restricts requests to the same origin. Better Auth handles authentication. Server components continue to call server services directly.
+
+History, recent scans and bookmarks use cursor-based infinite queries keyed by collection, search and view. Successful changes invalidate the affected lists and related discoveries. Manual catalog searches and scan status checks remain user-triggered. Reads support cancellation and the active lists refresh on focus. Settings and album mutations refresh server-rendered data.
+
+The client does not persist data, retry failed requests automatically or queue offline writes. Inactive entries have zero retention time and successful sign-out clears the client. Cover blobs and personal keys stay out of query keys, mutation variables and results. The browser keeps transient inputs only for submission and the existing explicit scan retry flow.
