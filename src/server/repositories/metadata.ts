@@ -33,7 +33,7 @@ export async function confirmedAlbum(db: NodePgDatabase, owner: { id: string }, 
   return verified && { scanId: record.scanId, bookmarkId: record.bookmarkId, album: verified };
 }
 
-function fromVerifiedRow(row: typeof albums.$inferSelect) {
+export function fromVerifiedRow(row: typeof albums.$inferSelect) {
   const expected = provenance(row.musicbrainzReleaseGroupId);
   const source = row.provenance as Partial<typeof expected> | null;
   if (source?.source !== expected.source || source.entity !== expected.entity || source.url !== expected.url) return null;

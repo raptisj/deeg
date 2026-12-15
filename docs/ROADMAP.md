@@ -1,6 +1,6 @@
 # Implementation roadmap
 
-Phases 1 through 7 are implemented and verified locally. Phase 8 and later phases are pending.
+Phases 1 through 8 are implemented and verified locally. Phase 9 is pending.
 
 ## Phase 1 — Foundation
 - [x] Inspect existing repository, preserve existing work, pin supported Node/pnpm and dependency versions.
@@ -49,8 +49,10 @@ Local verification on 2026-12-14 passed frozen installation, peer dependency and
 Local verification on 2026-12-15 passed frozen installation, peer dependency and migration checks, lint, typecheck, 58 unit tests, 33 PostgreSQL integration tests, the production build and 28 Chromium tests across desktop and mobile layouts. Reviewed and applied [migration 0004](DATABASE.md#phase-7-migration) to local Compose. [History and bookmarks](SETUP.md#history-and-bookmarks) sync on opening or refocusing a list. Independent browser sessions verified synchronization and account isolation. Physical devices and remote CI remain unverified.
 
 ## Phase 8 — Similarity
-- [ ] Normalize attributes, implement weighted scoring and deterministic explanations.
-- [ ] Tune relevance threshold on labeled examples; test deduplication and empty states.
+- [x] Normalize attributes, implement weighted scoring and deterministic explanations.
+- [x] Tune provisional relevance threshold on labeled synthetic examples; test deduplication and empty states.
+
+Local verification on 2026-12-15 passed frozen installation, peer dependency and migration checks, lint, typecheck, 69 unit tests, 36 PostgreSQL integration tests, the production build and 28 Chromium tests across desktop and mobile layouts. The [similarity engine](AI.md#similarity) requires two shared musical categories and uses a provisional cutoff of 33 based on [16 synthetic calibration pairs and six additional checks](TESTING.md#phase-8-coverage). Real listener relevance, large-library performance and remote CI remain unverified.
 
 ## Phase 9 — PWA and production
 - [ ] Manifest/icons/service worker and real-device testing.
@@ -60,4 +62,4 @@ Local verification on 2026-12-15 passed frozen installation, peer dependency and
 
 ## Open decisions
 
-Versions for future dependencies and model choices; MusicBrainz hosted eligibility and cache expiry; artwork rights/source; hosted quotas and global budget; similarity threshold; production image size/dimensions and timeout; retention policy; domain/branding; exact deployment sizing. Do not silently resolve major changes. These do not prevent foundation setup.
+Versions for future dependencies and model choices; MusicBrainz hosted eligibility and cache expiry; artwork rights/source; hosted quotas and global budget; production similarity threshold after human review; production image size/dimensions and timeout; retention policy; domain/branding; exact deployment sizing. Do not silently resolve major changes. These do not prevent foundation setup.

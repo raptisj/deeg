@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -13,6 +14,7 @@ const groups = [
 ] as const;
 
 export function AlbumInsights({ albumId, initial }: { albumId: string; initial: Interpretation | null }) {
+  const router = useRouter();
   const [data, setData] = useState(initial);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -30,6 +32,7 @@ export function AlbumInsights({ albumId, initial }: { albumId: string; initial: 
       const json = await response.json();
       if (response.ok) {
         setData(interpretation.parse(json));
+        router.refresh();
       } else {
         const failure = problem.parse(json?.error);
         key.current = null;

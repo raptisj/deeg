@@ -50,7 +50,7 @@ Canonical entity is MusicBrainz release group, not pressing. Query local cache f
 
 ## Decisions not yet approved or validated
 
-Exact dependency/model versions, hosted quota and budget, similarity thresholds, upload limits, cache expiry, artwork source/rights, MusicBrainz access eligibility, domain and branding. Propose defaults and get approval where significant. Benchmark before public deployment.
+Exact dependency/model versions, hosted quota and budget, production relevance cutoff, upload limits, cache expiry, artwork source/rights, MusicBrainz access eligibility, domain and branding. Propose defaults and get approval where significant. Benchmark before public deployment.
 
 ## Album experience
 
@@ -59,3 +59,9 @@ The server-rendered album page and authenticated API use the same album service.
 ## Personal discovery
 
 PostgreSQL is the source of truth for confirmed scans and saved albums. History and Bookmarks fetch private pages when opened, searched or refocused. Discover requests the latest three scans and refreshes after scan completion. The album page refreshes its bookmark state on focus. Synchronization uses authenticated reads without background polling, push infrastructure or persistent client copies.
+
+## Related discoveries
+
+The album service checks access and selects the current account’s active interpretation. A single candidate query groups completed scans by album, joins bookmarks and version-matched private insights and excludes the target. The server compares eligible albums across the full library and retains the three best matches. A single request can read all eligible records for the account. Large-library performance remains unmeasured.
+
+The [similarity engine](AI.md#similarity) is deterministic and has no provider dependencies. No scores or suggestions are persisted. Changes to bookmarks, history and insight versions take effect on the next read.

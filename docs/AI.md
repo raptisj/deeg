@@ -20,7 +20,22 @@ Hosted mode uses server env keys and per-user plus global limits. BYOK mode uses
 
 ## Similarity
 
-Initial weights: genre/subgenre 30, mood 25, musical characteristics 20, instrumentation 10, era 10, artist relationships 5. Proposed deterministic implementation: normalize case/whitespace and controlled synonym map; Jaccard similarity for nonempty tag sets, decade comparison for known year, verified artist overlap/relationships for last dimension. Missing fields are not matches; avoid inflated scores by requiring minimum evidence. Compute weighted score and tune threshold against labeled comparisons; threshold remains pending. Rank distinct prior albums from user's confirmed scans and bookmarks, exclude current album, cap at three, tie-break by recency then stable ID. Explain actual shared attributes using templates, with date or saved status. Do not expose internal score as compatibility percentage. No extra LLM calls or embeddings. A scan is curiosity, not proof of preference.
+Phase 8 compares the current album with other verified release groups in the account’s completed scans and bookmarks. Both sides need valid, private insights for the selected provider, configured model and current prompt version. The engine reads cached tags without generating content, calling external services or using embeddings. Scanning an album implies curiosity only.
+
+| Evidence | Weight | Comparison |
+| --- | ---: | --- |
+| Genres and subgenres | 30 | Combined set |
+| Moods | 25 | Tag set |
+| Musical characteristics | 20 | Tag set |
+| Instrumentation | 10 | Tag set |
+| Era | 10 | Same known first-release decade |
+| Artist credit | 5 | Equal normalized full MusicBrainz credits, excluding generic or unknown credits |
+
+The [scorer](../src/server/similarity/score.ts) normalizes Unicode to NFC, lowercases, trims and collapses whitespace. A small explicit alias map handles spelling variants such as hip hop and hip-hop. Duplicate and unknown tags are discarded. Each tag category contributes its weight times the size of the intersection divided by the size of the union (Jaccard similarity). Missing evidence contributes zero. The weights stay fixed. Equal credits do not establish artist identity or relationships.
+
+An eligible pair must share at least one tag in each of two or more musical categories and reach **33 points**. Era and credit cannot satisfy the category minimum. The cutoff is provisional and based on [synthetic examples](TESTING.md#phase-8-coverage). For example, matching mood and instrumentation sets alone contribute 35 points. A matching genre, decade and credit alone cannot qualify even with 45 points.
+
+Rank by descending score, then most recent scan or save time, then ascending stable album UUID. Show at most three distinct albums, excluding the current one. Explanations cite one actual normalized overlap per matching category and any matching decade or credit. The UI distinguishes AI tags from catalog facts, shows saved status or scan date and never displays a compatibility percentage.
 
 ## Benchmark
 

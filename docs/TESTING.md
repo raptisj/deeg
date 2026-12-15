@@ -56,3 +56,11 @@ Playwright tests the scan-to-album link and uses an isolated album fixture to ch
 Unit tests check list parameters, cursor precision and strict bookmark input. PostgreSQL tests cover repeat scans, timestamp ties, paging after deletion, microsecond ordering, literal search, concurrent saves, account isolation, independent removal, cached insight access and daily quota preservation after usage detachment.
 
 Playwright creates two independent Better Auth sessions for one account and a third for another account in isolated Chromium contexts. The test server and test identities use production cookie settings. Desktop and mobile runs exercise recent scans, list search, bookmark creation and removal, delete confirmation, Origin checks, empty and unexpected DELETE bodies, foreign requests, refresh on focus, reload and bookmark-only album access. These tests simulate devices and do not measure real-device synchronization latency.
+
+## Phase 8 coverage
+
+Run `pnpm exec vitest run tests/similarity.test.ts` to reproduce the [synthetic comparison](../tests/similarity-examples.ts). The fixture labels express the intended behavior for clear, weak and sparse musical overlap. They were authored for development and contain no user data.
+
+With the two-category minimum fixed, the test evaluates integer cutoffs 0–100 against 16 labeled pairs (eight positive, eight negative). F1, the harmonic mean of precision and recall, is highest throughout 31–35. The middle cutoff of 33 classifies all 16 calibration pairs and all six separate synthetic checks as labeled. These small constructed sets cannot estimate real listener relevance. The PRD’s 80% human-review target remains unverified.
+
+Unit tests also cover spelling variants, missing attributes, weighted overlap, honest explanations, self-exclusion and stable ordering. PostgreSQL cases cover repeat scans, bookmark-only access, older entries beyond a list page, deletion, isolation and mismatched or invalid cache entries. Chromium exercises authentication, empty states, link navigation and rendering after insights become available on desktop and mobile layouts.

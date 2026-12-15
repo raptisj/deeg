@@ -175,6 +175,12 @@ test.describe("verified account", () => {
       expect(await response.json()).toMatchObject({ title: "Day & Night", insights: null });
       await page.goto("/albums/" + id);
       await expect(page.getByRole("heading", { name: "Day & Night" })).toBeVisible();
+      const related = api + "/related";
+      expect((await page.request.get(related + "?userId=other")).status()).toBe(400);
+      expect((await page.request.get("/api/albums/bad/related")).status()).toBe(400);
+      expect((await page.request.get("/api/albums/" + randomUUID() + "/related")).status()).toBe(404);
+      expect(await (await page.request.get(related)).json()).toEqual({ items: [] });
+      await expect(page.getByText(/Connections appear when/)).toBeVisible();
       await expect(page.getByText("First release · Unknown")).toBeVisible();
       await expect(page.getByRole("link", { name: "MusicBrainz" })).toHaveAttribute("href", url);
       for (const platform of ["Spotify", "YouTube", "Bandcamp"]) {
@@ -186,16 +192,40 @@ test.describe("verified account", () => {
       await page.getByRole("button", { name: "Generate insights" }).click();
       await expect(page.getByRole("status")).toContainText("Your verified album is still saved");
       await pool.query("insert into user_settings (user_id,preferred_provider,billing_mode) values ($1,'openai','byok')", [owner]);
-      await pool.query(`insert into album_insights (user_id,album_id,summary,genres,provider,model,prompt_version)
-        values ($1,$2,'A <strong>bright</strong> sound.', '["soul"]','openai','test-model','enrich_v1')`, [owner, id]);
+      await pool.query(`insert into album_insights (user_id,album_id,summary,genres,moods,provider,model,prompt_version)
+        values ($1,$2,'A <strong>bright</strong> sound.', '["soul"]','["dreamy"]','openai','test-model','enrich_v1')`, [owner, id]);
+      const prior = randomUUID();
+      const mbid = randomUUID();
+      await pool.query(`insert into albums (id, musicbrainz_release_group_id, title, artist_credit, metadata, provenance, fetched_at)
+        values ($1,$2,'Earlier discovery','Example','{}',$3,now())`, [prior, mbid, {
+        source: "musicbrainz", entity: "release-group", url: "https://musicbrainz.org/release-group/" + mbid,
+      }]);
+      await pool.query("insert into bookmarks (user_id,album_id) values ($1,$2)", [owner, prior]);
+      await pool.query(`insert into album_insights (user_id,album_id,summary,genres,moods,provider,model,prompt_version)
+        values ($1,$2,'Private content','["Soul"]','["Dreamy"]','openai','test-model','enrich_v1')`, [owner, prior]);
       await page.getByRole("button", { name: "Retry insights" }).click();
       await expect(page.getByText("A <strong>bright</strong> sound.")).toBeVisible();
+      const connections = page.getByRole("region", { name: "Related discoveries" });
+      await expect(connections.getByRole("link")).toHaveAttribute("href", "/albums/" + prior);
+      await expect(connections).toContainText("Shared AI tags include genre (“soul”) and mood (“dreamy”).");
+      await expect(connections).toContainText("Saved");
+      const matches = await page.request.get(related);
+      expect(matches.headers()["cache-control"]).toContain("no-store");
+      expect(await matches.json()).toMatchObject({ items: [{ albumId: prior, scannedAt: null }] });
+      expect(await matches.text()).not.toMatch(/score|Private content|%/);
       await page.reload();
       await expect(page.getByRole("heading", { name: "AI interpretation" })).toBeVisible();
       await expect(page.getByText("soul", { exact: true })).toBeVisible();
       await expect(page.getByText("Instrumentation")).toHaveCount(0);
       await expect(page.getByText(/OpenAI · test-model/)).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await expect(connections.getByRole("link")).toBeVisible();
+      await connections.getByRole("link").click();
+      await expect(page.getByRole("heading", { name: "Earlier discovery" })).toBeVisible();
+      await expect(connections).toContainText("Scanned");
+      await pool.query("delete from scans where user_id=$1 and album_id=$2", [owner, id]);
+      await page.reload();
+      await expect(connections).toContainText("No close matches yet");
       expect((await pool.query("select id from ai_usage where user_id=$1", [owner])).rowCount).toBe(0);
     } finally {
       await pool.end();
@@ -265,6 +295,7 @@ test("AI endpoints require authentication", async ({ request }) => {
 test("album reads and enrichment require a verified account", async ({ request }) => {
   const api = "/api/albums/" + randomUUID();
   expect((await request.get(api)).status()).toBe(401);
+  expect((await request.get(api + "/related")).status()).toBe(401);
   expect((await request.post(api + "/insights")).status()).toBe(401);
 });
 

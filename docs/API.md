@@ -91,3 +91,9 @@ All routes require a verified account and return private, no-store responses wit
 | DELETE `/api/bookmarks/:id` | Empty body. Removes one bookmark by bookmark UUID and returns 204. History remains. |
 
 List parameters are optional. Supply `q` for a literal, case-insensitive substring of artist and title (1–200 trimmed characters), `limit` for 1–100 entries (default 20) and `cursor` for the next page. Return the previous `nextCursor` unchanged with the same search. Null marks the last page. Each response contains `{items, nextCursor}`. Items contain `id` (scan or bookmark UUID), `albumId`, `artist`, `title`, `firstReleaseDate` and `timestamp` (UTC confirmation or save time). The UUID breaks timestamp ties.
+
+## Phase 8 related discoveries
+
+GET `/api/albums/:id/related` accepts an internal album UUID and no query parameters. The verified session must own a completed scan or bookmark for the target. The response is private and non-cacheable with an `X-Request-Id`. Invalid input returns 400, an absent session returns 401, and a missing, inaccessible or unverified target returns 404.
+
+A successful response contains `{items: [{albumId, title, artist, explanation, scannedAt, savedAt}]}`. The timestamps are the latest completed scan and bookmark time in UTC, each nullable. At least one is present. The list has zero to three distinct entries, excludes the target and contains no internal scores, raw insight records or account identifiers. Missing evidence returns 200 with an empty list. No request can trigger generation through this endpoint.

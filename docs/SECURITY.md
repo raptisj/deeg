@@ -39,3 +39,7 @@ Album reads require a completed scan or bookmark owned by the verified session. 
 ## Personal discovery
 
 Every list query and mutation uses the verified session owner. Cursors only position a query within that owner’s records. Mutation routes check Origin. Opening or refocusing a list requests fresh private data without saving it to browser storage. Deleting a history event does not delete the shared album, account-specific insight cache or billing records. Removing both the last scan and bookmark revokes album access. Usage retention and account deletion policy remain open.
+
+## Related discoveries
+
+Target access, candidate history, bookmarks and insight versions use the verified session owner. A cached insight alone grants no album access. The server checks MusicBrainz provenance and validates cached interpretation data before comparing albums. The response includes only the displayed shared evidence and the account’s own activity dates. The UI renders explanations as text. No listening history, scan data or tags leave the application for similarity processing.

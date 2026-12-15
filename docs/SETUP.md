@@ -213,6 +213,15 @@ pnpm dev
 - A bookmark alone keeps the album details, listening searches and matching cached insights accessible. Scan again to generate new insights. Once the last scan and bookmark are both gone, the album is no longer accessible from your account.
 - Sign in to the same account on a second device. Open or refocus either list to see changes. Refresh the page if it has stayed open continuously. A network connection is required.
 
+## Related discoveries
+
+Phase 8 requires no new keys, environment variables, migrations or services.
+
+1. Open a confirmed album from [History](http://localhost:3000/history) or [Bookmarks](http://localhost:3000/bookmarks). Check **Related discoveries** below the album details.
+2. Connections use [existing insights](#album-details) for the same account, selected provider, configured model and prompt version. If you choose to generate missing insights, normal AI charges may apply. Viewing connections itself never sends an AI request.
+3. Look for up to three other albums, the musical tags they share and a saved or scanned date. Choose a result to open its details. Changing providers can hide earlier matches until you switch back.
+4. An empty list is expected when there are too few shared tags, no matching cached insights or no other eligible albums. See [scoring](AI.md#similarity) and [fixture tests](TESTING.md#phase-8-coverage) to check the behavior without a live provider.
+
 ## Open psql
 
 **With Docker**, run this from the repository root:

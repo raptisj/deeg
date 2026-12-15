@@ -8,6 +8,7 @@ import { AIError } from "../ai/errors";
 import { enrichmentVersion } from "../ai/providers";
 import { confirmedAlbum } from "../repositories/metadata";
 import { insightRepository } from "../repositories/insights";
+import { rank } from "../similarity/rank";
 import { aiService } from "./ai";
 
 // A single Node instance coordinates concurrent tabs. No transaction spans provider I/O.
@@ -29,14 +30,26 @@ export function albumService(db: NodePgDatabase, owner: { id: string }, config: 
     };
   }
 
+  async function read(id: string) {
+    if (!z.uuid().safeParse(id).success) return null;
+    const record = await confirmedAlbum(db, owner, id);
+    if (!record) return null;
+    const current = await versionForOwner();
+    return { ...record.album, bookmarkId: record.bookmarkId, hasScan: !!record.scanId,
+      insights: current ? await cache.read(record.album.id, current.version) : null };
+  }
+
   return {
-    async read(id: string) {
-      if (!z.uuid().safeParse(id).success) return null;
-      const record = await confirmedAlbum(db, owner, id);
-      if (!record) return null;
-      const current = await versionForOwner();
-      return { ...record.album, bookmarkId: record.bookmarkId, hasScan: !!record.scanId,
-        insights: current ? await cache.read(record.album.id, current.version) : null };
+    read,
+    async related(id: string) {
+      const current = await read(id);
+      if (!current) throw new AIError("NOT_FOUND");
+      if (!current.insights) return { items: [] };
+      const candidates = await cache.priorAlbums(current.id, current.insights);
+      return rank({
+        albumId: current.id, artist: current.artist, firstReleaseDate: current.firstReleaseDate,
+        insights: current.insights,
+      }, candidates);
     },
     async generate(id: string, requestId: string) {
       if (!z.uuid().safeParse(id).success || !z.uuid().safeParse(requestId).success) throw new AIError("INVALID_INPUT");

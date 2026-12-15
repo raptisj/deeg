@@ -1,3 +1,4 @@
+import { relatedScenarios } from "./related-scenarios";
 import { discoveryScenarios } from "./discovery-scenarios";
 import { albumScenarios } from "./album-scenarios";
 import { scanScenarios } from "./scan-scenarios";
@@ -168,3 +169,4 @@ metadataScenarios(db);
 scanScenarios(db);
 albumScenarios(db);
 discoveryScenarios(db);
+relatedScenarios(db);

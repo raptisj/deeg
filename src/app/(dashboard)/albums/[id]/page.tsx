@@ -6,6 +6,7 @@ import { requireUser } from "@/server/session";
 import { albumService } from "@/server/services/albums";
 import { readAIConfig } from "@/server/ai/config";
 import { BookmarkButton } from "@/features/discovery/bookmark-button";
+import { Related } from "@/features/discovery/related";
 import { AlbumInsights } from "@/features/discovery/album-insights";
 
 export const metadata = { title: "Album details" };
@@ -60,6 +61,7 @@ export default async function AlbumDetails({ params }: PageProps<"/albums/[id]">
           ))}
         </Card>
       </div>
+      <Related key={album.id + (album.insights?.createdAt ?? "")} albumId={album.id} hasInsights={!!album.insights} />
     </>
   );
 }
