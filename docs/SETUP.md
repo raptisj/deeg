@@ -222,6 +222,28 @@ Phase 8 requires no new keys, environment variables, migrations or services.
 3. Look for up to three other albums, the musical tags they share and a saved or scanned date. Choose a result to open its details. Changing providers can hide earlier matches until you switch back.
 4. An empty list is expected when there are too few shared tags, no matching cached insights or no other eligible albums. See [scoring](AI.md#similarity) and [fixture tests](TESTING.md#phase-8-coverage) to check the behavior without a live provider.
 
+## Testing the PWA
+
+The web app manifest, icons and worker need no new environment keys or migrations. The worker registers only in production builds on secure origins. Use a separate browser profile or port from development to avoid a previously registered worker affecting `pnpm dev`.
+
+For the automated local checks, start Compose and run the following after [first setup](#first-setup). Playwright uses its own temporary database and browser profiles.
+
+```sh
+docker compose --env-file .env.local up -d --wait db
+pnpm build
+pnpm exec playwright install --only-shell chromium
+pnpm test:e2e
+```
+
+For a manual check, run `pnpm build` then `pnpm start` with the [local settings](#keys-and-sign-in) and visit [the app](http://localhost:3000). Match the port to `BETTER_AUTH_URL`. To test scanning in a production build, explicitly configure the four [image limits](#image-limits). The manifest and offline page can be checked without live provider keys.
+
+1. Open the site online first. Confirm the manifest at `/manifest.webmanifest`, browser icons and active worker at `/sw.js`. Look for the browser’s install option or Add to Home Screen where available. On a phone use an approved reachable HTTPS origin.
+2. Check Cache Storage. The app caches only the public `/offline.html` document. Switch offline, then reload Discover. Expect an offline page with **Try again**. An already open page can still show its current contents and will display a connection notice.
+3. Reconnect and choose **Try again**. Expect Discover or sign-in according to your session. No upload or account changes are replayed. The worker does not provide offline access to history, bookmarks, albums or AI.
+4. To reset a local test profile, unregister the worker in browser developer tools and remove only the `deeg-offline-` caches for that test origin. Close other tabs for that origin before retesting.
+
+See [production readiness](PROD.md) for physical-device checks, provider benchmarks and release approval.
+
 ## Open psql
 
 **With Docker**, run this from the repository root:

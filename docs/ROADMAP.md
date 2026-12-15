@@ -1,6 +1,6 @@
 # Implementation roadmap
 
-Phases 1 through 8 are implemented and verified locally. Phase 9 is pending.
+Phases 1 through 8 are implemented and verified locally. Phase 9 is in progress. The PWA and local checks are complete. Production release remains on hold.
 
 ## Phase 1 — Foundation
 - [x] Inspect existing repository, preserve existing work, pin supported Node/pnpm and dependency versions.
@@ -55,10 +55,15 @@ Local verification on 2026-12-15 passed frozen installation, peer dependency and
 Local verification on 2026-12-15 passed frozen installation, peer dependency and migration checks, lint, typecheck, 69 unit tests, 36 PostgreSQL integration tests, the production build and 28 Chromium tests across desktop and mobile layouts. The [similarity engine](AI.md#similarity) requires two shared musical categories and uses a provisional cutoff of 33 based on [16 synthetic calibration pairs and six additional checks](TESTING.md#phase-8-coverage). Real listener relevance, large-library performance and remote CI remain unverified.
 
 ## Phase 9 — PWA and production
-- [ ] Manifest/icons/service worker and real-device testing.
+- [x] Add manifest, app icons and a service worker with a static public offline fallback.
+- [x] Run local quality gates and verify Chromium installation metadata, offline recovery and cache isolation.
+- [x] Document launch requirements, release checks and rollback in [PROD.md](PROD.md).
+- [ ] Verify home-screen installation, camera, gallery and worker upgrades on real iOS and Android devices.
 - [ ] Benchmark models and costs; approve quotas, global spend ceiling and image limits.
 - [ ] Confirm licensing, privacy and retention policies; configure DigitalOcean FRA1, migrations, secrets, backups and email.
-- [ ] Run full quality gates and private beta; record measured outcomes.
+- [ ] Verify remote CI and hosted quality gates, run the private beta and record measured outcomes.
+
+Local verification on 2026-12-15 passed frozen installation, peer dependency and migration checks, lint, typecheck, 73 unit tests, 36 PostgreSQL integration tests, the production build and 32 desktop and mobile Chromium tests. Real-device installation, paid provider benchmarks, staging, remote CI and private beta remain unverified. No infrastructure was provisioned and no production deployment was attempted.
 
 ## Open decisions
 

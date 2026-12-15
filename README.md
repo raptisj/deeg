@@ -2,7 +2,7 @@
 
 A mobile-first, open-source music discovery PWA. Photograph an unfamiliar vinyl or CD cover, identify the album, understand its sound, save it for later and connect it to previous discoveries.
 
-Discover supports camera and gallery scanning. The app identifies the cover with the selected AI provider, checks the release group with MusicBrainz and saves a verified scan. Ambiguous results require confirmation. Manual search and retries are available. Open **View album** for verified facts and Spotify, YouTube and Bandcamp searches. Choose **Generate insights** to request an AI interpretation. Results are private to your account. History keeps each confirmed scan. Bookmark albums independently and search both lists by artist or title across signed-in devices. Album details show up to three related discoveries from your own history and bookmarks, with shared tags and a scan or save date. PWA support is still planned.
+Discover supports camera and gallery scanning. The app identifies the cover with the selected AI provider, checks the release group with MusicBrainz and saves a verified scan. Ambiguous results require confirmation. Manual search and retries are available. Open **View album** for verified facts and Spotify, YouTube and Bandcamp searches. Choose **Generate insights** to request an AI interpretation. Results are private to your account. History keeps each confirmed scan. Bookmark albums independently and search both lists by artist or title across signed-in devices. Album details show up to three related discoveries from your own history and bookmarks, with shared tags and a scan or save date. The production build includes an installable web app and a public offline page. Scanning and account data require a connection.
 
 ## MVP
 
@@ -14,7 +14,7 @@ Next.js App Router / TypeScript / pnpm / Tailwind CSS / shadcn/ui / PostgreSQL /
 
 ## Local development
 
-See the [setup guide](docs/SETUP.md) for [keys and sign-in](docs/SETUP.md#keys-and-sign-in), [AI configuration](docs/SETUP.md#ai-providers), [MusicBrainz](docs/SETUP.md#musicbrainz), [record scanning](docs/SETUP.md#record-scanning), [album details and migration](docs/SETUP.md#album-details), [history and bookmarks](docs/SETUP.md#history-and-bookmarks), [related discoveries](docs/SETUP.md#related-discoveries), [psql commands](docs/SETUP.md#open-psql) and [troubleshooting](docs/SETUP.md#troubleshooting).
+See the [setup guide](docs/SETUP.md) for [keys and sign-in](docs/SETUP.md#keys-and-sign-in), [AI configuration](docs/SETUP.md#ai-providers), [MusicBrainz](docs/SETUP.md#musicbrainz), [record scanning](docs/SETUP.md#record-scanning), [album details and migration](docs/SETUP.md#album-details), [history and bookmarks](docs/SETUP.md#history-and-bookmarks), [related discoveries](docs/SETUP.md#related-discoveries), [PWA checks](docs/SETUP.md#testing-the-pwa), [psql commands](docs/SETUP.md#open-psql) and [troubleshooting](docs/SETUP.md#troubleshooting).
 
 Use Node.js 24.24.0 (see `.nvmrc`) and pnpm 12.29.0 (see `package.json`). With that Node version active, install pnpm if needed using `npm install --global pnpm@12.29.0`.
 
@@ -76,6 +76,7 @@ Keep Compose running for integration and browser tests. Each suite creates and r
 - [AI and similarity](docs/AI.md)
 - [Security](docs/SECURITY.md)
 - [Deployment](docs/DEPLOYMENT.md)
+- [Production readiness and release checklist](docs/PROD.md)
 - [Testing](docs/TESTING.md)
 - [Roadmap](docs/ROADMAP.md)
 

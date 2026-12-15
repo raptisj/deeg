@@ -64,3 +64,9 @@ Run `pnpm exec vitest run tests/similarity.test.ts` to reproduce the [synthetic 
 With the two-category minimum fixed, the test evaluates integer cutoffs 0–100 against 16 labeled pairs (eight positive, eight negative). F1, the harmonic mean of precision and recall, is highest throughout 31–35. The middle cutoff of 33 classifies all 16 calibration pairs and all six separate synthetic checks as labeled. These small constructed sets cannot estimate real listener relevance. The PRD’s 80% human-review target remains unverified.
 
 Unit tests also cover spelling variants, missing attributes, weighted overlap, honest explanations, self-exclusion and stable ordering. PostgreSQL cases cover repeat scans, bookmark-only access, older entries beyond a list page, deletion, isolation and mismatched or invalid cache entries. Chromium exercises authentication, empty states, link navigation and rendering after insights become available on desktop and mobile layouts.
+
+## Phase 9 coverage
+
+Worker unit tests execute the shipped script against isolated cache and network boundaries. They cover unmarked responses, HTTP errors, credential omission, ignored request types, network failure and removal of obsolete app caches only. Production Playwright tests inspect the manifest, image dimensions, worker scope and Chromium installability errors. They exercise offline navigation, failed API calls and reconnection. The authenticated scanner flow verifies the sole Cache Storage entry after uploads and private navigation.
+
+See [local PWA checks](SETUP.md#testing-the-pwa) and [release evidence](PROD.md). Automated browser checks do not establish device installation, camera behavior, live provider quality or production readiness.

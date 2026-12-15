@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ff714b">
+  <meta name="robots" content="noindex">
+  <title>Offline · deeg</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #f8f7f2; color: #20211f; font: 1rem/1.5 system-ui, sans-serif }
+    main { padding: clamp(1.25rem,6vw,4rem); max-width: 46rem; margin: auto }
+    strong { font-size: 2rem; letter-spacing: -.06em; font-weight: 900 }
+    section { margin-top: 1.5rem; border-radius: 1.2rem; background: #ff714b; padding: clamp(1.5rem,7vw,4rem) }
+    .record { width: 7rem; aspect-ratio: 1; border-radius: 50%; transform: rotate(-20deg);
+      background: radial-gradient(circle,#fff 3%,#ff714b 4% 24%,transparent 25%),
+        conic-gradient(#ffffff55, transparent 22% 50%, #ffffff55, transparent 72%),
+        repeating-radial-gradient(#20211f 0 3px,#393a36 4px 5px) }
+    h1 { font-size: clamp(2rem,7vw,3.2rem); line-height: 1.05; letter-spacing: -.05em; margin: 1.5rem 0 0 }
+    p { max-width: 25rem; margin: 1rem 0 1.75rem }
+    a { color: #fffefa; background: #20211f; border-radius: 2rem; display: inline-block;
+      padding: .8rem 1.5rem; font-weight: 650; text-decoration: none }
+    a:focus-visible { outline: 3px solid #1447bd; outline-offset: 4px }
+  </style>
+</head>
+<body>
+  <main>
+    <strong>deeg</strong>
+    <section>
+      <div class="record" aria-hidden="true"></div>
+      <h1>You’re offline</h1>
+      <p>Reconnect to scan a cover, open your history or see your bookmarks. No scans are queued.</p>
+      <a href="/discover">Try again</a>
+    </section>
+  </main>
+</body>
+</html>

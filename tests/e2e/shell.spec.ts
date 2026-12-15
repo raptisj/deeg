@@ -117,6 +117,7 @@ test.describe("verified account", () => {
     await expect(page.getByRole("link", { name: "View album" })).toHaveAttribute("href", /^\/albums\/[a-f0-9-]+$/);
     await page.getByRole("button", { name: "Scan another cover" }).click();
     await expect(page.getByRole("button", { name: "Take photo" })).toBeVisible();
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
     const nav = page.getByRole("navigation", { name: "Primary" });
     for (const name of ["History", "Bookmarks", "Discover"]) {
       const link = nav.getByRole("link", { name });
@@ -126,6 +127,11 @@ test.describe("verified account", () => {
       await expect(link).toHaveAttribute("aria-current", "page");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     }
+    const cached = await page.evaluate(async () => {
+      const entries = await Promise.all((await caches.keys()).map(async (key) => (await caches.open(key)).keys()));
+      return entries.flat().map((entry) => new URL(entry.url).pathname + new URL(entry.url).search);
+    });
+    expect(cached).toEqual(["/offline.html"]);
   });
 
   test("keyboard users can skip navigation and reach settings and sign-in", async ({ page }) => {

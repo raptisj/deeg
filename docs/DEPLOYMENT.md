@@ -1,5 +1,7 @@
 # Deployment
 
+Use the [production readiness checklist](PROD.md) for release gates, configuration, migration rehearsal, device tests and rollback. No deployment has been authorized.
+
 Approved: DigitalOcean App Platform and Managed PostgreSQL, Frankfurt FRA1; one app instance initially. Use managed TLS and encrypted environment secrets. Confirm service/region availability and current pricing when provisioning. Planned GitHub CI/CD, `.do/app.yaml`, Dockerfile and Docker Compose for local/self-hosted use. No resource has been provisioned by this specification.
 
 ## Local

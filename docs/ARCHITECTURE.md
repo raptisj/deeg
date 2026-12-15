@@ -65,3 +65,11 @@ PostgreSQL is the source of truth for confirmed scans and saved albums. History 
 The album service checks access and selects the current account’s active interpretation. A single candidate query groups completed scans by album, joins bookmarks and version-matched private insights and excludes the target. The server compares eligible albums across the full library and retains the three best matches. A single request can read all eligible records for the account. Large-library performance remains unmeasured.
 
 The [similarity engine](AI.md#similarity) is deterministic and has no provider dependencies. No scores or suggestions are persisted. Changes to bookmarks, history and insight versions take effect on the next read.
+
+## Progressive web app
+
+The root layout exposes a [Next.js manifest](https://nextjs.org/docs/app/guides/progressive-web-apps), standalone launch at `/discover`, an SVG tab icon and PNG home-screen icons. The design uses the existing record motif and palette. Confirm final branding before launch. See [browser installation requirements](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable).
+
+The production client registers a root-scoped [service worker](https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API/Using_Service_Workers) on secure origins. Every allowed document navigation tries the network first. A failed connection can return the self-contained public fallback. Normal HTTP responses, including access denials and server errors, pass through. The worker never writes runtime responses to Cache Storage. Installation is optional and ordinary online use continues if registration fails.
+
+When updating the shell, bump the version in `public/sw.js`. Leave the worker URL stable and revalidatable. The replacement waits for the previous worker’s clients to close before activating. Activation removes obsolete app shell caches and claims clients. No push or background synchronization is registered.

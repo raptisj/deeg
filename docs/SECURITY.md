@@ -43,3 +43,9 @@ Every list query and mutation uses the verified session owner. Cursors only posi
 ## Related discoveries
 
 Target access, candidate history, bookmarks and insight versions use the verified session owner. A cached insight alone grants no album access. The server checks MusicBrainz provenance and validates cached interpretation data before comparing albums. The response includes only the displayed shared evidence and the account’s own activity dates. The UI renders explanations as text. No listening history, scan data or tags leave the application for similarity processing.
+
+## Offline boundary
+
+The worker installs only `/offline.html`, fetched without credentials and with redirects rejected. Installation requires HTTP 200, HTML content type and the explicit public shell header. Keep the document static, script-free, free of user data and independent of runtime assets. Preserve the shell marker only on this path. Never rewrite a login or error page to the shell URL.
+
+Only same-origin GET navigations to known page routes can receive the fallback. APIs, uploads, mutations, OAuth callbacks, non-document requests and other origins bypass it. The shell links back to a fixed Discover path. Cache Storage never receives personalized documents, request URLs with tokens, photographs or account data. Check browser history, logout behavior and upstream HTTP caching independently during [release testing](PROD.md).
