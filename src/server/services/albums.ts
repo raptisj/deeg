@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { editInput, insights, type Interpretation } from "../../lib/insights";
@@ -10,6 +11,14 @@ import { confirmedAlbum } from "../repositories/metadata";
 import { insightRepository } from "../repositories/insights";
 import { rank } from "../similarity/rank";
 import { aiService } from "./ai";
+
+// One automatic reservation per account, album and interpretation version, even across reloads.
+// Format the namespaced digest as a custom UUID (v8) for the existing usage ledger.
+function automaticRequestId(key: string) {
+  const hex = createHash("sha256").update("deeg:album-insights:" + key).digest("hex");
+  return [hex.slice(0, 8), hex.slice(8, 12), "8" + hex.slice(13, 16),
+    "a" + hex.slice(17, 20), hex.slice(20, 32)].join("-");
+}
 
 // A single Node instance coordinates concurrent tabs. No transaction spans provider I/O.
 const instance = globalThis as typeof globalThis & { deegEnrichment?: Map<string, Promise<Interpretation>> };
@@ -61,7 +70,7 @@ export function albumService(db: NodePgDatabase, owner: { id: string }, config: 
       }, candidates);
     },
     async generate(id: string, requestId: string) {
-      if (!z.uuid().safeParse(id).success || !z.uuid().safeParse(requestId).success) throw new AIError("INVALID_INPUT");
+      if (!z.uuid().safeParse(id).success || (requestId !== "automatic" && !z.uuid().safeParse(requestId).success)) throw new AIError("INVALID_INPUT");
       const record = await confirmedAlbum(db, owner, id);
       if (!record) throw new AIError("NOT_FOUND");
       const { scanId, album } = record;
@@ -77,7 +86,7 @@ export function albumService(db: NodePgDatabase, owner: { id: string }, config: 
         const saved = await cache.read(album.id, version);
         if (saved) return saved;
         const result = await ai.execute({
-          operation: "enrich", scanId, requestId,
+          operation: "enrich", scanId, requestId: requestId === "automatic" ? automaticRequestId(key) : requestId,
           input: {
             musicbrainzReleaseGroupId: album.musicbrainzId, artist: album.artist,
             title: album.title, firstReleaseDate: album.firstReleaseDate,

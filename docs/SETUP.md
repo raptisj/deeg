@@ -206,8 +206,8 @@ pnpm db:migrate
 pnpm dev
 ```
 
-1. After a confirmed scan, choose **View album**. The page shows the stored MusicBrainz facts and external search links. Opening the page and refreshing it make no AI requests.
-2. To request an interpretation, check the selected provider and billing mode in [AI settings](#ai-providers), then choose **Generate insights**. An uncached request sends the verified release group ID, artist, title and first release date to that provider. Charges may apply. No photo or audio is sent for this step.
+1. After a confirmed scan, choose **View album**. The page shows the stored MusicBrainz facts and external search links. Opening a scanned album automatically requests missing insights. Saved interpretations, including edits, are reused.
+2. Check your default provider and billing mode in [AI settings](#ai-providers) before opening an album. **About the sound** uses those settings even if you switched providers for cover recognition. An uncached request sends the verified release group ID, artist, title and first release date to that provider. Charges may apply. No photo or audio is sent for this step.
 3. Refresh the page to see the saved interpretation. Repeat scans reuse it for your account with the same provider, model and prompt version. Each account generates its own results.
 4. If generation fails, the verified album and search links remain available. Check settings or wait for the provider or quota to recover before choosing **Retry insights**. A new attempt after a provider failure may incur another charge. A network interruption retries the same request while the page stays open.
 
@@ -238,7 +238,7 @@ pnpm dev
 Phase 8 requires no new keys, environment variables, migrations or services.
 
 1. Open a confirmed album from [History](http://localhost:3000/history) or [Bookmarks](http://localhost:3000/bookmarks). Check **Related discoveries** below the album details.
-2. Connections use [existing insights](#album-details) for the same account, selected provider, configured model and prompt version. If you choose to generate missing insights, normal AI charges may apply. Viewing connections itself never sends an AI request.
+2. Connections use [existing insights](#album-details) for the same account, selected provider, configured model and prompt version. Opening a scanned album without matching insights can incur normal AI charges. Viewing connections itself never sends an AI request.
 3. Look for up to three other albums, the musical tags they share and a saved or scanned date. Choose a result to open its details. Changing providers can hide earlier matches until you switch back.
 4. An empty list is expected when there are too few shared tags, no matching cached insights or no other eligible albums. See [scoring](AI.md#similarity) and [fixture tests](TESTING.md#phase-8-coverage) to check the behavior without a live provider.
 

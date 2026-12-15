@@ -74,7 +74,8 @@ export function ScanOptions({ busy, onScan }: Props) {
       </fieldset>
       <p className="text-sm">
         {valid && `Scanning sends this cover to ${providerNames[selected]}. `}
-        Deeg keeps no photo. Provider retention policies and usage charges may apply.
+        Deeg keeps no photo. Opening a scanned album automatically sends its metadata to your
+        default AI provider for missing insights. Provider retention policies and usage charges may apply.
       </p>
       <button className="rounded-full bg-primary px-5 py-3 font-semibold text-primary-foreground disabled:opacity-50"
         disabled={busy || !valid || remaining === 0}

@@ -129,6 +129,20 @@ export function albumScenarios(db: NodePgDatabase) {
     expect((await service.read(id))?.insights).toBeNull();
   });
 
+  test("automatic generation shares a reservation across reloads and waits for a deliberate retry", async () => {
+    const { service, album, client, confirm, owner } = await fixture();
+    await expect(service.generate(album.id, "automatic")).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await confirm();
+    client.enrichAlbum.mockRejectedValueOnce(new AIError("TIMEOUT"));
+    await expect(service.generate(album.id, "automatic")).rejects.toMatchObject({ code: "TIMEOUT" });
+    const reopened = albumService(db, owner, config, () => client);
+    await expect(reopened.generate(album.id, "automatic")).rejects.toMatchObject({ code: "DUPLICATE_REQUEST" });
+    expect(client.enrichAlbum).toHaveBeenCalledTimes(1);
+    const saved = await reopened.generate(album.id, randomUUID());
+    expect(await service.generate(album.id, "automatic")).toEqual(saved);
+    expect(client.enrichAlbum).toHaveBeenCalledTimes(2);
+  });
+
   test("unknown provider outcome preserves album, replay never dispatches, explicit retry recovers", async () => {
     const { service, owner, album, client, confirm } = await fixture();
     await confirm();

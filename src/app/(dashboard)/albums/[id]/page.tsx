@@ -60,7 +60,7 @@ export default async function AlbumDetails({ params }: PageProps<"/albums/[id]">
           <AlbumInsights key={album.id + (album.insights?.revision ?? "")} albumId={album.id} initial={album.insights} />
         ) : (
           <Card className="gap-2 px-6">
-            <h2 className="text-xl font-bold">AI interpretation</h2>
+            <h2 className="text-xl font-bold">About the sound</h2>
             <p><Link className="underline" href="/discover">Scan this album again</Link> to generate insights.</p>
           </Card>
         )}

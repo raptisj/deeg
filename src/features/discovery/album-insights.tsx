@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pencil, Sparkles } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { interpretation, type InsightContent, type Interpretation } from "@/lib/insights";
@@ -54,7 +54,8 @@ export function AlbumInsights({
 }) {
   const router = useRouter();
   const client = useQueryClient();
-  const key = useRef<string | null>(null);
+  const key = useRef<string | null>("automatic");
+  const started = useRef(false);
   const [data, setData] = useState(initial);
   const [editing, setEditing] = useState(false);
   function saved(result: Interpretation) {
@@ -78,6 +79,19 @@ export function AlbumInsights({
       if (error instanceof ApiError) key.current = null;
     },
   });
+  const start = generate.mutate;
+  useEffect(() => {
+    if (initial || started.current) return;
+    function whenVisible() {
+      if (started.current || document.visibilityState !== "visible") return;
+      started.current = true;
+      start();
+    }
+    whenVisible();
+    document.addEventListener("visibilitychange", whenVisible);
+    return () => document.removeEventListener("visibilitychange", whenVisible);
+  }, [initial, start]);
+
   const edit = useMutation({
     mutationFn: (personal: InsightContent | null): Promise<Interpretation> =>
       request(`/api/albums/${albumId}/insights`, interpretation, {
@@ -88,7 +102,9 @@ export function AlbumInsights({
   });
   const error =
     generate.error instanceof ApiError
-      ? generate.error.message
+      ? generate.error.code === "DUPLICATE_REQUEST"
+        ? "A previous request hasn’t returned a saved result."
+        : generate.error.message
       : generate.isError
         ? "Couldn’t confirm the result. Retry to check the same request."
         : "";
@@ -99,7 +115,7 @@ export function AlbumInsights({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-xl font-bold">
             <Sparkles size={20} aria-hidden />
-            {data?.original ? "Your interpretation" : "AI interpretation"}
+            {data?.original ? "Your interpretation" : "About the sound"}
           </h2>
           {data && !editing && (
             <button type="button" disabled={edit.isPending} onClick={() => setEditing(true)}
@@ -109,7 +125,7 @@ export function AlbumInsights({
           )}
         </div>
         <p className="mt-1 text-sm text-muted-foreground">
-          {data?.original ? "Edited by you from the original AI interpretation." : "Based on album metadata. No audio was analyzed."}
+          {data?.original ? "Edited by you from the original AI interpretation." : "AI interpretation based on album metadata. No audio was analyzed."}
         </p>
       </div>
       {data && editing ? (
@@ -132,30 +148,24 @@ export function AlbumInsights({
         </>
       ) : (
         <>
-          <p>
-            Generate a description of the sound, moods and instruments. This
-            sends verified metadata to your selected provider and may incur
-            charges under your{" "}
-            <Link className="underline" href="/settings">
-              AI settings
-            </Link>
-            .
-          </p>
           <p role="status">
-            {generate.isPending
-              ? "Generating insights…"
-              : error
-                ? error + " Your verified album is still saved."
-                : "No insights yet."}
+            {error ? error + " Your verified album is still saved." : "Preparing the sound description…"}
           </p>
-          <button
-            type="button"
-            disabled={generate.isPending}
-            onClick={() => generate.mutate()}
-            className="self-start rounded-full bg-primary px-5 py-3 font-semibold text-primary-foreground disabled:opacity-50"
-          >
-            {error ? "Retry insights" : "Generate insights"}
-          </button>
+          {error && (
+            <>
+              <p className="text-sm text-muted-foreground">
+                Retrying may incur charges under your{" "}
+                <Link className="underline" href="/settings">AI settings</Link>.
+              </p>
+              <button
+                type="button"
+                onClick={() => generate.mutate()}
+                className="self-start rounded-full bg-primary px-5 py-3 font-semibold text-primary-foreground"
+              >
+                Retry insights
+              </button>
+            </>
+          )}
         </>
       )}
       {edit.isError && <p role="alert">

@@ -274,6 +274,12 @@ test.describe("verified account", () => {
         return route.fulfill({ contentType: "image/svg+xml",
           body: '<svg xmlns="http://www.w3.org/2000/svg" width="50" height="50"><rect width="50" height="50"/></svg>' });
       });
+      const insightKeys: string[] = [];
+      page.on("request", req => {
+        if (req.method() === "POST" && new URL(req.url()).pathname === endpoint) {
+          insightKeys.push(req.headers()["idempotency-key"]);
+        }
+      });
       await page.goto("/albums/" + id);
       await expect(page.getByRole("heading", { name: "Day & Night" })).toBeVisible();
       const art = page.getByRole("img", { name: "Day & Night album cover" });
@@ -300,8 +306,9 @@ test.describe("verified account", () => {
         await expect(link).toHaveAttribute("rel", "noopener noreferrer");
         await expect(link).toHaveAttribute("href", /A%2FB%20Day%20%26%20Night$/);
       }
-      await page.getByRole("button", { name: "Generate insights" }).click();
+      await expect(page.getByRole("button", { name: "Generate insights" })).toHaveCount(0);
       await expect(page.getByRole("status")).toContainText("Your verified album is still saved");
+      expect(insightKeys).toEqual(["automatic"]);
       await pool.query("insert into user_settings (user_id,preferred_provider,billing_mode) values ($1,'openai','byok')", [owner]);
       await pool.query(`insert into album_insights (user_id,album_id,summary,genres,moods,provider,model,prompt_version)
         values ($1,$2,'A <strong>bright</strong> sound.', '["soul"]','["dreamy"]','openai','test-model','enrich_v1')`, [owner, id]);
@@ -328,7 +335,8 @@ test.describe("verified account", () => {
         await page.route(cover, route => route.fulfill({ status: 404 }));
       }
       await page.reload();
-      await expect(page.getByRole("heading", { name: "AI interpretation" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "About the sound" })).toBeVisible();
+      expect(insightKeys).toEqual(["automatic", expect.stringMatching(/^[a-f0-9-]{36}$/)]);
       await expect(page.getByText("soul", { exact: true })).toBeVisible();
       await expect(page.getByText("Instrumentation")).toHaveCount(0);
       await expect(art).toHaveCount(0);
@@ -360,7 +368,7 @@ test.describe("verified account", () => {
       await expect(page.getByText("A <strong>bright</strong> sound.")).toBeVisible();
       page.once("dialog", dialog => dialog.accept());
       await page.getByRole("button", { name: "Restore original" }).click();
-      await expect(page.getByRole("heading", { name: "AI interpretation" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "About the sound" })).toBeVisible();
       await expect(page.getByText("Personal context")).toHaveCount(0);
       await expect(connections.getByRole("link")).toBeVisible();
       await connections.getByRole("link").click();

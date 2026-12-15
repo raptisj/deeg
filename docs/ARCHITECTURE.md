@@ -54,7 +54,7 @@ Exact dependency/model versions, hosted quota and budget, production relevance c
 
 ## Album experience
 
-The server-rendered album page and authenticated API use the same album service. A completed scan or bookmark grants its owner access to local verified facts and generated listening searches. The client requests generation only on explicit action. Cached interpretations are account-specific. Concurrent equivalent requests share an in-flight promise within the approved single Node process. Introduce shared coordination before scaling to multiple processes. No database transaction spans provider I/O.
+The server-rendered album page and authenticated API use the same album service. A completed scan or bookmark grants its owner access to local verified facts and generated listening searches. Once visible, the client requests missing insights for a scanned album via POST. Server rendering, prefetch and bookmark-only access never start generation. Retries after provider failure require explicit action. Cached interpretations are account-specific. Concurrent equivalent requests share an in-flight promise within the approved single Node process. Introduce shared coordination before scaling to multiple processes. No database transaction spans provider I/O.
 
 ## Personal discovery
 

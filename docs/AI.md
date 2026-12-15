@@ -59,7 +59,7 @@ The scan service invokes identification only after validating and re-encoding a 
 
 ## Phase 6 album interpretation
 
-Only an explicit request can start enrichment. The provider receives verified identity fields from MusicBrainz. The UI distinguishes the original AI interpretation from personal edits and omits empty tag groups and context. Provenance is stored internally. The app does not analyze audio.
+The visible album page automatically requests missing insights for a completed scan. The server derives one automatic reservation ID per account, album, provider, model and prompt version. A failed reservation cannot trigger another paid call on reload. A fresh attempt after a provider failure requires **Retry insights**. The provider receives verified identity fields from MusicBrainz. The UI distinguishes the original AI interpretation from personal edits and omits empty tag groups and context. Provenance is stored internally. The app does not analyze audio.
 
 The cache matches the account, album, selected provider, configured model and current prompt version. Reads validate the content with Zod. A matching entry remains readable without a working provider key. No cross-account reuse or time-based expiry has been enabled.
 
