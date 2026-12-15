@@ -2,7 +2,7 @@ import "server-only";
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { ownedBy } from "./ownership";
-import { albums, albumLinks, scans } from "../../db/schema/app";
+import { albums, albumLinks, bookmarks, scans } from "../../db/schema/app";
 import { candidate, type Candidate } from "../metadata/contracts";
 import { listeningLinks } from "../metadata/links";
 
@@ -22,13 +22,15 @@ function album(row: typeof albums.$inferSelect) {
 }
 
 export async function confirmedAlbum(db: NodePgDatabase, owner: { id: string }, albumId: string) {
-  const [record] = await db.select({ scanId: scans.id, row: albums }).from(scans)
-    .innerJoin(albums, eq(scans.albumId, albums.id))
-    .where(and(ownedBy(owner).scans, eq(scans.status, "completed"), eq(scans.albumId, albumId)))
+  const scope = ownedBy(owner);
+  const [record] = await db.select({ scanId: scans.id, bookmarkId: bookmarks.id, row: albums }).from(albums)
+    .leftJoin(scans, and(eq(scans.albumId, albums.id), scope.scans, eq(scans.status, "completed")))
+    .leftJoin(bookmarks, and(eq(bookmarks.albumId, albums.id), scope.bookmarks))
+    .where(and(eq(albums.id, albumId), sql`(${scans.id} is not null or ${bookmarks.id} is not null)`))
     .orderBy(desc(scans.scannedAt), desc(scans.id)).limit(1);
   if (!record) return null;
   const verified = fromVerifiedRow(record.row);
-  return verified && { scanId: record.scanId, album: verified };
+  return verified && { scanId: record.scanId, bookmarkId: record.bookmarkId, album: verified };
 }
 
 function fromVerifiedRow(row: typeof albums.$inferSelect) {

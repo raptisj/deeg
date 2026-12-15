@@ -1,0 +1,130 @@
+import { randomUUID } from "node:crypto";
+import { eq, sql } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { expect, test } from "vitest";
+import { aiUsage, albumInsights, scans, userSettings } from "../../src/db/schema/app";
+import { user } from "../../src/db/schema/auth";
+import { parseDiscoveryQuery } from "../../src/lib/discovery";
+import { readAIConfig } from "../../src/server/ai/config";
+import { aiRepository } from "../../src/server/repositories/ai";
+import { discoveryRepository } from "../../src/server/repositories/discovery";
+import { metadataRepository } from "../../src/server/repositories/metadata";
+import { albumService } from "../../src/server/services/albums";
+
+export function discoveryScenarios(db: NodePgDatabase) {
+  async function fixture() {
+    const owner = { id: randomUUID() };
+    await db.insert(user).values({ ...owner, name: "Test", email: owner.id + "@example.com" });
+    const album = await metadataRepository(db).save({
+      title: "Echo 100%", artist: "A_B", firstReleaseDate: "1980", musicbrainzId: randomUUID(),
+    }, new Date());
+    const repo = discoveryRepository(db, owner);
+    const service = albumService(db, owner, readAIConfig(process.env));
+    async function scan(albumId = album.id, confirmed = true) {
+      const [row] = await db.insert(scans).values({
+        albumId, status: confirmed ? "completed" : "failed", userId: owner.id,
+        scannedAt: confirmed ? new Date("2026-01-02T03:04:05Z") : null, idempotencyKey: randomUUID(),
+      }).returning();
+      return row.id;
+    }
+    return { owner, album, repo, service, scan };
+  }
+
+  test("history keeps repeat events and uses stable cursors, literal search and completed rows only", async () => {
+    const { repo, album, scan } = await fixture();
+    const ids = [await scan(), await scan(), await scan()].sort().reverse();
+    const failed = await scan(album.id, false);
+    await expect(repo.removeScan(failed)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    const first = await repo.list("scans", { limit: 2, q: "eCHO 100%" });
+    expect(first.items.map((row) => row.id)).toEqual(ids.slice(0, 2));
+    await repo.removeScan(ids[1]);
+    const query = parseDiscoveryQuery(new URLSearchParams({ cursor: first.nextCursor! }))!;
+    const last = await repo.list("scans", query);
+    expect(last.items.map((row) => row.id)).toEqual(ids.slice(2));
+    expect(last.nextCursor).toBeNull();
+    expect((await repo.list("scans", { limit: 20, q: "a_b" })).items).toHaveLength(2);
+    expect((await repo.list("scans", { limit: 20, q: "e_ho" })).items).toHaveLength(0);
+  });
+
+  test("bookmarks deduplicate concurrent saves, preserve microseconds and paginate independently", async () => {
+    const { repo, album, scan, service } = await fixture();
+    const other = await fixture();
+    await scan();
+    await scan(other.album.id);
+    const results = await Promise.all(Array.from({ length: 5 }, () => repo.save(album.id)));
+    expect(results.filter((item) => item.created)).toHaveLength(1);
+    expect(new Set(results.map((item) => item.row.id)).size).toBe(1);
+    const second = await repo.save(other.album.id);
+    await db.execute(sql`update bookmarks set saved_at = '2026-01-01 01:01:01.123456+00' where id = ${second.row.id}`);
+    await db.execute(sql`update bookmarks set saved_at = '2026-01-01 01:01:01.123455+00' where id = ${results[0].row.id}`);
+    const first = await repo.list("bookmarks", { limit: 1, q: "echo" });
+    expect(first.items[0].id).toBe(second.row.id);
+    const page = await repo.list("bookmarks", parseDiscoveryQuery(new URLSearchParams({ cursor: first.nextCursor! }))!);
+    expect(page.items.map((item) => item.albumId)).toEqual([album.id]);
+    await repo.removeBookmark(second.row.id);
+    expect((await repo.list("scans", { limit: 20 })).items).toHaveLength(2);
+    expect(await service.read(other.album.id)).toMatchObject({ hasScan: true, bookmarkId: null });
+  });
+
+  test("another account cannot follow IDs, bookmark a private scan or remove records", async () => {
+    const a = await fixture();
+    const b = await fixture();
+    const id = await a.scan();
+    const saved = await a.repo.save(a.album.id);
+    await b.scan(a.album.id, false);
+    expect(await b.service.read(a.album.id)).toBeNull();
+    await expect(b.repo.save(a.album.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(b.repo.removeScan(id)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(b.repo.removeBookmark(saved.row.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    for (const kind of ["bookmarks", "scans"] as const) {
+      expect((await b.repo.list(kind, { limit: 20 })).items).toEqual([]);
+      expect((await a.repo.list(kind, { limit: 20 })).items).toHaveLength(1);
+    }
+  });
+
+  test("saved album keeps its cached interpretation after the final scan is removed", async () => {
+    const { repo, owner, service, album, scan } = await fixture();
+    const id = await scan();
+    const saved = await repo.save(album.id);
+    await db.insert(userSettings).values({ userId: owner.id, preferredProvider: "openai", billingMode: "byok" });
+    await db.insert(albumInsights).values({ userId: owner.id, albumId: album.id, summary: "Quiet",
+      provider: "openai", model: "test-model", promptVersion: "enrich_v1" });
+    await repo.removeScan(id);
+    expect(await service.read(album.id)).toMatchObject({
+      hasScan: false, bookmarkId: saved.row.id, links: album.links, insights: { summary: "Quiet" },
+    });
+    expect((await repo.save(album.id)).created).toBe(false);
+    await expect(service.generate(album.id, randomUUID())).rejects.toMatchObject({ code: "SCAN_REQUIRED" });
+    await repo.removeBookmark(saved.row.id);
+    expect(await service.read(album.id)).toBeNull();
+    await expect(repo.save(album.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  test("deleting an owned scan detaches usage but retains distinct daily hosted quota and costs", async () => {
+    const { repo, owner, scan } = await fixture();
+    const scanId = await scan();
+    const ai = aiRepository(db, owner);
+    const entry = { scanId, provider: "openai", model: "test", operation: "identify", billingMode: "hosted" } as const;
+    const limits = { limit: 1, budget: 1000, reserve: 1 };
+    const requestId = randomUUID();
+    await ai.reserve({ ...entry, requestId }, limits);
+    await ai.reserve({ ...entry, requestId: randomUUID(), operation: "enrich" }, limits);
+    await ai.reserve({ ...entry, requestId: randomUUID(), billingMode: "byok" }, limits);
+    await db.insert(aiUsage).values({ ...entry, userId: owner.id, requestId: randomUUID(), status: "failed",
+      createdAt: new Date("2024-01-01T00:00:00Z") });
+    expect((await ai.allowance(1)).used).toBe(1);
+    await repo.removeScan(scanId);
+    await ai.finish(requestId, "succeeded", { inputTokens: 10 });
+    const rows = await db.select().from(aiUsage).where(eq(aiUsage.userId, owner.id));
+    expect(rows).toHaveLength(4);
+    expect(rows.every((row) => !row.scanId && row.detachedQuotaId !== scanId)).toBe(true);
+    expect(rows.find((row) => row.billingMode === "byok")?.detachedQuotaId).toBeNull();
+    const hosted = rows.filter((row) => row.billingMode === "hosted");
+    expect(hosted.every((row) => !!row.detachedQuotaId)).toBe(true);
+    expect(new Set(hosted.map((row) => row.detachedQuotaId)).size).toBe(2);
+    expect(hosted.find((row) => row.requestId === requestId)).toMatchObject({ inputTokens: 10, reservedCost: "0.000001" });
+    expect((await ai.allowance(1)).used).toBe(1);
+    await expect(ai.reserve({ ...entry, scanId: await scan(), requestId: randomUUID() }, limits))
+      .rejects.toMatchObject({ code: "QUOTA" });
+  });
+}

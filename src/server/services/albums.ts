@@ -35,21 +35,23 @@ export function albumService(db: NodePgDatabase, owner: { id: string }, config: 
       const record = await confirmedAlbum(db, owner, id);
       if (!record) return null;
       const current = await versionForOwner();
-      return { ...record.album, insights: current ? await cache.read(record.album.id, current.version) : null };
+      return { ...record.album, bookmarkId: record.bookmarkId, hasScan: !!record.scanId,
+        insights: current ? await cache.read(record.album.id, current.version) : null };
     },
     async generate(id: string, requestId: string) {
       if (!z.uuid().safeParse(id).success || !z.uuid().safeParse(requestId).success) throw new AIError("INVALID_INPUT");
       const record = await confirmedAlbum(db, owner, id);
       if (!record) throw new AIError("NOT_FOUND");
+      const { scanId, album } = record;
+      if (!scanId) throw new AIError("SCAN_REQUIRED");
       const current = await versionForOwner();
       if (!current) throw new AIError("NOT_CONFIGURED");
       const { selection, version } = current;
-      const { scanId, album } = record;
       const key = JSON.stringify([owner.id, album.id, version]);
       const existing = pending.get(key);
       if (existing) return existing;
 
-      async function generateOnce() {
+      const generateOnce = async () => {
         const saved = await cache.read(album.id, version);
         if (saved) return saved;
         const result = await ai.execute({
@@ -65,7 +67,7 @@ export function albumService(db: NodePgDatabase, owner: { id: string }, config: 
         const stored = await cache.save(album.id, version, data);
         if (!stored) throw new AIError("INVALID_RESPONSE");
         return stored;
-      }
+      };
 
       const task = generateOnce().finally(() => pending.delete(key));
       pending.set(key, task);

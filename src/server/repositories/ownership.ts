@@ -8,6 +8,7 @@ type Owner = { id: string };
 export function ownedBy(user: Owner) {
   return {
     insights: eq(albumInsights.userId, user.id),
+    bookmarks: eq(bookmarks.userId, user.id),
     scans: eq(scans.userId, user.id),
     settings: eq(userSettings.userId, user.id),
     record: (table: PersonalRecord, id: string) =>

@@ -5,6 +5,7 @@ import { getDb } from "@/db";
 import { requireUser } from "@/server/session";
 import { albumService } from "@/server/services/albums";
 import { readAIConfig } from "@/server/ai/config";
+import { BookmarkButton } from "@/features/discovery/bookmark-button";
 import { AlbumInsights } from "@/features/discovery/album-insights";
 
 export const metadata = { title: "Album details" };
@@ -36,10 +37,18 @@ export default async function AlbumDetails({ params }: PageProps<"/albums/[id]">
           <h1>{album.title}</h1>
           <p className="text-2xl font-medium">{album.artist}</p>
           <p>First release · {album.firstReleaseDate ?? "Unknown"}</p>
+          <BookmarkButton albumId={album.id} bookmarkId={album.bookmarkId} />
         </div>
       </div>
       <div className="mt-6 grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_18rem]">
-        <AlbumInsights key={album.id} albumId={album.id} initial={album.insights} />
+        {album.hasScan || album.insights ? (
+          <AlbumInsights key={album.id + (album.insights?.createdAt ?? "")} albumId={album.id} initial={album.insights} />
+        ) : (
+          <Card className="gap-2 px-6">
+            <h2 className="text-xl font-bold">AI interpretation</h2>
+            <p><Link className="underline" href="/discover">Scan this album again</Link> to generate insights.</p>
+          </Card>
+        )}
         <Card className="gap-3 px-6">
           <h2 className="text-xl font-bold">Find a stream</h2>
           <p className="text-sm text-muted-foreground">Search by artist and title. Availability varies.</p>

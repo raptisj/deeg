@@ -1,7 +1,8 @@
 import { requireUser } from "@/server/session";
 import { Scanner } from "@/features/scanner/scanner";
 import { scanLimits } from "@/server/scanner/limits";
-import { ArrowUpRight, Disc3 } from "lucide-react";
+import { Library } from "@/features/discovery/library";
+import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -47,9 +48,7 @@ export default async function Discover() {
           View history <ArrowUpRight aria-hidden size={16} />
         </Link>
       </div>
-      <Card className="items-center gap-2 border-dashed py-10 text-muted-foreground">
-        <Disc3 aria-hidden size={30} />Scan history is coming soon
-      </Card>
+      <Library collection="scans" recent />
     </>
   );
 }

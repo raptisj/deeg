@@ -7,6 +7,7 @@ const errors = {
   SETTINGS_CHANGED: [409, "AI settings changed. Check your selection and retry."],
   NOT_CONFIGURED: [409, "This provider or billing mode is unavailable."],
   DUPLICATE_REQUEST: [409, "This request was already reserved."],
+  SCAN_REQUIRED: [409, "Scan this album again to generate insights."],
   NOT_FOUND: [404, "Record not found."],
   RATE_LIMIT: [429, "Too many attempts. Try again later."],
   QUOTA: [429, "Hosted allowance exhausted."],

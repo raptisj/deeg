@@ -50,3 +50,9 @@ Chromium tests on both layouts submit a synthetic image through the real upload 
 Both provider adapters reject blank summaries and invalid release dates. PostgreSQL tests cover migration with an existing unowned insight, ownership and provenance checks, concurrent generation, repeat scans, model and prompt changes, unavailable credentials, malformed output, timeout recovery, duplicate request IDs, hosted reservations and per-account throttling.
 
 Playwright tests the scan-to-album link and uses an isolated album fixture to check authenticated reads, origin enforcement, incomplete metadata, external link safety, unavailable AI settings, retry with a seeded cache entry, escaped model text and reload on desktop and mobile layouts. No live AI or music service is required.
+
+## Phase 7 coverage
+
+Unit tests check list parameters, cursor precision and strict bookmark input. PostgreSQL tests cover repeat scans, timestamp ties, paging after deletion, microsecond ordering, literal search, concurrent saves, account isolation, independent removal, cached insight access and daily quota preservation after usage detachment.
+
+Playwright creates two independent Better Auth sessions for one account and a third for another account in isolated Chromium contexts. The test server and test identities use production cookie settings. Desktop and mobile runs exercise recent scans, list search, bookmark creation and removal, delete confirmation, Origin checks, empty and unexpected DELETE bodies, foreign requests, refresh on focus, reload and bookmark-only album access. These tests simulate devices and do not measure real-device synchronization latency.

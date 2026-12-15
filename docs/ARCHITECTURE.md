@@ -54,4 +54,8 @@ Exact dependency/model versions, hosted quota and budget, similarity thresholds,
 
 ## Album experience
 
-The server-rendered album page and authenticated API use the same album service. A completed scan grants its owner access to local verified facts and generated listening searches. The client requests generation only on explicit action. Cached interpretations are account-specific. Concurrent equivalent requests share an in-flight promise within the approved single Node process. Introduce shared coordination before scaling to multiple processes. No database transaction spans provider I/O.
+The server-rendered album page and authenticated API use the same album service. A completed scan or bookmark grants its owner access to local verified facts and generated listening searches. The client requests generation only on explicit action. Cached interpretations are account-specific. Concurrent equivalent requests share an in-flight promise within the approved single Node process. Introduce shared coordination before scaling to multiple processes. No database transaction spans provider I/O.
+
+## Personal discovery
+
+PostgreSQL is the source of truth for confirmed scans and saved albums. History and Bookmarks fetch private pages when opened, searched or refocused. Discover requests the latest three scans and refreshes after scan completion. The album page refreshes its bookmark state on focus. Synchronization uses authenticated reads without background polling, push infrastructure or persistent client copies.

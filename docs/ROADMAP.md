@@ -1,6 +1,6 @@
 # Implementation roadmap
 
-Phases 1 through 6 are implemented and verified locally. Phase 7 and later phases are pending.
+Phases 1 through 7 are implemented and verified locally. Phase 8 and later phases are pending.
 
 ## Phase 1 — Foundation
 - [x] Inspect existing repository, preserve existing work, pin supported Node/pnpm and dependency versions.
@@ -44,7 +44,9 @@ Local verification on 2026-12-14 passed frozen installation, peer dependency and
 Local verification on 2026-12-14 passed frozen installation, peer dependency and migration checks, lint, typecheck, 56 unit tests, 28 PostgreSQL integration tests, the production build and 24 Chromium tests across desktop and mobile layouts. Reviewed and applied [migration 0003](DATABASE.md#phase-6-migration) to local Compose and verified the account-specific constraint. The [album page](SETUP.md#album-details) loads verified facts and search links independently of on-demand AI generation. Tests used mocked providers and seeded records. Live output quality, costs, physical devices and remote CI remain unverified.
 
 ## Phase 7 — Personal discovery
-- [ ] History/search/delete, bookmarks/search/remove, cross-device synchronization and isolation tests.
+- [x] History/search/delete, bookmarks/search/remove, cross-device synchronization and isolation tests.
+
+Local verification on 2026-12-15 passed frozen installation, peer dependency and migration checks, lint, typecheck, 58 unit tests, 33 PostgreSQL integration tests, the production build and 28 Chromium tests across desktop and mobile layouts. Reviewed and applied [migration 0004](DATABASE.md#phase-7-migration) to local Compose. [History and bookmarks](SETUP.md#history-and-bookmarks) sync on opening or refocusing a list. Independent browser sessions verified synchronization and account isolation. Physical devices and remote CI remain unverified.
 
 ## Phase 8 — Similarity
 - [ ] Normalize attributes, implement weighted scoring and deterministic explanations.

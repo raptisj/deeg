@@ -49,3 +49,7 @@ Only an explicit request can start enrichment. The provider receives verified id
 The cache matches the account, album, selected provider, configured model and current prompt version. Reads validate the content with Zod. A matching entry remains readable without a working provider key. No cross-account reuse or time-based expiry has been enabled.
 
 The service rechecks the cache inside a shared in-flight request on the single Node instance. It checks the billing selection again before dispatch. PostgreSQL limits enrichment reservations to ten per account per rolling minute, including failures. Hosted enrichment uses the same daily scan allowance as recognition for the same scan on the same UTC day, with a separate budget reservation per provider call. Cache hits consume neither. Provider failures never automatically start a new paid request.
+
+## Phase 7 history deletion
+
+Daily hosted usage and reservation checks count distinct scan IDs or their detached accounting UUIDs after deletion. Removing history cannot restore quota. Deleting the final scan leaves existing bookmark access to cached insights intact. New generation requires another confirmed scan. No AI request is made by searching or modifying either list.

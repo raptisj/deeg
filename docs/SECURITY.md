@@ -34,4 +34,8 @@ Abandoned scan retention remains undecided. The application stores candidate inf
 
 ## Album access
 
-Album reads and insight generation require a completed scan owned by the verified session. The client cannot supply an owner, prompt, album metadata, model or billing override. Generation also requires the configured Origin. The service validates provenance and reconstructs links on fixed HTTPS hosts. Model content is rendered as text. Unowned legacy insights and other accounts’ results are excluded even for identical releases.
+Album reads require a completed scan or bookmark owned by the verified session. New insight generation requires a completed scan. The client cannot supply an owner, prompt, album metadata, model or billing override. Generation also requires the configured Origin. The service validates provenance and reconstructs links on fixed HTTPS hosts. Model content is rendered as text. Unowned legacy insights and other accounts’ results are excluded even for identical releases.
+
+## Personal discovery
+
+Every list query and mutation uses the verified session owner. Cursors only position a query within that owner’s records. Mutation routes check Origin. Opening or refocusing a list requests fresh private data without saving it to browser storage. Deleting a history event does not delete the shared album, account-specific insight cache or billing records. Removing both the last scan and bookmark revokes album access. Usage retention and account deletion policy remain open.

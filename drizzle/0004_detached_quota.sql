@@ -1,0 +1,1 @@
+ALTER TABLE "ai_usage" ADD COLUMN "detached_quota_id" uuid;

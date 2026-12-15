@@ -1,3 +1,4 @@
+import { discoveryScenarios } from "./discovery-scenarios";
 import { albumScenarios } from "./album-scenarios";
 import { scanScenarios } from "./scan-scenarios";
 import { metadataScenarios } from "./metadata-scenarios";
@@ -166,3 +167,4 @@ aiScenarios(db, async () => {
 metadataScenarios(db);
 scanScenarios(db);
 albumScenarios(db);
+discoveryScenarios(db);

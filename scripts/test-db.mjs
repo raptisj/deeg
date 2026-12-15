@@ -12,6 +12,8 @@ const db = "deeg_test_" + randomBytes(10).toString("hex");
 const admin = new pg.Client({ host: "127.0.0.1", port: 5433, database: "deeg", user: "deeg", password, ssl: false });
 const env = {
   ...process.env,
+  // Match secure session cookies in the production browser server and test identities.
+  ...(process.argv[2] === "e2e" ? { NODE_ENV: "production" } : {}),
   SCAN_MAX_BYTES: "5242880", SCAN_MAX_PIXELS: "16000000", SCAN_MAX_EDGE: "1600", SCAN_TIMEOUT_MS: "30000",
   MUSICBRAINZ_USER_AGENT: "", MUSICBRAINZ_CACHE_TTL_SECONDS: "",
   AI_CREDENTIALS_ENCRYPTION_KEY: randomBytes(32).toString("hex"),

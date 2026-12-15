@@ -14,7 +14,7 @@ All application IDs UUID; timestamps timestamptz UTC; user foreign keys use exac
 | scans | id PK, user_id FK, album_id nullable FK until verified, status, candidates jsonb nullable, error_code nullable, idempotency_key, created_at, updated_at, scanned_at nullable; unique user/idempotency_key |
 | bookmarks | id PK, user_id FK, album_id FK, saved_at; unique user/album |
 | ai_credentials | id PK, user_id FK, provider, ciphertext, nonce, auth_tag, key_version, created_at, updated_at; unique user/provider |
-| ai_usage | id PK, user_id FK, scan_id nullable FK, request_id unique, provider, model, billing_mode, operation, status, input/output token counts nullable, estimated_cost nullable numeric, currency, created_at; reserve hosted quota atomically before provider call |
+| ai_usage | id PK, user_id FK, scan_id nullable FK, detached_quota_id nullable UUID, request_id unique, provider, model, billing_mode, operation, status, input/output token counts nullable, estimated_cost nullable numeric, currency, created_at; reserve hosted quota atomically before provider call |
 | user_settings | user_id PK/FK, preferred_provider, billing_mode, updated_at |
 
 ## Rules
@@ -37,7 +37,7 @@ Run `pnpm db:migrate` explicitly with the intended `DATABASE_URL`. The Drizzle c
 - `0001_application.sql` adds the eight application tables, constraints and indexes. User references are text, application record IDs are UUIDs, and application timestamps use time zones. Nullable provider and billing preferences express an unset choice.
 - After editing schema modules, run `pnpm db:generate --name descriptive_name`, review the SQL and snapshots, then test on isolated databases. Use `pnpm exec drizzle-kit check` to check migration metadata.
 
-The composite usage-to-scan reference enforces matching owners. A future scan deletion must first detach any usage references within the same transaction. The usage-to-user reference blocks deletion while usage rows exist pending approval of a retention or anonymization policy. Phase 3 adds usage accounting and credential management. Account deletion policy remains pending.
+The composite usage-to-scan reference enforces matching owners. Scan deletion detaches usage references within the same transaction. The usage-to-user reference blocks deletion while usage rows exist pending approval of a retention or anonymization policy. Phase 3 adds usage accounting and credential management. Account deletion policy remains pending.
 
 ## Phase 3 migration
 
@@ -54,3 +54,9 @@ The owner and idempotency key uniquely identify the initial submission. Each tra
 `0003_account_insights.sql` replaces the global insight uniqueness constraint with one covering account, album, provider, model and prompt version. The new user foreign key cascades on account deletion. Existing rows have a null owner and remain inaccessible. No user is inferred from historical scans. New application writes always set the session owner.
 
 The service selects the latest completed scan by confirmation time and UUID. It uses that scan for usage accounting without changing its state. Invalid cached content is ignored and can be replaced by a valid generation. The migration keeps all 12 tables and leaves verification, authentication and usage data unchanged.
+
+## Phase 7 migration
+
+`0004_detached_quota.sql` adds a nullable UUID to `ai_usage`. Existing rows need no backfill. Deletion locks the owned completed scan, detaches its usage rows and deletes the scan in one transaction. Each hosted UTC day for that scan gets a separate random accounting UUID. The original scan ID is cleared on both hosted and BYOK rows. Usage, reservations and costs remain available for reconciliation.
+
+History and bookmarks use the existing owner and timestamp indexes with UUID tie-breaking. Pagination preserves microseconds. Bookmark creation locks the completed scan against deletion and relies on the unique account/album constraint to resolve concurrent saves.

@@ -197,6 +197,22 @@ pnpm dev
 3. Refresh the page to see the saved interpretation. Repeat scans reuse it for your account with the same provider, model and prompt version. Each account generates its own results.
 4. If generation fails, the verified album and search links remain available. Check settings or wait for the provider or quota to recover before choosing **Retry insights**. A new attempt after a provider failure may incur another charge. A network interruption retries the same request while the page stays open.
 
+## History and bookmarks
+
+Phase 7 adds `0004_detached_quota.sql`. No new keys or environment variables are needed. Check the [database target](#first-setup), then run these commands from the repository root.
+
+```sh
+docker compose --env-file .env.local up -d --wait db
+pnpm db:migrate
+pnpm dev
+```
+
+- Open [History](http://localhost:3000/history) to search confirmed scans by artist or album. Each scan has its own timestamp, even for repeat visits. Discover shows the three most recent scans.
+- Open an album and choose **Bookmark album**. [Bookmarks](http://localhost:3000/bookmarks) keeps one entry per album. Removing it leaves your scans intact.
+- To delete a scan, choose **Delete scan** and **Confirm delete**. This permanently removes that event across devices. It preserves any bookmark and does not restore spent hosted quota.
+- A bookmark alone keeps the album details, listening searches and matching cached insights accessible. Scan again to generate new insights. Once the last scan and bookmark are both gone, the album is no longer accessible from your account.
+- Sign in to the same account on a second device. Open or refocus either list to see changes. Refresh the page if it has stayed open continuously. A network connection is required.
+
 ## Open psql
 
 **With Docker**, run this from the repository root:
@@ -224,6 +240,7 @@ At the `deeg=#` prompt, type one command at a time. Backslash commands need no s
 | `\dn` | List schemas |
 | `\dt public.*` | List the 12 application and auth tables |
 | `\d public.album_insights` | Check the account column and owner-specific uniqueness constraint |
+| `\d public.ai_usage` | Check for `detached_quota_id` after the Phase 7 migration |
 | `\d public.scans` | Inspect columns, indexes and constraints |
 | `SELECT count(*) FROM drizzle.__drizzle_migrations;` | Count applied migrations, currently three |
 | `SELECT count(*) FROM public."user";` | Count accounts without displaying personal data |

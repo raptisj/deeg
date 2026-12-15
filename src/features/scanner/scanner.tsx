@@ -111,6 +111,7 @@ export function Scanner({ limits }: Props) {
       const result = scanView.safeParse(json).data;
       if (!result) return setNotice(problem.safeParse(json?.error).data?.message ?? "Couldn’t process this scan.");
       setScan(result);
+      if (result.status === "completed") window.dispatchEvent(new Event("scan-saved"));
       setManual(null);
       if (result.verified || result.status === "needs_confirmation" || result.retry === "metadata") {
         photo.current = null;

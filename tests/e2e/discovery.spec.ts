@@ -1,0 +1,110 @@
+import { randomUUID } from "node:crypto";
+import { expect, test, type Page } from "@playwright/test";
+import { testAuth } from "../test-auth";
+
+test("personal discovery rejects anonymous requests before validation", async ({ request }) => {
+  for (const [method, path] of [["GET", "scans"], ["DELETE", "scans/bad"], ["GET", "bookmarks"],
+    ["POST", "bookmarks"], ["DELETE", "bookmarks/bad"]]) {
+    const response = await request.fetch("/api/" + path, { method });
+    expect(response.status()).toBe(401);
+    expect(response.headers()["cache-control"]).toContain("no-store");
+  }
+});
+
+test("distinct sessions sync history and bookmarks while another account stays isolated", async ({ page, browser, baseURL }) => {
+  const { pool, auth, register } = testAuth();
+  const second = await browser.newPage({ baseURL, viewport: { width: 390, height: 800 } });
+  const foreign = await browser.newPage({ baseURL });
+  const origin = baseURL!;
+  const headers = { origin };
+  const password = randomUUID();
+  const email = randomUUID() + "@example.com";
+  const other = randomUUID() + "@example.com";
+  async function login(device: Page, address: string) {
+    // Use independent Better Auth sessions without consuming the shared server login limit.
+    await device.route("**/api/auth/sign-in/email", async (route) => {
+      const result = await auth.handler(new Request(route.request().url(), {
+        method: "POST", headers: { origin, "content-type": "application/json" }, body: route.request().postData(),
+      }));
+      await route.fulfill({ status: result.status, headers: Object.fromEntries(result.headers), body: await result.text() });
+    }, { times: 1 });
+    await device.goto("/sign-in");
+    await device.getByLabel("Email").fill(address);
+    await device.getByLabel("Password").fill(password);
+    await device.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(device).toHaveURL(/\/discover$/);
+  }
+
+  try {
+    await (await register(email, password))();
+    await (await register(other, password))();
+    await login(page, email);
+    await login(second, email);
+    await login(foreign, other);
+    const albumId = randomUUID();
+    const group = randomUUID();
+    const url = "https://musicbrainz.org/release-group/" + group;
+    await pool.query(`insert into albums (id,musicbrainz_release_group_id,title,artist_credit,metadata,provenance,fetched_at)
+      values ($1,$2,'Night Sky','Blue Moon','{}',$3,now())`, [albumId, group, { source: "musicbrainz", entity: "release-group", url }]);
+    const { rows } = await pool.query(`insert into scans (user_id,album_id,status,scanned_at,idempotency_key)
+      select id,$1,'completed',now(),gen_random_uuid() from "user" where email=$2 returning id`, [albumId, email]);
+    const scan = "/api/scans/" + rows[0].id;
+    const api = "/api/bookmarks";
+    const data = { albumId };
+    expect((await page.request.get("/api/scans?limit=0")).status()).toBe(400);
+    expect((await page.request.get(api + "?userId=fake")).status()).toBe(400);
+    expect((await page.request.post(api, { data, headers: { origin: "https://example.invalid" } })).status()).toBe(403);
+    expect((await page.request.post(api, { data: { ...data, userId: "fake" }, headers })).status()).toBe(400);
+    expect((await page.request.delete(scan, { headers: { origin: "https://example.invalid" } })).status()).toBe(403);
+    expect((await page.request.delete(scan, { headers, data })).status()).toBe(400);
+    await second.goto("/bookmarks");
+    await expect(second.getByText(/Bookmark an album from/)).toBeVisible();
+    await page.goto("/discover");
+    await page.getByRole("link", { name: /Night Sky/ }).click();
+    const saved = page.waitForResponse((response) => response.url().endsWith(api) && response.request().method() === "POST");
+    await page.getByRole("button", { name: "Bookmark album" }).click();
+    const response = await saved;
+    expect(response.status()).toBe(201);
+    expect(response.headers()["cache-control"]).toContain("no-store");
+    await expect(page.getByRole("button", { name: "Remove bookmark" })).toBeVisible();
+    const repeat = await second.request.post(api, { data, headers });
+    expect(repeat.status()).toBe(200);
+    expect(await repeat.json()).toEqual(await response.json());
+    const mark = api + "/" + (await response.json()).id;
+    expect((await foreign.request.post(api, { headers, data })).status()).toBe(404);
+    for (const path of [mark, scan]) expect((await foreign.request.delete(path, { headers })).status()).toBe(404);
+    for (const path of [api, "/api/scans"]) expect(await (await foreign.request.get(path)).json()).toEqual({ items: [], nextCursor: null });
+    await second.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(second.getByRole("link", { name: /Night Sky/ })).toHaveCount(1);
+
+    await page.goto("/history");
+    await page.getByLabel("Artist or album").fill("missing");
+    await page.getByRole("button", { name: "Search" }).click();
+    await expect(page.getByText(/No matches/)).toBeVisible();
+    await page.getByLabel("Artist or album").fill("blue");
+    await page.getByRole("button", { name: "Search" }).click();
+    await page.getByRole("button", { name: /Delete scan of/ }).click();
+    await page.getByRole("button", { name: "Confirm delete" }).click();
+    await expect(page.getByText(/No matches/)).toBeVisible();
+    await second.reload();
+    await second.getByRole("link", { name: /Night Sky/ }).click();
+    await expect(second.getByText("Scan this album again")).toBeVisible();
+    const blocked = await second.request.post("/api/albums/" + albumId + "/insights", {
+      headers: { ...headers, "Idempotency-Key": randomUUID() }, data: {},
+    });
+    expect(blocked.status()).toBe(409);
+    expect((await blocked.json()).error.code).toBe("SCAN_REQUIRED");
+    await second.goto("/bookmarks");
+    await second.getByLabel("Artist or album").fill("sky");
+    await second.getByRole("button", { name: "Search" }).click();
+    await expect(second.getByRole("button", { name: "Clear" })).toBeVisible();
+    expect(await second.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await second.getByRole("button", { name: /Remove bookmark for/ }).click();
+    await expect(second.getByText(/No matches/)).toBeVisible();
+    expect((await page.request.get("/api/albums/" + albumId)).status()).toBe(404);
+    await page.goto("/bookmarks");
+    await expect(page.getByText(/Bookmark an album from/)).toBeVisible();
+  } finally {
+    await Promise.all([pool.end(), second.close(), foreign.close()]);
+  }
+});

@@ -29,6 +29,13 @@
       "when": 1797275886118,
       "tag": "0003_account_insights",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797321763205,
+      "tag": "0004_detached_quota",
+      "breakpoints": true
     }
   ]
 }

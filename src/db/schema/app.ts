@@ -117,6 +117,7 @@ export const aiUsage = pgTable("ai_usage", {
   id: id(),
   userId: text("user_id").notNull().references(() => user.id),
   scanId: uuid("scan_id"),
+  detachedQuotaId: uuid("detached_quota_id"),
   requestId: uuid("request_id").notNull().unique(),
   provider: provider().notNull(),
   model: text().notNull(),

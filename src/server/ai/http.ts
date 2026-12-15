@@ -43,6 +43,10 @@ export async function accountRoute(request: Request, action: (
     }
     const input = ["PATCH", "POST"].includes(request.method) ? await body(request) : undefined;
     const data = await action(session.user, input);
+    if (data instanceof Response) {
+      for (const [key, value] of Object.entries(headers)) data.headers.set(key, value);
+      return data;
+    }
     return data === undefined ? new Response(null, { status: 204, headers }) : Response.json(data, { headers });
   } catch (e) {
     const { code, message, retryable, status } = safeError(e);

@@ -1,0 +1,77 @@
+import "server-only";
+import { and, desc, eq, sql } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { aiUsage, albums, bookmarks, scans } from "../../db/schema/app";
+import { discoveryPage, type Collection, type DiscoveryQuery } from "../../lib/discovery";
+import { AIError } from "../ai/errors";
+import { ownedBy } from "./ownership";
+
+export function discoveryRepository(db: NodePgDatabase, owner: { id: string }) {
+  const scope = ownedBy(owner);
+  return {
+    async list(collection: Collection, { limit, cursor, q }: DiscoveryQuery) {
+      const history = collection === "scans";
+      const table = history ? scans : bookmarks;
+      const time = history ? scans.scannedAt : bookmarks.savedAt;
+      // Preserve PostgreSQL microseconds so a page boundary cannot skip a save.
+      const timestamp = sql<string>`to_char(${time} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+      const rows = await db.select({
+        id: table.id, albumId: albums.id, title: albums.title, artist: albums.artistCredit,
+        firstReleaseDate: albums.firstReleaseDate, timestamp,
+      }).from(table).innerJoin(albums, eq(table.albumId, albums.id)).where(and(
+        scope[collection], history ? eq(scans.status, "completed") : undefined,
+        q ? sql`strpos(lower(${albums.artistCredit} || ' ' || ${albums.title}), lower(${q})) > 0` : undefined,
+        cursor ? sql`(${time}, ${table.id}) < (${cursor[0]}::timestamptz, ${cursor[1]}::uuid)` : undefined,
+      )).orderBy(desc(time), desc(table.id)).limit(limit + 1);
+      const last = rows[limit - 1];
+      return discoveryPage.parse({
+        items: rows.slice(0, limit),
+        nextCursor: rows.length > limit ? last.timestamp + "~" + last.id : null,
+      });
+    },
+
+    async save(albumId: string) {
+      return db.transaction(async (tx) => {
+        const match = and(scope.bookmarks, eq(bookmarks.albumId, albumId));
+        const [existing] = await tx.select().from(bookmarks).where(match);
+        if (existing) return { row: existing, created: false };
+        const [confirmed] = await tx.select({ id: scans.id }).from(scans).where(and(
+          scope.scans, eq(scans.albumId, albumId), eq(scans.status, "completed"),
+        )).limit(1).for("key share");
+        if (!confirmed) throw new AIError("NOT_FOUND");
+        const [inserted] = await tx.insert(bookmarks).values({ albumId, userId: owner.id })
+          .onConflictDoNothing().returning();
+        if (inserted) return { row: inserted, created: true };
+        const [saved] = await tx.select().from(bookmarks).where(match);
+        if (!saved) throw new AIError("NOT_FOUND");
+        return { row: saved, created: false };
+      });
+    },
+
+    async removeScan(id: string) {
+      await db.transaction(async (tx) => {
+        const match = and(scope.record(scans, id), eq(scans.status, "completed"));
+        // Serialize against usage reservations and bookmark creation on this scan.
+        const [record] = await tx.select({ id: scans.id }).from(scans).where(match).for("update");
+        if (!record) throw new AIError("NOT_FOUND");
+        const usage = and(eq(aiUsage.userId, owner.id), eq(aiUsage.scanId, id));
+        // Give each hosted UTC day an unrelated quota ID. BYOK rows only need detaching.
+        await tx.execute(sql`
+          with days as materialized (
+            select (created_at at time zone 'UTC')::date as day, gen_random_uuid() as quota_id
+            from ${aiUsage} where ${usage} and billing_mode = 'hosted' group by 1
+          )
+          update ${aiUsage} set scan_id = null, detached_quota_id = case when billing_mode = 'hosted'
+            then (select quota_id from days where day = (created_at at time zone 'UTC')::date) end
+          where ${usage}
+        `);
+        await tx.delete(scans).where(match);
+      });
+    },
+
+    async removeBookmark(id: string) {
+      const result = await db.delete(bookmarks).where(scope.record(bookmarks, id));
+      if (!result.rowCount) throw new AIError("NOT_FOUND");
+    },
+  };
+}

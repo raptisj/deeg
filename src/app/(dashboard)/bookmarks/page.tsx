@@ -1,11 +1,14 @@
 import { requireUser } from "@/server/session";
-import { Placeholder } from "@/components/placeholder";
+import { Library } from "@/features/discovery/library";
 
 export const metadata = { title: "Bookmarks" };
 
 export default async function Bookmarks() {
   await requireUser();
   return (
-    <Placeholder title="Bookmarks" message="Albums you bookmark will appear here." />
+    <>
+      <h1>Bookmarks</h1>
+      <Library collection="bookmarks" />
+    </>
   );
 }

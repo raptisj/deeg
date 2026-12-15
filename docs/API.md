@@ -1,6 +1,6 @@
 # API contracts (proposed implementation detail)
 
-JSON responses except multipart scan input. All application endpoints require Better Auth session. Resolve owner from session, not body. Use Zod validation. Return consistent `{error:{code,message,retryable},requestId}` without raw provider details. Cursor pagination for history/bookmarks; default 20, bounded maximum (proposed 100). UTC ISO timestamps.
+JSON responses except multipart scan input. All application endpoints require Better Auth session. Resolve owner from session, not body. Use Zod validation. Return consistent `{error:{code,message,retryable},requestId}` without raw provider details. Cursor pagination for history/bookmarks; default 20, maximum 100. UTC ISO timestamps.
 
 | Method | Path | Contract |
 |---|---|---|
@@ -44,7 +44,7 @@ All six operations require a verified session. Mutations require the exact confi
 | PATCH `/api/settings` | Both fields required. Provider is `openai` or `gemini` and mode is `byok` or `hosted`. Returns the saved selection. |
 | GET `/api/usage` | `{limit, used, resetAt}` for the current UTC day. Limit is null when hosted usage is unavailable. |
 
-No general-purpose generation endpoint is exposed. Personal discovery contracts remain proposals.
+No general-purpose generation endpoint is exposed. See [personal discovery](#phase-7-personal-discovery) for the account lists.
 
 ## Phase 4 metadata search
 
@@ -71,9 +71,23 @@ Identification with no suggestions returns `needs_confirmation` and an empty lis
 
 ## Phase 6 album details
 
-Both routes use a verified session and an internal album UUID. They reject query parameters. Responses are private and non-cacheable with an `X-Request-Id`. Invalid input returns 400. A missing album, invalid provenance or absence of a completed scan for this account returns 404.
+Both routes use a verified session and an internal album UUID. They reject query parameters. Responses are private and non-cacheable with an `X-Request-Id`. Invalid input returns 400. A missing album, invalid provenance or absence of both a completed scan and a bookmark for this account returns 404.
 
-- GET `/api/albums/:id` returns `{id, musicbrainzId, artist, title, firstReleaseDate, fetchedAt, provenance, links, insights}`. Dates retain their original precision or null. Insights are null when no valid matching entry exists. This operation never calls an external provider.
-- POST `/api/albums/:id/insights` requires the configured Origin, a UUID `Idempotency-Key` and an empty JSON object. The server selects the latest completed scan for this account and album. The response is the interpretation with `label`, `summary`, nullable `context`, five tag arrays, `provider`, `model`, `promptVersion` and UTC `createdAt`. A cache hit returns 200 without reserving usage.
+- GET `/api/albums/:id` returns `{id, musicbrainzId, artist, title, firstReleaseDate, fetchedAt, provenance, links, insights, bookmarkId, hasScan}`. Dates retain their original precision or null. Insights are null when no valid matching entry exists. This operation never calls an external provider.
+- POST `/api/albums/:id/insights` requires the configured Origin, a UUID `Idempotency-Key` and an empty JSON object. The server selects the latest completed scan for this account and album. Bookmark-only access returns 409 `SCAN_REQUIRED` on POST. Matching cached insights remain available via GET. The response is the interpretation with `label`, `summary`, nullable `context`, five tag arrays, `provider`, `model`, `promptVersion` and UTC `createdAt`. A cache hit returns 200 without reserving usage.
 
 Reuse the key after a network interruption. If a reservation exists without a cached result, a replay cannot dispatch again and may return 409. A deliberate new attempt uses a new UUID. Other failures include unavailable settings (409), rate or quota limits (429), invalid or refused output (502), outages (503) and timeout (504). The verified scan stays completed throughout.
+
+## Phase 7 personal discovery
+
+All routes require a verified account and return private, no-store responses with a request ID. Mutations check the exact Origin. Unknown and duplicate parameters, invalid IDs and unexpected mutation inputs return 400. Missing or foreign records return 404.
+
+| Operation | Contract |
+| --- | --- |
+| GET `/api/scans` | Confirmed scan events in descending confirmation order, including repeat scans |
+| GET `/api/bookmarks` | Saved albums in descending save order |
+| POST `/api/bookmarks` | JSON `{albumId}` with an internal UUID. A new bookmark requires an owned completed scan and returns 201. Repeating the operation returns 200 with the original `{id, albumId, savedAt}`. |
+| DELETE `/api/scans/:id` | Empty body. Removes one confirmed scan by scan UUID and returns 204. Bookmarks remain. |
+| DELETE `/api/bookmarks/:id` | Empty body. Removes one bookmark by bookmark UUID and returns 204. History remains. |
+
+List parameters are optional. Supply `q` for a literal, case-insensitive substring of artist and title (1–200 trimmed characters), `limit` for 1–100 entries (default 20) and `cursor` for the next page. Return the previous `nextCursor` unchanged with the same search. Null marks the last page. Each response contains `{items, nextCursor}`. Items contain `id` (scan or bookmark UUID), `albumId`, `artist`, `title`, `firstReleaseDate` and `timestamp` (UTC confirmation or save time). The UUID breaks timestamp ties.

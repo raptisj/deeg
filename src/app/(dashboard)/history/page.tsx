@@ -1,11 +1,14 @@
 import { requireUser } from "@/server/session";
-import { Placeholder } from "@/components/placeholder";
+import { Library } from "@/features/discovery/library";
 
 export const metadata = { title: "History" };
 
 export default async function History() {
   await requireUser();
   return (
-    <Placeholder title="History" message="Your confirmed scans will appear here." />
+    <>
+      <h1>History</h1>
+      <Library collection="scans" />
+    </>
   );
 }
