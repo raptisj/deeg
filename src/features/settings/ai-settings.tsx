@@ -3,6 +3,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError, jsonBody, request } from "@/lib/api";
 import { useRef, useState, type FormEvent } from "react";
+import { HostedUsage } from "./hosted-usage";
 import { useRouter } from "next/navigation";
 import { z } from "zod";
 import { Card, CardContent } from "@/components/ui/card";
@@ -158,13 +159,8 @@ export function AISettings({ providers, settings, usage }: Props) {
             <p role="status">{busy ? "Updating…" : notice}</p>
           )}
         </div>
-        {usage.limit !== null && (
-          <p>
-            Hosted scans today: {usage.used} of {usage.limit}. Resets at
-            midnight UTC. A shared spending limit also applies.
-          </p>
-        )}
-        <h3 className="font-semibold">Personal API keys</h3>
+        <HostedUsage usage={usage} refresh={router.refresh} canUseKey={providers.some(p => p.byok)} />
+        <h3 id="personal-keys" className="scroll-mt-24 font-semibold">Personal API keys</h3>
         <p className="text-sm text-muted-foreground">
           Your key is encrypted on the server. Validation asks the provider for
           model details without generating content. Your provider bills your own

@@ -67,7 +67,7 @@ export function aiService(db: NodePgDatabase, owner: { id: string }, config: AIC
     },
     usage() {
       const enabled = provider.options.some((name) => capabilities(name).hosted);
-      return repo.allowance(enabled ? config.hosted?.limit : undefined);
+      return repo.allowance(enabled ? config.hosted : undefined);
     },
     async configure(input: unknown) {
       const settings = validate(selection, input);

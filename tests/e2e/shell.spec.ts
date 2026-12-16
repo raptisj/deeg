@@ -146,8 +146,53 @@ test.describe("verified account", () => {
     await expect(picker).toHaveValue("openai-hosted");
     await expect(save).toBeDisabled();
     expect(await (await request.get("/api/settings")).json()).toEqual(data);
-    expect(await (await request.get("/api/usage")).json()).toMatchObject({ used: 0, limit: 1 });
+    expect(await (await request.get("/api/usage")).json()).toEqual({
+      used: 0, limit: 1, hostedAvailable: true, resetAt: expect.any(String),
+    });
+    await expect(page.getByRole("progressbar", { name: "Hosted scans used today" })).toHaveAttribute("max", "1");
+    await expect(page.getByText(/Resets at midnight UTC .*in .*m/)).toBeVisible();
+    await expect(page.locator("main")).not.toContainText(/budget|spending limit|\$/i);
     expect((await request.delete("/api/providers/credentials/openai", { headers })).status()).toBe(204);
+
+    await test.step("Discover distinguishes daily limits from temporary unavailability and refreshes at reset", async () => {
+      await page.goto("/discover");
+      const buffer = await sharp({ create: { width: 48, height: 48, channels: 3, background: "blue" } }).png().toBuffer();
+      const file = { name: "cover.png", mimeType: "image/png", buffer };
+      const usage = { limit: 10, used: 10, hostedAvailable: true, resetAt: new Date(Date.now() + 3600000).toISOString() };
+      await page.route("**/api/usage", route => route.fulfill({ json: usage }));
+      const scan = page.getByRole("button", { name: "Scan cover" });
+      const key = page.getByRole("link", { name: "Use your own API key in Settings" });
+      await page.getByLabel("Gallery image").setInputFiles(file);
+      await expect(page.getByText(/reached your daily hosted scan limit/)).toBeVisible();
+      await expect(scan).toBeDisabled();
+      await expect(key).toHaveAttribute("href", "/settings#personal-keys");
+      await page.getByRole("button", { name: "Discard cover" }).click();
+      usage.used = 8;
+      usage.hostedAvailable = false;
+      await page.getByLabel("Gallery image").setInputFiles(file);
+      await expect(page.getByText(/Hosted AI is temporarily unavailable/)).toBeVisible();
+      await expect(page.locator("main")).not.toContainText(/budget|spending limit|daily hosted scan limit|\$/i);
+      await expect(scan).toBeDisabled();
+      await expect(key).toBeVisible();
+      await page.getByRole("button", { name: "Discard cover" }).click();
+      usage.hostedAvailable = true;
+      usage.resetAt = new Date(Date.now() + 3000).toISOString();
+      await page.getByLabel("Gallery image").setInputFiles(file);
+      await expect(page.getByText(/Only 2 scans left today/)).toBeVisible();
+      await expect(scan).toBeEnabled();
+      usage.used = 0;
+      usage.resetAt = new Date(Date.now() + 86400000).toISOString();
+      await expect(page.getByText("Hosted · 10 scans left today")).toBeVisible({ timeout: 8000 });
+      await page.route("**/api/scans", route => route.fulfill({ status: 429, json: {
+        id: randomUUID(), revision: randomUUID(), status: "failed", candidates: [], albumId: null,
+        verified: null, retry: "image", error: { code: "AI_HOSTED_UNAVAILABLE",
+          message: "Hosted AI is temporarily unavailable. Try again after midnight UTC.", retryable: false },
+      } }));
+      await scan.click();
+      await expect(key).toBeVisible();
+      await expect(page.getByRole("button", { name: /Retry recognition/ })).toHaveCount(0);
+      await expect(page.getByLabel("Search by artist or album")).toBeVisible();
+    });
   });
 
   test("signed-in visitors can open Discover from the landing page and primary navigation fits the screen", async ({ page, isMobile }) => {

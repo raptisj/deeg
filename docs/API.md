@@ -21,7 +21,7 @@ JSON responses except multipart scan input. All application endpoints require Be
 | POST | /api/providers/credentials | provider and API key; validate then encrypt; return status only |
 | DELETE | /api/providers/credentials/:provider | delete own credential; 204 |
 | GET/PATCH | /api/settings | read/update validated provider and billing mode |
-| GET | /api/usage | hosted allowance, usage and reset time |
+| GET | /api/usage | personal hosted scan allowance, reset time and service availability |
 
 Better Auth owns `/api/auth/[...all]`; use its supported handlers.
 
@@ -42,7 +42,9 @@ All six operations require a verified session. Mutations require the exact confi
 | DELETE `/api/providers/credentials/:provider` | Idempotent removal, 204. Leaves the selected mode unchanged. |
 | GET `/api/settings` | `{preferredProvider, billingMode}` with null values until selected |
 | PATCH `/api/settings` | Both fields required. Provider is `openai` or `gemini` and mode is `byok` or `hosted`. Returns the saved selection. |
-| GET `/api/usage` | `{limit, used, resetAt}` for the current UTC day. Limit is null when hosted usage is unavailable. |
+| GET `/api/usage` | `{limit, used, resetAt, hostedAvailable}` for the signed-in account. The personal limit is null when hosted AI is disabled. Service availability is independent of the personal count. |
+
+For a new hosted scan, check the personal daily limit first. HTTP 429 with `QUOTA` means the account reached its daily scan limit. `HOSTED_UNAVAILABLE` means hosted AI cannot accept another request. Scan responses prefix these codes with `AI_`. Other rate limits remain separate. Only personal counts and the UTC reset time are returned alongside the availability flag. Shared usage, costs and financial limits stay server-side.
 
 No general-purpose generation endpoint is exposed. See [personal discovery](#phase-7-personal-discovery) for the account lists.
 

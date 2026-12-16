@@ -13,5 +13,6 @@ export const preferences = z.object({
   preferredProvider: provider.nullable(), billingMode: billing.nullable(),
 });
 export const allowance = z.object({
-  limit: z.number().int().nullable(), used: z.number().int(), resetAt: z.iso.datetime(),
+  limit: z.int().positive().nullable(), used: z.int().nonnegative(), resetAt: z.iso.datetime(),
+  hostedAvailable: z.boolean(),
 });

@@ -96,11 +96,13 @@ export function aiScenarios(db: NodePgDatabase, identity: () => Promise<{ id: st
       expect(await services[0].settings()).toEqual(hosted);
       expect(results.filter((r) => r.status === "rejected")).toMatchObject([{ reason: { code: "QUOTA" } }]);
       expect(await services[0].usage()).toMatchObject({ used: 1, limit: 1 });
-      expect((await services[1].usage()).used).toBe(0);
+      expect(await services[1].usage()).toEqual({
+        used: 0, limit: 1, hostedAvailable: true, resetAt: expect.any(String),
+      });
       client.identifyAlbum.mockRejectedValueOnce(new AIError("TIMEOUT"));
       const other = await Promise.all([task(b), task(c)]);
       const last = await Promise.allSettled(other.map((call, i) => services[i + 1].execute(call)));
-      expect(last.map((r) => r.status === "rejected" && r.reason.code).sort()).toEqual(["QUOTA", "TIMEOUT"]);
+      expect(last.map((r) => r.status === "rejected" && r.reason.code).sort()).toEqual(["HOSTED_UNAVAILABLE", "TIMEOUT"]);
       expect(client.identifyAlbum).toHaveBeenCalledTimes(2);
       const rows = await db.select().from(aiUsage).where(eq(aiUsage.billingMode, "hosted"));
       expect(rows.map((r) => r.status).sort()).toEqual(["succeeded", "unknown"]);
@@ -109,7 +111,15 @@ export function aiScenarios(db: NodePgDatabase, identity: () => Promise<{ id: st
         provider: "gemini", estimatedCost: "0.000002", inputTokens: 7, outputTokens: 3, currency: "USD",
       });
       expect(rows.find((r) => r.status === "unknown")?.estimatedCost).toBeNull();
-      await expect(services[2].execute(await task(c))).rejects.toMatchObject({ code: "QUOTA" });
+      const blocked = last.findIndex(r => r.status === "rejected" && r.reason.code === "HOSTED_UNAVAILABLE");
+      expect(await services[blocked + 1].usage()).toEqual({
+        used: 0, limit: 1, hostedAvailable: false, resetAt: expect.any(String),
+      });
+      await expect(services[blocked + 1].execute(other[blocked])).rejects.toMatchObject({
+        code: "HOSTED_UNAVAILABLE", status: 429,
+      });
+      // Personal exhaustion takes precedence for a new scan when both limits apply.
+      await expect(services[0].execute(await task(a))).rejects.toMatchObject({ code: "QUOTA", status: 429 });
     });
   });
 }

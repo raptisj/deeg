@@ -13,6 +13,7 @@ import {
   type ChangeEvent,
   type FormEvent,
 } from "react";
+import { isHostedLimit, PersonalKeyLink } from "../settings/hosted-usage";
 import { ScanOptions, providerNames } from "./scan-options";
 import { choices, scanView, type ScanChoice, type ScanView } from "@/lib/scans";
 import type { Candidate } from "@/lib/metadata";
@@ -242,6 +243,8 @@ export function Scanner({ limits }: Props) {
       <button className={primary}>Search</button>
     </form>
   );
+  const hostedLimit = isHostedLimit(scan?.error?.code) ||
+    (mutation.error instanceof ApiError && isHostedLimit(mutation.error.code));
   const needsSettings = [
     "AI_KEY_REQUIRED",
     "AI_NOT_CONFIGURED",
@@ -309,6 +312,7 @@ export function Scanner({ limits }: Props) {
           ? "Searching MusicBrainz…"
           : progress || notice || searchError || scan?.error?.message}
       </p>
+      {hostedLimit && <PersonalKeyLink />}
       {needsSettings && (
         <a className="block underline" href="/settings">
           Check AI settings
@@ -342,7 +346,7 @@ export function Scanner({ limits }: Props) {
       )}
       {scan && !waiting && !scan.verified && (
         <fieldset className="min-w-0 space-y-3" disabled={busy}>
-          {scan.retry && (
+          {scan.retry && !hostedLimit && (
             <button
               type="button"
               className={primary}

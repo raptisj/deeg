@@ -112,7 +112,7 @@ export function discoveryScenarios(db: NodePgDatabase) {
     await ai.reserve({ ...entry, requestId: randomUUID(), billingMode: "byok" }, limits);
     await db.insert(aiUsage).values({ ...entry, userId: owner.id, requestId: randomUUID(), status: "failed",
       createdAt: new Date("2024-01-01T00:00:00Z") });
-    expect((await ai.allowance(1)).used).toBe(1);
+    expect((await ai.allowance(limits)).used).toBe(1);
     await repo.removeScan(scanId);
     await ai.finish(requestId, "succeeded", { inputTokens: 10 });
     const rows = await db.select().from(aiUsage).where(eq(aiUsage.userId, owner.id));
@@ -123,7 +123,7 @@ export function discoveryScenarios(db: NodePgDatabase) {
     expect(hosted.every((row) => !!row.detachedQuotaId)).toBe(true);
     expect(new Set(hosted.map((row) => row.detachedQuotaId)).size).toBe(2);
     expect(hosted.find((row) => row.requestId === requestId)).toMatchObject({ inputTokens: 10, reservedCost: "0.000001" });
-    expect((await ai.allowance(1)).used).toBe(1);
+    expect((await ai.allowance(limits)).used).toBe(1);
     await expect(ai.reserve({ ...entry, scanId: await scan(), requestId: randomUUID() }, limits))
       .rejects.toMatchObject({ code: "QUOTA" });
   });

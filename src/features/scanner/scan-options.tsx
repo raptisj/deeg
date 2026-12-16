@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { HostedUsage } from "../settings/hosted-usage";
 import { useState } from "react";
 import Link from "next/link";
 import { allowance, preferences, providerStatus, type Provider } from "@/lib/ai-settings";
@@ -18,8 +19,6 @@ export function ScanOptions({ busy, onScan }: Props) {
   const [picked, setPicked] = useState<Provider>();
   const options = useQuery({
     queryKey: ["scan-options"],
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
     queryFn: async ({ signal }) => {
       const [settings, providers, usage] = await Promise.all([
         request("/api/settings", preferences, { signal }),
@@ -50,8 +49,8 @@ export function ScanOptions({ busy, onScan }: Props) {
 
   const selected = picked ?? preferredProvider;
   const valid = available.some((p) => p.provider === selected);
-  const remaining = billingMode === "hosted" && usage.limit !== null
-    ? Math.max(0, usage.limit - usage.used) : null;
+  const blocked = billingMode === "hosted" &&
+    (!usage.hostedAvailable || usage.limit === null || usage.used >= usage.limit);
 
   return (
     <>
@@ -67,10 +66,9 @@ export function ScanOptions({ busy, onScan }: Props) {
           ))}
         </div>
         {!valid && <p>Your default is unavailable. Select a provider for this cover.</p>}
-        <p className="text-sm font-medium">
-          {billingMode === "hosted" ? "Hosted" : "Your key"}
-          {remaining !== null && ` · ${remaining} ${remaining === 1 ? "scan" : "scans"} left today`}
-        </p>
+        {billingMode === "hosted" ? (
+          <HostedUsage compact usage={usage} refresh={options.refetch} canUseKey={providers.some(p => p.byok)} />
+        ) : <p className="text-sm font-medium">Your key</p>}
       </fieldset>
       <p className="text-sm">
         {valid && `Scanning sends this cover to ${providerNames[selected]}. `}
@@ -78,7 +76,7 @@ export function ScanOptions({ busy, onScan }: Props) {
         default AI provider for missing insights. Provider retention policies and usage charges may apply.
       </p>
       <button className="rounded-full bg-primary px-5 py-3 font-semibold text-primary-foreground disabled:opacity-50"
-        disabled={busy || !valid || remaining === 0}
+        disabled={busy || !valid || blocked}
         onClick={() => onScan({ provider: selected, expectedBillingMode: billingMode })}>
         Scan cover
       </button>

@@ -22,6 +22,12 @@ export function aiRepository(db: NodePgDatabase, owner: { id: string }) {
   const matches = (provider: Provider) =>
     and(eq(aiCredentials.userId, userId), eq(aiCredentials.provider, provider));
 
+  const usedToday = sql<number>`count(distinct coalesce(${aiUsage.scanId}, ${aiUsage.detachedQuotaId})) filter (where ${aiUsage.userId} = ${userId})::int`;
+  function overBudget(limits: NonNullable<AIConfig["hosted"]>) {
+    return sql<boolean>`coalesce(sum(coalesce(${aiUsage.estimatedCost}, ${aiUsage.reservedCost},
+      ${limits.budget}::numeric / 1000000)), 0) * 1000000 + ${limits.reserve} > ${limits.budget}`;
+  }
+
   return {
     async settings() {
       const [row] = await db.select({
@@ -49,11 +55,13 @@ export function aiRepository(db: NodePgDatabase, owner: { id: string }) {
     async remove(provider: Provider) {
       await db.delete(aiCredentials).where(matches(provider));
     },
-    async allowance(limit?: number) {
+    async allowance(limits: AIConfig["hosted"]) {
       const { start, resetAt } = utcDay(new Date());
-      const [row] = await db.select({ used: sql<number>`count(distinct coalesce(${aiUsage.scanId}, ${aiUsage.detachedQuotaId}))::int` })
-        .from(aiUsage).where(and(eq(aiUsage.userId, userId), eq(aiUsage.billingMode, "hosted"), gte(aiUsage.createdAt, start)));
-      return { limit: limit ?? null, used: row.used, resetAt };
+      const [row] = await db.select({
+        used: usedToday,
+        unavailable: limits ? overBudget(limits) : sql<boolean>`true`,
+      }).from(aiUsage).where(and(eq(aiUsage.billingMode, "hosted"), gte(aiUsage.createdAt, start)));
+      return { limit: limits?.limit ?? null, used: row.used, resetAt, hostedAvailable: !row.unavailable };
     },
     async reserve(entry: Entry, limits: AIConfig["hosted"]) {
       await db.transaction(async (tx) => {
@@ -85,12 +93,12 @@ export function aiRepository(db: NodePgDatabase, owner: { id: string }) {
         if (entry.billingMode === "hosted") {
           if (!limits || !entry.scanId) throw new AIError("NOT_CONFIGURED");
           const [state] = await tx.select({
-            used: sql<number>`count(distinct coalesce(${aiUsage.scanId}, ${aiUsage.detachedQuotaId})) filter (where ${aiUsage.userId} = ${userId})::int`,
+            used: usedToday,
             sameScan: sql<boolean>`bool_or(${aiUsage.scanId} = ${entry.scanId})`,
-            overBudget: sql<boolean>`coalesce(sum(coalesce(${aiUsage.estimatedCost}, ${aiUsage.reservedCost},
-              ${limits.budget}::numeric / 1000000)), 0) * 1000000 + ${limits.reserve} > ${limits.budget}`,
+            overBudget: overBudget(limits),
           }).from(aiUsage).where(and(eq(aiUsage.billingMode, "hosted"), gte(aiUsage.createdAt, utcDay(now).start)));
-          if (state.overBudget || (!state.sameScan && state.used >= limits.limit)) throw new AIError("QUOTA");
+          if (!state.sameScan && state.used >= limits.limit) throw new AIError("QUOTA");
+          if (state.overBudget) throw new AIError("HOSTED_UNAVAILABLE");
           reservedCost = (BigInt(limits.reserve) / 1000000n).toString() + "." +
             (limits.reserve % 1000000).toString().padStart(6, "0");
         }

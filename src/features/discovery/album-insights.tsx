@@ -8,6 +8,7 @@ import { AudioLines, Check, Pencil, X } from "lucide-react";
 import { interpretation, type InsightContent, type Interpretation } from "@/lib/insights";
 import { ApiError, jsonBody, request } from "@/lib/api";
 
+import { isHostedLimit, PersonalKeyLink } from "../settings/hosted-usage";
 import { groups, InsightEditor } from "./insight-editor";
 
 const action = "inline-flex items-center gap-1.5 py-2 font-semibold hover:underline disabled:opacity-50";
@@ -170,7 +171,7 @@ export function AlbumInsights({
           <p role="status">
             {error ? error + " Your verified album is still saved." : "Preparing the sound description…"}
           </p>
-          {error && (
+          {generate.error instanceof ApiError && isHostedLimit(generate.error.code) ? <PersonalKeyLink /> : error && (
             <>
               <p className="text-sm text-muted-foreground">
                 Retrying may incur charges under your{" "}
