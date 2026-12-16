@@ -2,14 +2,15 @@
 
 **Release status — on hold.** The app has been tested locally. No production deployment, paid benchmark, live beta or resource provisioning is authorized by this checklist. Leave hosted AI disabled. Use a separate staging environment and obtain explicit approval before spending money, inviting participants or changing production.
 
-Use this document for every release alongside [setup](SETUP.md), [deployment architecture](DEPLOYMENT.md), [security](SECURITY.md) and [tests](TESTING.md). Record the release commit, responsible person, timestamp, decision and link to sanitized evidence for each gate. A missing decision or failed check keeps that gate open. Do not copy secrets, session links, user records or photos into release notes.
+Use this document for every release alongside [setup](SETUP.md), [deployment architecture](deployment.md), [security](SECURITY.md) and [tests](TESTING.md). Record the release commit, responsible person, timestamp, decision and link to sanitized evidence for each gate. A missing decision or failed check keeps that gate open. Do not copy secrets, session links, user records or photos into release notes.
 
 ## 1. Decisions before provisioning
 
 - [ ] Assign a release owner, privacy and security contacts, a database recovery owner and an incident contact. Agree on support, maximum downtime, tolerable data loss, alert thresholds and rollback authority.
 - [ ] Approve branding, icon, domain, DNS ownership, public support address and the exact HTTPS origins for staging and production. Keep staging data, provider projects, OAuth clients and secrets separate.
 - [ ] Confirm DigitalOcean App Platform and Managed PostgreSQL availability in Frankfurt (FRA1), plan sizes, memory, CPU, network, storage, backup retention and current monthly quotes. Include email, domain, AI, monitoring, taxes and transfer costs. Record the approved budget and alerts. Recheck platform upload, timeout, build and connection limits.
-- [ ] Choose the release packaging and review its versioned specification. The repository currently has a quality workflow and local PostgreSQL Compose file. A production Dockerfile, `.do/app.yaml`, deployment workflow and dedicated readiness endpoint have not been shipped. Review and test any required additions before use. Keep deployment manual and disable automatic releases from branch pushes.
+- [ ] Review the [MVP deployment](deployment.md) before public production. The testing spec automatically deploys main. Disable branch deployments for a manually gated production release and verify the release process.
+
 - [ ] Keep one application instance and one Node process. MusicBrainz throttling, duplicate generation coordination and some rate limits are process-local. Review overlapping processes during rollouts. Require shared coordination and tests before horizontal scaling.
 - [ ] Confirm the release scope. No Spotify API, embeddings, permanent cover storage, offline recognition, push notifications or unapproved analytics.
 
@@ -49,7 +50,7 @@ Start with [.env.example](../.env.example). See [key setup](SETUP.md#keys-and-si
 | Settings | Release check |
 | --- | --- |
 | `NODE_ENV`, `NEXT_PUBLIC_APP_URL` | Run the production Next.js build. If the optional public URL is supplied, use only the public HTTPS origin. Check client-visible values at build time. |
-| `DATABASE_URL`, `POSTGRES_PASSWORD` | Use a managed connection with verified TLS and the intended database role. Supply separate migration credentials to the job through its own `DATABASE_URL`. The Compose password is local only. |
+| `DATABASE_URL`, `POSTGRES_PASSWORD` | Use a managed connection with verified TLS and the intended database role. Store the separate migration password in the operator’s macOS Keychain. The Compose password is local only. |
 | `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET` | Exact public HTTPS origin without trailing slash and stable high-entropy secret. Review rotation and session invalidation. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Configure together. Register the exact origin and `/api/auth/callback/google` URL. Complete consent and publishing review. |
 | `LOCAL_SKIP_EMAIL_VERIFICATION` | Leave unset. Production ignores the local opt-in. Confirm that unverified password accounts cannot access protected pages or APIs. |
@@ -87,7 +88,7 @@ pnpm test:e2e
 - [ ] Review dependency and secret scans, release diff and generated SQL. Require the exact commit’s remote CI results, including any skips. Confirm fresh install, upgrade, repeated migration and rollback compatibility on a disposable copy. The test scripts create and drop local test databases. Never use them on a hosted database.
 - [ ] After approval, create separate staging and production infrastructure. Review [database integration](https://docs.digitalocean.com/products/app-platform/how-to/manage-databases/), region, supported PostgreSQL version, trusted sources, verified CA handling and connection budgets. Separate runtime and migration privileges. Test both network paths.
 - [ ] Verify managed backups and recovery windows. [Restore to an isolated cluster](https://docs.digitalocean.com/products/databases/postgresql/how-to/restore-from-backups/), reconcile schema and counts, test credential decryption securely, and record actual recovery time and data loss. Protect encryption secrets separately from database backups.
-- [ ] Build with the frozen lockfile and `pnpm build`, keeping runtime secrets out of the build. Verify the selected Linux image can load Sharp. Review the [migration workflow](DATABASE.md) and run `pnpm db:migrate` once as a controlled [pre-deployment job](https://docs.digitalocean.com/products/app-platform/how-to/manage-jobs/) with the correct target. Stop on failure. Never reset data or use schema push.
+- [ ] Build with the frozen lockfile and `pnpm build`, keeping runtime secrets out of the build. Verify the selected Linux image can load Sharp. Review the [migration workflow](database-migrations.md) and run `pnpm db:migrate:prod` once manually before deployment with the correct target. Stop on failure. Never reset data or use schema push.
 - [ ] Start the reviewed artifact with `pnpm start` bound to the platform port and interface. Configure [health checks](https://docs.digitalocean.com/products/app-platform/how-to/manage-health-checks/) and a separate authenticated database smoke test. Verify DNS, TLS renewal, HTTPS redirects, headers, error handling and no accidental public database access.
 - [ ] Monitor health, p50/p95 latency, 4xx/5xx, login failures, scan failures by safe code, provider timeouts, MusicBrainz throttling, budget reservations, actual charges, memory, database saturation, backup failures and email delivery. Assign alert recipients and test alerts without capturing private data.
 
@@ -111,7 +112,7 @@ Review [product targets](PRD.md#beta-targets-hypotheses-not-benchmarks) with the
 ## 7. Release and rollback
 
 - [ ] Record all sign-offs, outstanding risks, the exact artifact and migration versions, last known good artifact, rollback compatibility, backup timestamp, change window and on-call contact. Obtain an explicit go/no-go decision before any deployment.
-- [ ] After approval, verify backup and target, run the reviewed migration job, release the tested artifact and check health, sign-in, scan, account isolation, cache behavior and spending. Use authorized test identities. Monitor through the agreed observation window.
+- [ ] After approval, verify backup and target, apply reviewed migrations manually, release the tested artifact and check health, sign-in, scan, account isolation, cache behavior and spending. Use authorized test identities. Monitor through the agreed observation window.
 - [ ] On unexpected charges, disable hosted billing, restart affected instances and verify new reservations stop. Account for requests already dispatched. On suspected data exposure restrict traffic, revoke affected access, preserve sanitized evidence and invoke the incident plan.
 - [ ] On failed smoke checks or breached release limits, stop rollout and restore the previous compatible artifact and configuration. If schema changes prevent rollback, stop writes and use the rehearsed recovery plan with approval. Reconcile writes before cutting over a restored cluster. Never discard newer records silently.
 - [ ] Keep `/sw.js` reachable on rollback. Ship a corrected worker at the same path with a fresh cache version if needed. Verify previously installed clients update, old shell caches are removed and online sign-in still works. Record the outcome and lessons learned.

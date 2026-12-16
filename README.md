@@ -34,7 +34,7 @@ The local setup script appends missing values for `POSTGRES_PASSWORD`, `DATABASE
 - For Google, create a web OAuth client with origin `http://localhost:3000` and redirect URI `http://localhost:3000/api/auth/callback/google`. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
 - For verified email and password, set `RESEND_API_KEY` and `RESEND_FROM` to a sending key and a bare email address on a verified domain. Follow the emailed verification link before signing in. Signing in with a correct password on an unverified account requests a fresh link. A successful password reset revokes existing sessions.
 
-See [provider setup](docs/DEPLOYMENT.md) and [.env.example](.env.example). Keep secret values server-side. The origin must match `BETTER_AUTH_URL` exactly, including the port, without a trailing slash. Use HTTPS outside local development.
+See [provider setup](docs/deployment.md) and [.env.example](.env.example). Keep secret values server-side. The origin must match `BETTER_AUTH_URL` exactly, including the port, without a trailing slash. Use HTTPS outside local development.
 
 ### Local PostgreSQL
 
@@ -72,7 +72,7 @@ Keep Compose running for integration and browser tests. Each suite creates and r
 - [Metadata and licensing](docs/METADATA.md)
 - [AI and similarity](docs/AI.md)
 - [Security](docs/SECURITY.md)
-- [Deployment](docs/DEPLOYMENT.md)
+- [Deployment](docs/deployment.md)
 - [Production readiness and release checklist](docs/PROD.md)
 - [Testing](docs/TESTING.md)
 - [Roadmap](docs/ROADMAP.md)

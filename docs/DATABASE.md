@@ -1,6 +1,6 @@
 # Database specification
 
-PostgreSQL with Drizzle ORM. Better Auth CLI generates its schema using the installed Drizzle adapter; do not manually define replacement auth tables. The four core tables are `user`, `session`, `account`, `verification`. Match actual generated ID types and names. Drizzle Kit handles all migrations. No plugin additions without review.
+PostgreSQL with Drizzle ORM. Better Auth CLI generates its schema using the installed Drizzle adapter; do not manually define replacement auth tables. The four core tables are `user`, `session`, `account`, `verification`. Match actual generated ID types and names. Drizzle Kit generates migrations. The [migration runner](database-migrations.md) applies them with Drizzle ORM. No plugin additions without review.
 
 ## Application schema (11 application tables and 4 auth tables)
 
@@ -34,7 +34,7 @@ Generate auth schema using version-appropriate official CLI; review output. Gene
 
 ## Phase 2 migration workflow
 
-Run `pnpm db:migrate` explicitly with the intended `DATABASE_URL`. The Drizzle configuration loads missing environment variables from `.env.local`. No database is required during a Next.js build.
+Run `pnpm db:migrate` explicitly with the intended `DATABASE_URL`. The local runner loads missing environment variables from `.env.local`. No database is required during a Next.js build.
 
 - `0000_auth.sql` creates the four core tables. The pinned [Better Auth CLI](https://www.better-auth.com/docs/concepts/cli) uses the PostgreSQL Drizzle adapter in `scripts/auth-schema.ts`. Run `pnpm auth:generate` only when regenerating `src/db/schema/auth.ts`, then review the diff. Keep its model options aligned with runtime configuration.
 - `0001_application.sql` adds the eight application tables, constraints and indexes. User references are text, application record IDs are UUIDs, and application timestamps use time zones. Nullable provider and billing preferences express an unset choice.

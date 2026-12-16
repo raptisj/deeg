@@ -13,6 +13,7 @@ const admin = new pg.Client({ host: "127.0.0.1", port: 5433, database: "deeg", u
 const localAuth = process.argv[2] === "local-auth";
 const env = {
   ...process.env,
+  MIGRATION_ALLOW_REMOTE: "false",
   // Match secure session cookies in the production browser server and test identities.
   ...(process.argv[2] === "e2e" ? { NODE_ENV: "production" } : {}),
   // Exercise the production guard even when the local opt-in is present.

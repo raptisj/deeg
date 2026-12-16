@@ -1,0 +1,37 @@
+name: deeg
+region: fra
+services:
+  - name: web
+    github:
+      repo: raptisj/deeg
+      branch: main
+      deploy_on_push: true
+    instance_count: 1
+    instance_size_slug: apps-s-1vcpu-1gb-fixed
+    build_command: pnpm build
+    run_command: pnpm start --hostname 0.0.0.0 --port 8080
+    http_port: 8080
+    envs:
+      - key: DATABASE_URL
+        scope: RUN_TIME
+        value: ${deeg-db.DATABASE_URL}
+      - key: DATABASE_CA_CERT
+        scope: RUN_TIME
+        value: ${deeg-db.CA_CERT}
+      - key: BETTER_AUTH_URL
+        scope: RUN_TIME
+        value: ${APP_URL}
+databases:
+  - name: deeg-db
+    engine: PG
+    production: true
+    cluster_name: deeg-db
+    db_name: deeg
+    db_user: deeg_app
+ingress:
+  rules:
+    - match:
+        path:
+          prefix: /
+      component:
+        name: web

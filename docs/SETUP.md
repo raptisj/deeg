@@ -299,7 +299,7 @@ At the `deeg=#` prompt, type one command at a time. Backslash commands need no s
 | `\d public.album_insights` | Check the account column and owner-specific uniqueness constraint |
 | `\d public.ai_usage` | Check for `detached_quota_id` after the Phase 7 migration |
 | `\d public.scans` | Inspect columns, indexes and constraints |
-| `SELECT count(*) FROM drizzle.__drizzle_migrations;` | Count applied migrations, currently three |
+| `SELECT count(*) FROM drizzle.__drizzle_migrations;` | Count applied migrations |
 | `SELECT count(*) FROM public."user";` | Count accounts without displaying personal data |
 | `\?` | Show psql help |
 | `\q` | Return to your shell |
@@ -338,6 +338,10 @@ Install Chromium once per required browser version. Rebuild before browser tests
 | Command | When to use it |
 | --- | --- |
 | `pnpm db:migrate` | Apply pending reviewed migrations to the configured database |
+| `pnpm db:migrate:status` | Check history and pending files in a read-only transaction |
+| `pnpm db:migrate:prod:status` | Read production history using [macOS Keychain](database-migrations.md#production-setup-on-macos) |
+| `pnpm db:migrate:prod` | Apply reviewed production SQL after explicit confirmation |
+| `pnpm db:studio` | Open Drizzle Studio for the local Compose database |
 | `pnpm db:psql` | Open psql in the running local Compose database container |
 | `pnpm exec drizzle-kit check` | Check migration metadata consistency |
 | `pnpm auth:generate` | Regenerate the Better Auth schema only after relevant model changes. This overwrites the generated file. |

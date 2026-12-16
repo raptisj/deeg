@@ -16,7 +16,11 @@
     "test:e2e": "node scripts/test-db.mjs e2e",
     "auth:generate": "auth generate --config ./scripts/auth-schema.ts --output ./src/db/schema/auth.ts --yes",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
+    "db:migrate": "node scripts/migrate.mjs",
+    "db:migrate:status": "node scripts/migrate.mjs --status",
+    "db:migrate:prod": "node scripts/migrate.mjs --production",
+    "db:migrate:prod:status": "node scripts/migrate.mjs --production --status",
+    "db:studio": "drizzle-kit studio",
     "db:psql": "docker compose --env-file .env.local exec db psql -U deeg -d deeg",
     "test:integration": "node scripts/test-db.mjs integration"
   },
