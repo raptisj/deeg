@@ -310,8 +310,10 @@ test.describe("verified account", () => {
       await expect(page.getByRole("status")).toContainText("Your verified album is still saved");
       expect(insightKeys).toEqual(["automatic"]);
       await pool.query("insert into user_settings (user_id,preferred_provider,billing_mode) values ($1,'openai','byok')", [owner]);
-      await pool.query(`insert into album_insights (user_id,album_id,summary,genres,moods,provider,model,prompt_version)
-        values ($1,$2,'A <strong>bright</strong> sound.', '["soul"]','["dreamy"]','openai','test-model','enrich_v1')`, [owner, id]);
+      // Give both viewports enough content to reach the sticky header before editing.
+      await pool.query(`insert into album_insights (user_id,album_id,summary,context,genres,moods,provider,model,prompt_version)
+        values ($1,$2,'A <strong>bright</strong> sound.',repeat('Warm harmonies and layered guitars. ', 30),
+          '["soul"]','["dreamy"]','openai','test-model','enrich_v1')`, [owner, id]);
       const prior = randomUUID();
       const mbid = randomUUID();
       await pool.query(`insert into albums (id, musicbrainz_release_group_id, title, artist_credit, metadata, provenance, fetched_at)
@@ -344,17 +346,62 @@ test.describe("verified account", () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await expect(connections.getByRole("link")).toBeVisible();
       const edit = page.getByRole("button", { name: "Edit", exact: true });
+      const heading = page.getByRole("heading", { name: "About the sound" });
+      const mobile = page.viewportSize()!.width < 768;
+      const titlePosition = () => heading.evaluate(title => {
+        const range = document.createRange();
+        range.selectNodeContents(title.lastChild!);
+        const { x, y } = range.getBoundingClientRect();
+        return { x, y };
+      });
+      await heading.evaluate(title => title.scrollIntoView({ block: "center" }));
+      const titleBox = (await heading.boundingBox())!;
+      const editBox = (await edit.boundingBox())!;
+      expect(editBox.x).toBeGreaterThan(titleBox.x + titleBox.width);
+      expect(editBox.y + editBox.height / 2).toBeCloseTo(titleBox.y + titleBox.height / 2, 0);
+      await expect(page.getByText(/AI interpretation based on album metadata/)).toHaveCount(0);
+      const normalPosition = await titlePosition();
+      expect(normalPosition.y).toBeGreaterThan(100);
       await edit.click();
+      await expect(page.getByLabel("Summary")).toBeVisible();
+      expect(await titlePosition()).toEqual(normalPosition);
+      await page.getByRole("button", { name: "Cancel", exact: true }).click();
+      await expect(edit).toBeVisible();
+      expect(await titlePosition()).toEqual(normalPosition);
+
+      await heading.evaluate(title => window.scrollBy(0, title.getBoundingClientRect().top + 40));
+      const beforeEdit = (await heading.boundingBox())!;
+      const pinnedPosition = await titlePosition();
+      expect(beforeEdit.y).toBeLessThan(30);
+      await edit.click();
+      await expect(page.getByLabel("Summary")).toBeVisible();
+      expect(await heading.boundingBox()).toEqual(beforeEdit);
+      expect(await titlePosition()).toEqual(pinnedPosition);
       await page.getByLabel("Summary").fill("Unsaved");
+      await page.getByLabel("New tag for Moods").evaluate(input => input.scrollIntoView({ block: "center" }));
+      await expect(heading).toBeInViewport({ ratio: 1 });
+      const stickyTitle = (await heading.boundingBox())!;
+      expect(stickyTitle).toEqual(beforeEdit);
+      expect(await titlePosition()).toEqual(pinnedPosition);
+      for (const name of ["Save changes", "Cancel"]) {
+        const action = page.getByRole("button", { name, exact: true });
+        await expect(action).toBeInViewport({ ratio: 1 });
+        const actionBox = (await action.boundingBox())!;
+        expect(actionBox.y >= stickyTitle.y + stickyTitle.height).toBe(mobile);
+        expect(actionBox.y).toBeLessThan(mobile ? 60 : 30);
+      }
       await page.getByRole("button", { name: "Cancel", exact: true }).click();
       await expect(page.getByText("A <strong>bright</strong> sound.")).toBeVisible();
       await edit.click();
       await page.getByLabel("Summary").fill("My summary");
-      await page.getByLabel("Context", { exact: true }).fill("Personal context");
+      await page.getByRole("textbox", { name: "Context", exact: true }).fill("Personal context");
       await page.getByRole("button", { name: "Remove soul from Genres" }).click();
       await expect(page.locator('#options-genres option[value="shoegaze"]')).toHaveCount(1);
       await page.getByLabel("New tag for Genres", { exact: true }).fill("shoe gaze");
-      await page.getByRole("button", { name: "Add tag to Genres", exact: true }).click();
+      const addTag = page.getByRole("button", { name: "Add tag to Genres", exact: true });
+      const box = await addTag.boundingBox();
+      expect(box?.width).toBe(box?.height);
+      await addTag.click();
       await page.getByLabel("New tag for Instrumentation").fill("synth");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.getByRole("button", { name: "Save changes" }).click();

@@ -3,13 +3,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
-import { Pencil, Sparkles } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { Check, Pencil, Sparkles, X } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { interpretation, type InsightContent, type Interpretation } from "@/lib/insights";
 import { ApiError, jsonBody, request } from "@/lib/api";
 
 import { groups, InsightEditor } from "./insight-editor";
+
+const action = "inline-flex items-center gap-1.5 py-2 font-semibold hover:underline disabled:opacity-50";
 
 function InsightDisplay({ data }: { data: InsightContent }) {
   return (
@@ -57,6 +59,8 @@ export function AlbumInsights({
   const key = useRef<string | null>("automatic");
   const started = useRef(false);
   const [data, setData] = useState(initial);
+  const formId = useId();
+  const [validationError, setValidationError] = useState("");
   const [editing, setEditing] = useState(false);
   function saved(result: Interpretation) {
     setData(result);
@@ -111,25 +115,40 @@ export function AlbumInsights({
 
   return (
     <Card className="gap-4 px-6 wrap-anywhere">
-      <div>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="flex items-center gap-2 text-xl font-bold">
-            <Sparkles size={20} aria-hidden />
+      <div className="sticky top-0 z-[1] -mx-6 -mt-3 rounded-t-2xl border-b bg-card px-6 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-1 md:gap-2">
+          <h2 className="flex min-h-10 items-center gap-2 text-xl font-bold">
+            <span title="AI interpretation"><Sparkles size={20} aria-hidden /></span>
             {data?.original ? "Your interpretation" : "About the sound"}
           </h2>
-          {data && !editing && (
-            <button type="button" disabled={edit.isPending} onClick={() => setEditing(true)}
-              className="inline-flex items-center gap-1.5 py-2 font-semibold hover:underline">
-              <Pencil size={16} aria-hidden />Edit
-            </button>
+          {data && (
+            <div className={`flex flex-wrap items-center gap-4 ${editing ? "basis-full md:basis-auto" : ""}`}>
+              {editing ? (
+                <>
+                  <button key="save" type="submit" form={formId} disabled={edit.isPending} className={action}>
+                    <Check size={16} aria-hidden />{edit.isPending ? "Saving…" : "Save changes"}
+                  </button>
+                  <button type="button" disabled={edit.isPending} className={action}
+                    onClick={() => { edit.reset(); setValidationError(""); setEditing(false); }}>
+                    <X size={16} aria-hidden />Cancel
+                  </button>
+                </>
+              ) : (
+                <button key="edit" type="button" disabled={edit.isPending} onClick={() => setEditing(true)} className={action}>
+                  <Pencil size={16} aria-hidden />Edit
+                </button>
+              )}
+            </div>
           )}
         </div>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {data?.original ? "Edited by you from the original AI interpretation." : "AI interpretation based on album metadata. No audio was analyzed."}
-        </p>
+        {validationError && <p className="mt-2 text-sm" role="alert">{validationError}</p>}
+        {edit.isError && <p className="mt-2 text-sm" role="alert">
+          {edit.error instanceof ApiError ? edit.error.message : "Couldn’t save your changes. Check your connection."}
+        </p>}
       </div>
+      {data?.original && <p className="text-sm text-muted-foreground">Edited by you from the original AI interpretation.</p>}
       {data && editing ? (
-        <InsightEditor data={data} busy={edit.isPending} onCancel={() => { edit.reset(); setEditing(false); }} onSave={edit.mutate} />
+        <InsightEditor formId={formId} data={data} busy={edit.isPending} setError={setValidationError} onSave={edit.mutate} />
       ) : data ? (
         <>
           <InsightDisplay data={data} />
@@ -168,9 +187,6 @@ export function AlbumInsights({
           )}
         </>
       )}
-      {edit.isError && <p role="alert">
-        {edit.error instanceof ApiError ? edit.error.message : "Couldn’t save your changes. Check your connection."}
-      </p>}
     </Card>
   );
 }

@@ -16,10 +16,11 @@ export const groups = [
 type Field = (typeof groups)[number][0];
 const input = "block w-full min-w-0 rounded-xl border bg-background p-3 font-normal";
 
-export function InsightEditor({ data, busy, onCancel, onSave }: {
+export function InsightEditor({ formId, data, busy, setError, onSave }: {
   data: Interpretation;
   busy: boolean;
-  onCancel: () => void;
+  formId: string;
+  setError: (message: string) => void;
   onSave: (content: InsightContent) => void;
 }) {
   const { data: options } = useQuery({
@@ -31,7 +32,6 @@ export function InsightEditor({ data, busy, onCancel, onSave }: {
     return { genres, subgenres, moods, characteristics, instrumentation, summary, context };
   });
   const [pending, setPending] = useState<Partial<Record<Field, string>>>({});
-  const [error, setError] = useState("");
 
   function withTag(field: Field) {
     const value = pending[field]?.trim().normalize("NFC").toLowerCase().replace(/\s+/gu, " ");
@@ -55,13 +55,14 @@ export function InsightEditor({ data, busy, onCancel, onSave }: {
       setError("Enter a summary and up to 12 tags per group, each 80 characters or fewer.");
       return;
     }
+    setError("");
     onSave(valid.data.personal);
   }
 
   return (
-    <form onSubmit={save}>
-      <fieldset disabled={busy} className="min-w-0 space-y-5">
-        <legend className="mb-2 font-semibold">Edit interpretation</legend>
+    <form id={formId} onSubmit={save}>
+      <fieldset disabled={busy} className="min-w-0 space-y-5 [&_:is(input,textarea,button)]:scroll-mt-32">
+        <legend className="sr-only">Edit interpretation</legend>
         <p className="text-sm text-muted-foreground">
           Changes are private and update your related discoveries. Your original stays available.
         </p>
@@ -87,7 +88,7 @@ export function InsightEditor({ data, busy, onCancel, onSave }: {
               </div>
               {full ? <p className="text-sm">12 tags added. Remove one to add another.</p> : (
                 <div className="flex gap-2">
-                  <input aria-label={`New tag for ${label}`} className={input} maxLength={80}
+                  <input aria-label={`New tag for ${label}`} className={`${input} [&::-webkit-calendar-picker-indicator]:hidden!`} maxLength={80}
                     list={`options-${field}`} placeholder="Add a tag" value={pending[field] ?? ""}
                     onChange={event => setPending({ ...pending, [field]: event.target.value })}
                     onKeyDown={event => {
@@ -100,7 +101,7 @@ export function InsightEditor({ data, busy, onCancel, onSave }: {
                     {options?.filter(t => t.category === category && !values[field].includes(t.name))
                       .map(t => <option key={t.name} value={t.name} />)}
                   </datalist>
-                  <button type="button" className="rounded-full bg-primary p-3 text-primary-foreground disabled:opacity-40"
+                  <button type="button" className="grid size-[50px] shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground disabled:opacity-40"
                     disabled={!pending[field]?.trim()} aria-label={`Add tag to ${label}`} onClick={() => add(field)}>
                     <Plus aria-hidden size={20} />
                   </button>
@@ -114,13 +115,6 @@ export function InsightEditor({ data, busy, onCancel, onSave }: {
           <textarea maxLength={1200} rows={4} className={input} value={values.context ?? ""}
             onChange={event => setValues({ ...values, context: event.target.value })} />
         </label>
-        {error && <p role="alert">{error}</p>}
-        <div className="flex flex-wrap items-center gap-4">
-          <button type="submit" className="rounded-full bg-primary px-5 py-3 font-semibold text-primary-foreground">
-            {busy ? "Saving…" : "Save changes"}
-          </button>
-          <button type="button" onClick={onCancel} className="py-2 underline">Cancel</button>
-        </div>
       </fieldset>
     </form>
   );
