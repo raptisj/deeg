@@ -15,6 +15,31 @@ test("visitors can discover deeg and reach sign-in", async ({ page }) => {
   await expect(page).toHaveURL(/\/sign-in$/);
 });
 
+test("featured sleeve and phone loop together every five seconds", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-01-01T00:01:00Z"));
+  await page.goto("/");
+  const gallery = page.getByRole("region", { name: "Featured albums" });
+  await expect(gallery.getByRole("button")).toHaveCount(0);
+  const preview = gallery.getByRole("img");
+  await expect(preview).toHaveAccessibleName(/Saxophone Colossus by Sonny Rollins/);
+  await page.clock.fastForward(4999);
+  await expect(preview).toHaveAccessibleName(/Saxophone Colossus by Sonny Rollins/);
+  for (const [ms, title, artist] of [
+    [1, "Music Has the Right to Children", "Boards of Canada"],
+    [5000, "Goldberg Variations", "Glenn Gould"],
+    [5000, "Saxophone Colossus", "Sonny Rollins"],
+  ] as const) {
+    await page.clock.fastForward(ms);
+    await expect(preview).toHaveAccessibleName(new RegExp(title + " by " + artist));
+    const slide = gallery.locator('[aria-hidden="false"]');
+    await expect(slide).toContainText(title);
+    const images = slide.locator("img");
+    await expect(images).toHaveCount(2);
+    expect(await images.first().getAttribute("src")).toEqual(await images.last().getAttribute("src"));
+  }
+});
+
 test("landing arrow moves on hover with either motion preference", async ({ page, isMobile }) => {
   test.skip(isMobile, "Touch navigation has no hover");
   await page.goto("/");
@@ -32,7 +57,7 @@ test("landing arrow moves on hover with either motion preference", async ({ page
 });
 
 test("anonymous users cannot access any dashboard page", async ({ page }) => {
-  for (const path of ["/history", "/discover", "/bookmarks", "/settings", "/albums/example"]) {
+  for (const path of ["/history", "/discover", "/bookmarks", "/profile", "/settings", "/albums/example"]) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/sign-in$/);
   }
@@ -234,12 +259,33 @@ test.describe("verified account", () => {
     await expect(searchField).toBeHidden();
     await page.getByRole("button", { name: "Discard cover" }).click();
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);
-    for (const name of ["History", "Bookmarks", "Settings", "Discover"]) {
+    await expect(nav.getByRole("link")).toHaveCount(4);
+    for (const name of ["History", "Bookmarks", "Profile", "Discover"]) {
       const link = nav.getByRole("link", { name });
       await expect(link).toBeInViewport({ ratio: 1 });
       await link.click();
       await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
       await expect(link).toHaveAttribute("aria-current", "page");
+      const gear = page.getByRole("link", { name: "Settings", exact: true });
+      if (name === "Profile") {
+        await expect(gear).toBeInViewport();
+        const gearBox = (await gear.boundingBox())!;
+        if (isMobile) {
+          expect(gearBox.y).toBeLessThan(50);
+        } else {
+          const title = page.getByRole("heading", { name: "Profile", exact: true });
+          const titleBox = (await title.boundingBox())!;
+          expect(gearBox.x).toBeGreaterThan(titleBox.x + titleBox.width);
+          expect(gearBox.y + gearBox.height / 2).toBeCloseTo(titleBox.y + titleBox.height / 2);
+          await expect(page.getByRole("banner").getByRole("link", { name: "Settings" })).toHaveCount(0);
+        }
+        await expect(page.getByRole("heading", { name: "Test", exact: true })).toBeVisible();
+        await expect(page.getByText(/@example.com/)).toBeVisible();
+        await expect(page.getByText("Email verified")).toBeVisible();
+        await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+      } else {
+        await expect(gear).toHaveCount(0);
+      }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     }
     const cached = await page.evaluate(async () => {
@@ -260,7 +306,17 @@ test.describe("verified account", () => {
     await expect(page.getByRole("button", { name: "Choose image" })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(page.getByText("View history")).toBeFocused();
-    await page.getByRole("link", { name: "Settings" }).press("Enter");
+    await page.getByRole("link", { name: "Profile" }).press("Enter");
+    const account = page.locator('[data-slot="card"]').filter({ has: page.getByRole("button", { name: "Sign out" }) });
+    await expect(account).toBeVisible();
+    const profileCard = (await account.boundingBox())!;
+    const settings = page.getByRole("link", { name: "Settings", exact: true });
+    await settings.press("Enter");
+    await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
+    await expect(settings).toHaveCount(0);
+    const settingsCard = (await account.boundingBox())!;
+    expect(profileCard.x).toEqual(settingsCard.x);
+    expect(profileCard.width).toEqual(settingsCard.width);
     await expect(page.getByText(/@example.com/)).toBeVisible();
     await page.getByRole("button", { name: "Sign out" }).click();
     await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
@@ -322,7 +378,8 @@ test.describe("verified account", () => {
       await expect(bookmark.getByText("Bookmark")).toBeVisible({ visible: desktop });
       expect((await back.boundingBox())!.y).toBeCloseTo((await bookmark.boundingBox())!.y);
       const nav = page.getByRole("navigation", { name: "Primary" });
-      await expect(nav.getByRole("link", { name: "Settings" })).toBeInViewport();
+      await expect(nav.getByRole("link", { name: "Profile" })).toBeInViewport();
+      await expect(page.getByRole("link", { name: "Settings", exact: true })).toHaveCount(0);
       const art = page.getByRole("img", { name: "Day & Night album cover" });
       if (process.env.COVER_ART_ENABLED === "true") {
         await expect(art).toHaveAttribute("src", cover);

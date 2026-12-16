@@ -8,5 +8,5 @@ export const requireUser = cache(async () => {
   const requestHeaders = await headers();
   const session = await getAppSession(requestHeaders);
   if (!session) redirect("/sign-in");
-  return { id: session.user.id, email: session.user.email, emailVerified: session.user.emailVerified };
+  return { id: session.user.id, name: session.user.name, email: session.user.email, emailVerified: session.user.emailVerified };
 });

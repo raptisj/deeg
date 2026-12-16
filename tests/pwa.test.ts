@@ -10,7 +10,7 @@ function worker() {
   const claim = vi.fn();
   const caches = {
     open: vi.fn(async () => ({ put })),
-    keys: vi.fn(async () => ["deeg-offline-v0", "deeg-offline-v1", "other-app"]),
+    keys: vi.fn(async () => ["deeg-offline-v1", "deeg-offline-v2", "other-app"]),
     delete: vi.fn(), match: vi.fn(),
   };
   const origin = "https://example.test";
@@ -52,7 +52,7 @@ test("installation accepts only the explicitly marked public HTML shell without 
 test("activation removes only obsolete deeg shells", async () => {
   const sw = worker();
   await sw.lifecycle("activate");
-  expect(sw.caches.delete).toHaveBeenCalledExactlyOnceWith("deeg-offline-v0");
+  expect(sw.caches.delete).toHaveBeenCalledExactlyOnceWith("deeg-offline-v1");
   expect(sw.claim).toHaveBeenCalledOnce();
 });
 
@@ -80,6 +80,6 @@ test("online navigations preserve HTTP errors and never populate Cache Storage",
   const shell = new Response("offline");
   sw.caches.match.mockResolvedValueOnce(shell);
   expect(await sw.request("/albums/12345678-1234-4123-a123-123456789012")).toBe(shell);
-  expect(sw.caches.match).toHaveBeenCalledExactlyOnceWith("/offline.html", { cacheName: "deeg-offline-v1" });
+  expect(sw.caches.match).toHaveBeenCalledExactlyOnceWith("/offline.html", { cacheName: "deeg-offline-v2" });
   expect(sw.put).not.toHaveBeenCalled();
 });

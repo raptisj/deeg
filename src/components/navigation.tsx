@@ -1,15 +1,16 @@
 "use client";
 
-import { Bookmark, Compass, Disc3, History, Settings } from "lucide-react";
+import { Bookmark, Compass, Disc3, History, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { SettingsLink } from "./settings-link";
 import { cn } from "@/lib/utils";
 
 const items = [
   { href: "/discover", label: "Discover", icon: Compass },
   { href: "/history", label: "History", icon: History },
   { href: "/bookmarks", label: "Bookmarks", icon: Bookmark },
-  { href: "/settings", label: "Settings", icon: Settings },
+  { href: "/profile", label: "Profile", icon: UserRound },
 ];
 
 export function Navigation() {
@@ -24,7 +25,7 @@ export function Navigation() {
         )}>
           <Disc3 aria-hidden className="size-8 fill-accent" />deeg
         </Link>
-        <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-10 flex border-t bg-background px-1 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:static md:gap-1 md:border-0 md:p-0">
+        <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-10 flex border-t bg-background px-1 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:static md:ml-auto md:gap-1 md:border-0 md:p-0">
           {items.map(({ href, label, icon: Icon }) => (
             <Link key={href} href={href} aria-current={path === href ? "page" : undefined}
               className={cn(
@@ -35,6 +36,7 @@ export function Navigation() {
             </Link>
           ))}
         </nav>
+        {path === "/profile" && <SettingsLink className="md:hidden" />}
       </div>
     </header>
   );
