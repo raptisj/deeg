@@ -40,6 +40,74 @@ Record the app ID. Confirm the app is a trusted source on the cluster. In App Pl
 
 Check build logs, HTTPS, sign-in and a database-backed page before testing scans. Follow [production gates](PROD.md) before public release.
 
+## Monitor deployments with doctl
+
+For the existing deeg app, start here after pushing to main. Set the app ID once per terminal session. For another environment, find its ID with `doctl apps list` and substitute it below.
+
+```sh
+export DEEG_APP_ID="29b35dc7-9bae-4ae0-aa6b-b6eac5750deb"
+doctl apps list
+doctl apps get "$DEEG_APP_ID"
+doctl apps list-deployments "$DEEG_APP_ID" --format ID,Phase,Created
+```
+
+Check the newest row in the [deployment history](https://docs.digitalocean.com/reference/doctl/reference/apps/list-deployments/). An older deployment can remain active while a new one builds or fails. To watch the latest five deployments, run this loop. Press Ctrl+C to stop.
+
+```sh
+while true; do
+  clear
+  doctl apps list-deployments "$DEEG_APP_ID" --format ID,Phase,Created | head -n 6
+  sleep 5
+done
+```
+
+### Inspect a specific deployment
+
+Capture the latest ID once, or set `DEPLOY_ID` to an earlier ID from the history. Use the same ID for [deployment details](https://docs.digitalocean.com/reference/doctl/reference/apps/get-deployment/) and logs so you can diagnose a failed release even when another version is serving traffic.
+
+```sh
+DEPLOY_ID=$(doctl apps list-deployments "$DEEG_APP_ID" --format ID --no-header | head -n 1)
+doctl apps get-deployment "$DEEG_APP_ID" "$DEPLOY_ID"
+doctl apps logs "$DEEG_APP_ID" web --deployment "$DEPLOY_ID" --type build
+doctl apps logs "$DEEG_APP_ID" web --deployment "$DEPLOY_ID" --type deploy
+```
+
+### View current logs
+
+Use [build logs](https://docs.digitalocean.com/reference/doctl/reference/apps/logs/) for dependencies and compilation, deployment logs for startup and health checks, and runtime logs for request failures. Redact sensitive details before sharing output. Ctrl+C stops the live stream.
+
+```sh
+doctl apps logs "$DEEG_APP_ID" web --type build
+doctl apps logs "$DEEG_APP_ID" web --type deploy
+doctl apps logs "$DEEG_APP_ID" web --type run --tail 100
+doctl apps logs "$DEEG_APP_ID" web --type run --follow
+```
+
+### Check the live URL
+
+After the deployment reaches `ACTIVE`, look up the [app URL](https://docs.digitalocean.com/reference/doctl/reference/apps/get/) and check the HTTP headers. For [deeg](https://deeg-e6s22.ondigitalocean.app), also test sign-in and a database-backed page.
+
+```sh
+DEEG_URL=$(doctl apps get "$DEEG_APP_ID" --format DefaultIngress --no-header)
+echo "$DEEG_URL"
+curl -I "$DEEG_URL"
+```
+
+### Optional macOS zsh shortcuts
+
+Add this block once to `~/.zshrc`. Open a new terminal or run `source ~/.zshrc`. These shortcuts inspect the existing app. None trigger a deployment.
+
+```zsh
+export DEEG_APP_ID="29b35dc7-9bae-4ae0-aa6b-b6eac5750deb"
+
+alias deeg-status='doctl apps get "$DEEG_APP_ID"'
+alias deeg-deployments='doctl apps list-deployments "$DEEG_APP_ID" --format ID,Phase,Created'
+alias deeg-logs='doctl apps logs "$DEEG_APP_ID" web --type run --follow'
+alias deeg-build='doctl apps logs "$DEEG_APP_ID" web --type build'
+alias deeg-deploy-logs='doctl apps logs "$DEEG_APP_ID" web --type deploy'
+alias deeg-open='open https://deeg-e6s22.ondigitalocean.app'
+```
+
 ## Preserve dashboard secrets during updates
 
 Code pushes use the deployed configuration. For [spec](https://docs.digitalocean.com/products/app-platform/reference/app-spec/) changes, **never submit the creation template over a configured app**. [Fetch](https://docs.digitalocean.com/reference/doctl/reference/apps/spec/get/) the current full spec into a private directory outside the repository.
