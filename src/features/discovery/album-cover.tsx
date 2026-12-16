@@ -1,22 +1,27 @@
 "use client";
 
+import { Info } from "lucide-react";
 import Image from "next/image";
 import { useState } from "react";
 
 export function AlbumCover({ url, title }: { url: string | null; title: string }) {
   const [failed, setFailed] = useState(false);
   return (
-    <div className="mx-auto mb-5 w-full max-w-64 md:absolute md:top-1/2 md:right-10 md:mb-0 md:w-52 md:-translate-y-1/2">
+    <div className="aspect-square overflow-hidden rounded-xl md:rounded-2xl md:bg-accent/25 md:p-4">
       {url && !failed ? (
         <a href="https://coverartarchive.org/" target="_blank" rel="noopener noreferrer"
-          className="block text-center text-xs underline">
+          className="relative block rounded-lg focus-visible:outline-offset-[-4px]" title="Cover Art Archive">
           <Image unoptimized src={url} alt={title + " album cover"} width={500} height={500}
             referrerPolicy="no-referrer" onError={() => setFailed(true)}
-            className="mb-2 aspect-square w-full rounded-lg object-contain shadow-lg" />
-          Cover Art Archive
+            className="aspect-square w-full rounded-lg object-contain" />
+          <span className="absolute right-2 bottom-2 rounded-full bg-black/65 p-1.5 text-white">
+            <Info aria-hidden size={16} /><span className="sr-only">Cover Art Archive</span>
+          </span>
         </a>
       ) : (
-        <div aria-hidden className="vinyl aspect-square rounded-full shadow-lg" />
+        <div aria-hidden className="grid size-full place-items-center bg-accent/10 md:bg-transparent">
+          <div className="vinyl size-[86%] rounded-full shadow-lg" />
+        </div>
       )}
     </div>
   );

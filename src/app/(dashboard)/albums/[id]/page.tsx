@@ -2,8 +2,7 @@ import { Suspense } from "react";
 import { AlbumCover } from "@/features/discovery/album-cover";
 import { albumArtwork } from "@/server/services/artwork";
 import Link from "next/link";
-import { ArrowLeft, ArrowUpRight, BadgeCheck } from "lucide-react";
-import { Card } from "@/components/ui/card";
+import { ArrowLeft, ArrowUpRight, AudioLines, BadgeCheck } from "lucide-react";
 import { getDb } from "@/db";
 import { requireUser } from "@/server/session";
 import { albumService } from "@/server/services/albums";
@@ -13,69 +12,175 @@ import { Related } from "@/features/discovery/related";
 import { AlbumInsights } from "@/features/discovery/album-insights";
 
 export const metadata = { title: "Album details" };
-const platforms = { spotify: "Spotify", youtube: "YouTube", bandcamp: "Bandcamp" };
+const platforms = {
+  spotify: {
+    name: "Spotify",
+    logo: (
+      <>
+        <circle cx="12" cy="12" r="12" fill="#1ed760" />
+        <g fill="none" stroke="#111" strokeLinecap="round">
+          <path d="M5 8.4c4.4-1.4 10.1-1 14 1.2" strokeWidth="2.1" />
+          <path d="M5.9 12c4.1-1.2 8.6-.7 12 1.3" strokeWidth="1.8" />
+          <path d="M6.6 15.4c3.4-.9 7.1-.6 10 1.1" strokeWidth="1.5" />
+        </g>
+      </>
+    ),
+  },
+  youtube: {
+    name: "YouTube",
+    logo: (
+      <>
+        <path
+          fill="#f03"
+          d="M12 3.5c2.6 0 7.3.1 9 .6a3 3 0 0 1 2.3 2.2c.9 3.6.9 7.8 0 11.4a3 3 0 0 1-2.3 2.2c-3.5.8-14.5.8-18 0a3 3 0 0 1-2.3-2.2c-.9-3.6-.9-7.8 0-11.4A3 3 0 0 1 3 4.1c1.7-.5 6.4-.6 9-.6Z"
+        />
+        <path fill="white" d="M9.6 8.4v7.2L16 12Z" />
+      </>
+    ),
+  },
+  bandcamp: {
+    name: "Bandcamp",
+    logo: <path fill="#1da0c3" d="M0 19 7.5 5H24l-7.5 14Z" />,
+  },
+};
 
 async function Artwork({ group, title }: { group: string; title: string }) {
   const url = await albumArtwork(getDb(), group);
   return <AlbumCover key={url} url={url} title={title} />;
 }
 
-export default async function AlbumDetails({ params }: PageProps<"/albums/[id]">) {
+export default async function AlbumDetails({
+  params,
+}: PageProps<"/albums/[id]">) {
   const owner = await requireUser();
-  const album = await albumService(getDb(), owner, readAIConfig(process.env)).read((await params).id);
-  const back = <Link href="/discover" className="mb-5 inline-flex items-center gap-2 font-medium hover:underline">
-    <ArrowLeft size={18} aria-hidden />Discover
-  </Link>;
-  if (!album) return (
-    <>
-      {back}
-      <h1>Album details</h1>
-      <p className="mt-4">This album isn’t available. Confirm a scan to view it here.</p>
-    </>
-  );
+  const album = await albumService(
+    getDb(),
+    owner,
+    readAIConfig(process.env),
+  ).read((await params).id);
+  if (!album)
+    return (
+      <>
+        <Link
+          href="/discover"
+          className="mb-5 inline-flex items-center gap-2 font-medium hover:underline"
+        >
+          <ArrowLeft size={18} aria-hidden />
+          Discover
+        </Link>
+        <h1>Album details</h1>
+        <p className="mt-4">
+          This album isn’t available. Confirm a scan to view it here.
+        </p>
+      </>
+    );
+
+  const fallback = <AlbumCover url={null} title={album.title} />;
   return (
-    <>
-      {back}
-      <div className="relative isolate overflow-hidden rounded-2xl bg-accent p-6 sm:p-10">
+    <article className="mx-auto max-w-md md:max-w-none">
+      <div className="-mx-2.5 -mt-4 mb-3 grid grid-cols-[1fr_auto_1fr] items-center md:mb-5">
+        <Link
+          href="/discover"
+          aria-label="Back to Discover"
+          className="flex size-11 items-center justify-center rounded-full hover:bg-black/5"
+        >
+          <ArrowLeft aria-hidden />
+        </Link>
+        <span className="text-xl font-bold md:invisible">Discover</span>
+        <BookmarkButton albumId={album.id} bookmarkId={album.bookmarkId} />
+      </div>
+      <div className="grid items-start gap-6 md:grid-cols-[36%_minmax(0,1fr)] md:grid-rows-[auto_1fr] md:gap-x-10 lg:gap-x-14">
         {process.env.COVER_ART_ENABLED === "true" ? (
-          <Suspense key={album.id} fallback={<AlbumCover url={null} title={album.title} />}>
+          <Suspense key={album.id} fallback={fallback}>
             <Artwork group={album.musicbrainzId} title={album.title} />
           </Suspense>
         ) : (
-          <div aria-hidden className="vinyl absolute -right-16 top-1/2 -z-10 hidden size-80 -translate-y-1/2 rounded-full shadow-xl md:block" />
+          fallback
         )}
-        <div className="space-y-3 wrap-anywhere md:mr-64">
-          <p className="flex items-center gap-2 text-sm font-semibold">
-            <BadgeCheck aria-hidden size={18} />Verified with
-            <a href={album.provenance.url} target="_blank" rel="noopener noreferrer" className="underline">MusicBrainz</a>
+        <div className="min-w-0 wrap-anywhere md:col-start-2 md:row-span-2 md:row-start-1">
+          <h1 className="text-[2.5rem] leading-[1.08] font-extrabold tracking-[-.035em] md:text-5xl lg:text-6xl">
+            {album.title}
+          </h1>
+          <p className="mt-2 mb-5 text-xl font-medium text-muted-foreground md:text-2xl">
+            {album.artist}
+            {album.firstReleaseDate && (
+              <>
+                {" "}
+                ·{" "}
+                <time dateTime={album.firstReleaseDate}>
+                  {album.firstReleaseDate.slice(0, 4)}
+                </time>
+              </>
+            )}
           </p>
-          <h1>{album.title}</h1>
-          <p className="text-2xl font-medium">{album.artist}</p>
-          <p>First release · {album.firstReleaseDate ?? "Unknown"}</p>
-          <BookmarkButton albumId={album.id} bookmarkId={album.bookmarkId} />
+          {album.hasScan || album.insights ? (
+            <AlbumInsights
+              key={album.id + (album.insights?.revision ?? "")}
+              albumId={album.id}
+              initial={album.insights}
+            />
+          ) : (
+            <section className="space-y-2 border-t pt-5">
+              <h2 className="flex items-center gap-2 text-xl font-bold">
+                <AudioLines aria-hidden className="text-accent" />
+                About the sound
+              </h2>
+              <p>
+                <Link className="underline" href="/discover">
+                  Scan this album again
+                </Link>{" "}
+                to generate insights.
+              </p>
+            </section>
+          )}
+          <p className="mt-6 flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+            <BadgeCheck aria-hidden size={17} />
+            Verified with
+            <a
+              href={album.provenance.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline"
+            >
+              MusicBrainz
+            </a>
+            <span className="border-l pl-2">
+              First release · {album.firstReleaseDate ?? "Unknown"}
+            </span>
+          </p>
         </div>
-      </div>
-      <div className="mt-6 grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_18rem]">
-        {album.hasScan || album.insights ? (
-          <AlbumInsights key={album.id + (album.insights?.revision ?? "")} albumId={album.id} initial={album.insights} />
-        ) : (
-          <Card className="gap-2 px-6">
-            <h2 className="text-xl font-bold">About the sound</h2>
-            <p><Link className="underline" href="/discover">Scan this album again</Link> to generate insights.</p>
-          </Card>
-        )}
-        <Card className="gap-3 px-6">
-          <h2 className="text-xl font-bold">Find a stream</h2>
-          <p className="text-sm text-muted-foreground">Search by artist and title. Availability varies.</p>
+        <section
+          aria-labelledby="stream-heading"
+          className="border-t pt-6 md:border-0 md:pt-0"
+        >
+          <h2 id="stream-heading" className="text-xl font-bold">
+            Find a stream
+          </h2>
+          <p className="mt-1 mb-3 text-sm text-muted-foreground">
+            Search by artist and title.
+          </p>
           {album.links.map(({ platform, url }) => (
-            <a key={platform} href={url} target="_blank" rel="noopener noreferrer"
-              className="flex items-center justify-between border-t pt-3 pb-1 font-semibold hover:underline">
-              Search {platforms[platform]}<ArrowUpRight aria-hidden size={18} />
+            <a
+              key={platform}
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-3 border-b py-3 font-semibold hover:underline"
+            >
+              <svg aria-hidden className="size-6 shrink-0" viewBox="0 0 24 24">
+                {platforms[platform].logo}
+              </svg>
+              Search {platforms[platform].name}
+              <ArrowUpRight aria-hidden className="ml-auto" size={18} />
             </a>
           ))}
-        </Card>
+        </section>
       </div>
-      <Related key={album.id + (album.insights?.revision ?? "")} albumId={album.id} hasInsights={!!album.insights} />
-    </>
+      <Related
+        key={album.id + (album.insights?.revision ?? "")}
+        albumId={album.id}
+        hasInsights={!!album.insights}
+      />
+    </article>
   );
 }

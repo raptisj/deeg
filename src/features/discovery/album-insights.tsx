@@ -4,8 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
-import { Check, Pencil, Sparkles, X } from "lucide-react";
-import { Card } from "@/components/ui/card";
+import { AudioLines, Check, Pencil, X } from "lucide-react";
 import { interpretation, type InsightContent, type Interpretation } from "@/lib/insights";
 import { ApiError, jsonBody, request } from "@/lib/api";
 
@@ -16,28 +15,29 @@ const action = "inline-flex items-center gap-1.5 py-2 font-semibold hover:underl
 function InsightDisplay({ data }: { data: InsightContent }) {
   return (
     <>
-      <p className="text-lg leading-relaxed">{data.summary}</p>
-      <dl className="space-y-4">
-        {groups.map(
-          ([field, label]) =>
-            data[field].length > 0 && (
-              <div key={field}>
-                <dt className="mb-1.5 font-semibold">{label}</dt>
-                <dd className="flex flex-wrap gap-2">
-                  {Array.from(new Set(data[field])).map((tag) => (
-                    <span
-                      className="max-w-full rounded-xl bg-background px-3 py-1 text-sm"
-                      key={tag}
-                    >
-                      {tag}
-                    </span>
-                  ))}
-                </dd>
-              </div>
-            ),
-        )}
+      <p className="text-lg leading-snug">{data.summary}</p>
+      <dl className="mt-2 flex flex-wrap gap-2">
+        {groups.map(([field, label]) => {
+          if (!data[field].length) return null;
+          const showLabel = field === "instrumentation" || field === "characteristics";
+          return (
+            <div key={field} className={showLabel ? "mt-2 w-full" : ""}>
+              <dt className={showLabel ? "mb-1.5 font-semibold" : "sr-only"}>{label}</dt>
+              <dd className="flex flex-wrap gap-2">
+                {Array.from(new Set(data[field])).map((tag) => (
+                  <span
+                    className="max-w-full rounded-full bg-black/5 px-3.5 py-2 text-sm font-semibold first-letter:uppercase"
+                    key={tag}
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </dd>
+            </div>
+          );
+        })}
         {data.context && (
-          <div>
+          <div className="mt-2 w-full">
             <dt className="font-semibold">Context</dt>
             <dd>{data.context}</dd>
           </div>
@@ -114,11 +114,11 @@ export function AlbumInsights({
         : "";
 
   return (
-    <Card className="gap-4 px-6 wrap-anywhere">
-      <div className="sticky top-0 z-[1] -mx-6 -mt-3 rounded-t-2xl border-b bg-card px-6 py-3">
+    <section className="flex flex-col gap-2 border-t wrap-anywhere">
+      <div className="sticky top-0 z-[1] bg-background pt-2 pb-1">
         <div className="flex flex-wrap items-center justify-between gap-1 md:gap-2">
-          <h2 className="flex min-h-10 items-center gap-2 text-xl font-bold">
-            <span title="AI interpretation"><Sparkles size={20} aria-hidden /></span>
+          <h2 className="flex min-h-11 items-center gap-2 text-xl font-bold">
+            <span title="AI interpretation"><AudioLines className="text-accent" aria-hidden /></span>
             {data?.original ? "Your interpretation" : "About the sound"}
           </h2>
           {data && (
@@ -134,8 +134,8 @@ export function AlbumInsights({
                   </button>
                 </>
               ) : (
-                <button key="edit" type="button" disabled={edit.isPending} onClick={() => setEditing(true)} className={action}>
-                  <Pencil size={16} aria-hidden />Edit
+                <button key="edit" type="button" disabled={edit.isPending} onClick={() => setEditing(true)} className={action + " min-h-11 min-w-11 justify-center"}>
+                  <Pencil size={16} aria-hidden /><span className="max-md:sr-only">Edit</span>
                 </button>
               )}
             </div>
@@ -187,6 +187,6 @@ export function AlbumInsights({
           )}
         </>
       )}
-    </Card>
+    </section>
   );
 }

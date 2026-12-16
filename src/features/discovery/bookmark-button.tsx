@@ -42,28 +42,27 @@ export function BookmarkButton({
   const pending = bookmark.isPending || refreshing;
 
   return (
-    <div>
+    <>
       <button
         onClick={() => bookmark.mutate()}
         disabled={pending}
-        className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 font-semibold text-primary-foreground disabled:opacity-60"
+        aria-label={pending ? "Updating…" : bookmarkId ? "Remove bookmark" : "Bookmark album"}
+        className="inline-flex size-11 items-center justify-center justify-self-end gap-2 rounded-full font-semibold hover:bg-black/5 disabled:opacity-60 md:w-auto md:px-3"
       >
         <Bookmark
           aria-hidden
-          size={18}
+          size={24}
           fill={bookmarkId ? "currentColor" : "none"}
         />
-        {pending
-          ? "Updating…"
-          : bookmarkId
-            ? "Remove bookmark"
-            : "Bookmark album"}
+        <span className="hidden md:inline">
+          {pending ? "Updating…" : bookmarkId ? "Remove bookmark" : "Bookmark"}
+        </span>
       </button>
       {bookmark.isError && (
-        <p role="alert">
+        <p className="col-span-full text-sm" role="alert">
           Couldn’t update your bookmark. Refresh and try again.
         </p>
       )}
-    </div>
+    </>
   );
 }

@@ -15,6 +15,22 @@ test("visitors can discover deeg and reach sign-in", async ({ page }) => {
   await expect(page).toHaveURL(/\/sign-in$/);
 });
 
+test("landing arrow moves on hover with either motion preference", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Touch navigation has no hover");
+  await page.goto("/");
+  const link = page.getByRole("link", { name: "Try deeg" });
+  const arrow = link.locator("svg");
+  const position = () => arrow.evaluate(node => node.getBoundingClientRect().x);
+  const start = await position();
+  for (const reducedMotion of ["reduce", "no-preference"] as const) {
+    await page.emulateMedia({ reducedMotion });
+    await link.hover();
+    await expect.poll(position).toBeGreaterThan(start);
+    await page.mouse.move(0, 0);
+    await expect.poll(position).toBe(start);
+  }
+});
+
 test("anonymous users cannot access any dashboard page", async ({ page }) => {
   for (const path of ["/history", "/discover", "/bookmarks", "/settings", "/albums/example"]) {
     await page.goto(path);
@@ -218,7 +234,7 @@ test.describe("verified account", () => {
     await expect(searchField).toBeHidden();
     await page.getByRole("button", { name: "Discard cover" }).click();
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);
-    for (const name of ["History", "Bookmarks", "Discover"]) {
+    for (const name of ["History", "Bookmarks", "Settings", "Discover"]) {
       const link = nav.getByRole("link", { name });
       await expect(link).toBeInViewport({ ratio: 1 });
       await link.click();
@@ -298,6 +314,15 @@ test.describe("verified account", () => {
       });
       await page.goto("/albums/" + id);
       await expect(page.getByRole("heading", { name: "Day & Night" })).toBeVisible();
+      const back = page.getByRole("link", { name: "Back to Discover" });
+      const bookmark = page.getByRole("button", { name: "Bookmark album" });
+      await expect(back).toHaveAttribute("href", "/discover");
+      await expect(bookmark).toBeInViewport();
+      const desktop = page.viewportSize()!.width >= 768;
+      await expect(bookmark.getByText("Bookmark")).toBeVisible({ visible: desktop });
+      expect((await back.boundingBox())!.y).toBeCloseTo((await bookmark.boundingBox())!.y);
+      const nav = page.getByRole("navigation", { name: "Primary" });
+      await expect(nav.getByRole("link", { name: "Settings" })).toBeInViewport();
       const art = page.getByRole("img", { name: "Day & Night album cover" });
       if (process.env.COVER_ART_ENABLED === "true") {
         await expect(art).toHaveAttribute("src", cover);
@@ -316,8 +341,18 @@ test.describe("verified account", () => {
       await expect(page.getByText(/Connections appear when/)).toBeVisible();
       await expect(page.getByText("First release · Unknown")).toBeVisible();
       await expect(page.getByRole("link", { name: "MusicBrainz" })).toHaveAttribute("href", url);
+      const streams = page.getByRole("region", { name: "Find a stream" });
+      const titleBoxOnLoad = (await page.getByRole("heading", { name: "Day & Night" }).boundingBox())!;
+      const streamsBox = (await streams.boundingBox())!;
+      if (desktop) {
+        expect(streamsBox.x + streamsBox.width).toBeLessThan(titleBoxOnLoad.x);
+      } else {
+        expect(streamsBox.y).toBeGreaterThan(titleBoxOnLoad.y);
+      }
       for (const platform of ["Spotify", "YouTube", "Bandcamp"]) {
-        const link = page.getByRole("link", { name: "Search " + platform });
+        const link = streams.getByRole("link", { name: "Search " + platform });
+        await expect(link.locator("svg").first()).toBeVisible();
+        expect((await link.boundingBox())!.width).toBeCloseTo(streamsBox.width);
         await expect(link).toHaveAttribute("target", "_blank");
         await expect(link).toHaveAttribute("rel", "noopener noreferrer");
         await expect(link).toHaveAttribute("href", /A%2FB%20Day%20%26%20Night$/);
@@ -370,6 +405,8 @@ test.describe("verified account", () => {
         const { x, y } = range.getBoundingClientRect();
         return { x, y };
       });
+      // A reload can restore the sticky heading at the top of the viewport.
+      await page.evaluate(() => window.scrollTo(0, 0));
       await heading.evaluate(title => title.scrollIntoView({ block: "center" }));
       const titleBox = (await heading.boundingBox())!;
       const editBox = (await edit.boundingBox())!;

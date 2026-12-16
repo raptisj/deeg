@@ -70,7 +70,9 @@ export default async function Home() {
               Snap a photo of a vinyl or CD cover. Discover what it sounds like and save it for later.
             </p>
             <Link href={destination} className="group mt-7 inline-flex items-center gap-5 rounded-full bg-accent px-7 py-4 text-lg font-bold hover:bg-[#ff805e] md:mt-9">
-              {signedIn ? "Open deeg" : "Try deeg"} <ArrowRight aria-hidden size={22} className="motion-safe:transition-transform group-hover:translate-x-1" />
+              {signedIn ? "Open deeg" : "Try deeg"}
+              <ArrowRight aria-hidden size={22}
+                className="transition-transform duration-250 ease-out group-hover:translate-x-1.5 group-focus-visible:translate-x-1.5 motion-reduce:duration-150 motion-reduce:group-hover:translate-x-1 motion-reduce:group-focus-visible:translate-x-1" />
             </Link>
           </div>
           <AlbumPreview />
