@@ -3,8 +3,20 @@ import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { testAuth } from "../test-auth";
 
+test("visitors can discover deeg and reach sign-in", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName("See a record. Know its sound.");
+  await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in");
+  await expect(page.getByRole("img", { name: /Example album discovery/ })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const start = page.getByRole("link", { name: "Try deeg" });
+  await expect(start).toBeInViewport({ ratio: 1 });
+  await start.click();
+  await expect(page).toHaveURL(/\/sign-in$/);
+});
+
 test("anonymous users cannot access any dashboard page", async ({ page }) => {
-  for (const path of ["/", "/history", "/discover", "/bookmarks", "/settings", "/albums/example"]) {
+  for (const path of ["/history", "/discover", "/bookmarks", "/settings", "/albums/example"]) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/sign-in$/);
   }
@@ -97,9 +109,13 @@ test.describe("verified account", () => {
     expect((await request.delete("/api/providers/credentials/openai", { headers })).status()).toBe(204);
   });
 
-  test("root opens Discover and primary navigation fits the screen", async ({ page, isMobile }) => {
+  test("signed-in visitors can open Discover from the landing page and primary navigation fits the screen", async ({ page, isMobile }) => {
     if (isMobile) await page.setViewportSize({ width: 375, height: 667 });
     await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName("See a record. Know its sound.");
+    await expect(page).toHaveURL("/");
+    await expect(page.getByRole("link", { name: "Discover", exact: true })).toHaveAttribute("href", "/discover");
+    await page.getByRole("link", { name: "Open deeg" }).click();
     await expect(page).toHaveURL(/\/discover$/);
     const nav = page.getByRole("navigation", { name: "Primary" });
     for (const name of ["Take photo", "Choose image"]) {

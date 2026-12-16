@@ -1,0 +1,63 @@
+.preview {
+  position: relative;
+  container-type: inline-size;
+  width: 100%;
+  max-width: 32rem;
+  margin-inline: auto;
+  aspect-ratio: 1;
+}
+
+.record, .sleeve, .phone {
+  position: absolute;
+  box-shadow: 0 3cqw 5cqw #32190226, 0 .6cqw 1cqw #24150530;
+}
+
+.record {
+  top: 4%;
+  left: 3%;
+  width: 61%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, ivory 1%, #ff714b 1% 22%, transparent 22%),
+    conic-gradient(from 25deg, transparent, #fff4, transparent 20% 45%, #fff4, transparent 70% 85%, #fff3, transparent),
+    repeating-radial-gradient(#131313 0 1px, #30302f 1.5px 2px);
+  border: .6cqw solid #181818;
+}
+
+.sleeve {
+  width: 64%;
+  left: 1%;
+  top: 26%;
+  transform: rotate(-9deg);
+}
+
+.phone {
+  width: 46%;
+  right: 3%;
+  top: 2%;
+  transform: rotate(7deg);
+  font-size: 2.45cqw;
+  padding: 7cqw 3.2cqw 6cqw;
+  border-radius: 7cqw;
+  border: 1.35cqw solid #111;
+  outline: .35cqw solid #65635e;
+  background: var(--color-background);
+}
+
+.phone img {
+  margin-block: 2.5cqw;
+  border-radius: 1.4cqw;
+}
+
+.phone::before, .phone::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #111;
+  border-radius: 999px;
+}
+
+.phone::before { top: 1.5cqw; width: 12cqw; height: 3.3cqw; }
+.phone::after { bottom: 1.2cqw; width: 15cqw; height: .7cqw; }
