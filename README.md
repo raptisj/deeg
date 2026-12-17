@@ -65,10 +65,10 @@ Keep Compose running for integration and browser tests. Each suite creates and r
 
 - [Local setup and command reference](docs/SETUP.md)
 - [Agent rules](AGENTS.md)
-- [Product requirements](docs/PRD.md)
+- [How deeg works](docs/PRODUCT.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Database](docs/DATABASE.md)
-- [Read-only production queries with `pnpm db:prod:psql`](docs/production-queries.md)
+- [Read-only production queries with `pnpm db:prod:psql`](docs/guides/production-queries.md)
 - [API](docs/API.md)
 - [Metadata and licensing](docs/METADATA.md)
 - [AI and similarity](docs/AI.md)
@@ -76,7 +76,6 @@ Keep Compose running for integration and browser tests. Each suite creates and r
 - [Deployment](docs/deployment.md)
 - [Production readiness and release checklist](docs/PROD.md)
 - [Testing](docs/TESTING.md)
-- [Roadmap](docs/ROADMAP.md)
 
 ## License
 

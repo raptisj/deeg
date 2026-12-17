@@ -49,6 +49,6 @@ function run() {
 try {
   run();
 } catch {
-  console.error(`Failed while ${stage}. See docs/production-queries.md.`);
+  console.error(`Failed while ${stage}. See docs/guides/production-queries.md.`);
   process.exitCode = 1;
 }

@@ -24,7 +24,7 @@ export function Related({
       return (
         <p>
           Connections appear when this album and others in your history or
-          bookmarks have AI insights.
+          bookmarks have insights.
         </p>
       );
     }
@@ -47,7 +47,7 @@ export function Related({
     if (!results.items.length) {
       return (
         <p>
-          No close matches yet among your scanned or bookmarked albums with AI
+          No close matches yet among your scanned or bookmarked albums with
           insights.
         </p>
       );

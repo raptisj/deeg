@@ -63,7 +63,7 @@ async function run() {
     throw new Error();
   }
   if (production && status) printPublicIPv4();
-  if (production) stage = "loading macOS production host, CA and Keychain password (see docs/database-migrations.md)";
+  if (production) stage = "loading macOS production host, CA and Keychain password (see docs/guides/database-migrations.md)";
   const target = production ? productionConnection() : connection();
   if (production) console.log(`PRODUCTION: ${target.host}:${target.port}/${target.database} as ${target.user}`);
   stage = "checking migration files and journal order";

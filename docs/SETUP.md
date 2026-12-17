@@ -148,7 +148,7 @@ Keep `HOSTED_AI_ENABLED=false` until model benchmarks, spending limits and the p
 | `HOSTED_DAILY_BUDGET_MICRO_USD` | Shared daily budget in millionths of a US dollar, as a positive integer |
 | `HOSTED_REQUEST_MAX_MICRO_USD` | Conservative upper bound per request in the same units, positive and no greater than the daily budget |
 
-The bound must cover the most expensive permitted model and input/output combination. A provider invoice can exceed a poorly chosen bound. Unknown costs retain their full reservation for the UTC day. Verify availability and the displayed scan allowance under Settings after restart. See [AI billing](AI.md#phase-3-accounting) before enabling.
+The bound must cover the most expensive permitted model and input/output combination. A provider invoice can exceed a poorly chosen bound. Unknown costs retain their full reservation for the UTC day. Verify availability and the displayed scan allowance under Settings after restart. See [AI billing](AI.md#billing) before enabling.
 
 ## MusicBrainz
 
@@ -242,7 +242,7 @@ Phase 8 requires no new keys, environment variables, migrations or services.
 1. Open a confirmed album from [History](http://localhost:3000/history) or [Bookmarks](http://localhost:3000/bookmarks). Check **Related discoveries** below the album details.
 2. Connections use [existing insights](#album-details) for the same account, selected provider, configured model and prompt version. Opening a scanned album without matching insights can incur normal AI charges. Viewing connections itself never sends an AI request.
 3. Look for up to three other albums, the musical tags they share and a saved or scanned date. Choose a result to open its details. Changing providers can hide earlier matches until you switch back.
-4. An empty list is expected when there are too few shared tags, no matching cached insights or no other eligible albums. See [scoring](AI.md#similarity) and [fixture tests](TESTING.md#phase-8-coverage) to check the behavior without a live provider.
+4. An empty list is expected when there are too few shared tags, no matching cached insights or no other eligible albums. See [scoring](AI.md#similarity) and [fixture tests](TESTING.md#related-discoveries) to check the behavior without a live provider.
 
 ## Testing the PWA
 
@@ -341,7 +341,7 @@ Install Chromium once per required browser version. Rebuild before browser tests
 | --- | --- |
 | `pnpm db:migrate` | Apply pending reviewed migrations to the configured database |
 | `pnpm db:migrate:status` | Check history and pending files in a read-only transaction |
-| `pnpm db:migrate:prod:status` | Read production history using [macOS Keychain](database-migrations.md#production-setup-on-macos) |
+| `pnpm db:migrate:prod:status` | Read production history using [macOS Keychain](guides/database-migrations.md#production-setup-on-macos) |
 | `pnpm db:migrate:prod` | Apply reviewed production SQL after explicit confirmation |
 | `pnpm db:studio` | Open Drizzle Studio for the local Compose database |
 | `pnpm db:psql` | Open psql in the running local Compose database container |

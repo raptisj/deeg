@@ -10,7 +10,7 @@
 
 ## Local workflow
 
-From the repository root, follow [setup](SETUP.md) for Node, pnpm and Docker. On a fresh checkout run
+From the repository root, follow [setup](../SETUP.md) for Node, pnpm and Docker. On a fresh checkout run
 
 ```sh
 pnpm install --frozen-lockfile
@@ -21,9 +21,9 @@ pnpm db:migrate
 pnpm db:migrate:status
 ```
 
-Local commands use the Compose database `deeg` on 127.0.0.1 port 5433. Exported values override missing defaults loaded from ignored `.env.local`. Check the [target](SETUP.md#first-setup) first. Use a PostgreSQL URL with a username, encoded password and database. Leave query parameters off locally. Run `pnpm db:studio` for [Drizzle Studio](https://orm.drizzle.team/docs/drizzle-kit-studio) against the default Compose URL only. It can edit data. Keep it on loopback and stop with Ctrl+C.
+Local commands use the Compose database `deeg` on 127.0.0.1 port 5433. Exported values override missing defaults loaded from ignored `.env.local`. Check the [target](../SETUP.md#first-setup) first. Use a PostgreSQL URL with a username, encoded password and database. Leave query parameters off locally. Run `pnpm db:studio` for [Drizzle Studio](https://orm.drizzle.team/docs/drizzle-kit-studio) against the default Compose URL only. It can edit data. Keep it on loopback and stop with Ctrl+C.
 
-After editing `src/db/schema`, run `pnpm db:generate --name descriptive_name` and `pnpm exec drizzle-kit check`. Generation is offline. Follow the [auth schema procedure](DATABASE.md#phase-2-migration-workflow) for Better Auth. Review SQL, locks, constraints, data transformations and snapshots. Include new SQL and all corresponding `drizzle/meta` changes in version control together with schema changes. Preserve existing files byte for byte. Resolve conflicting unpublished branches before release. Never rewrite applied migrations. Run `pnpm test:integration` with Compose up and rehearse the exact release on a representative isolated upgrade fixture. Apply reviewed changes with `pnpm db:migrate`.
+After editing `src/db/schema`, run `pnpm db:generate --name descriptive_name` and `pnpm exec drizzle-kit check`. Generation is offline. Follow the [auth schema procedure](../DATABASE.md#phase-2-migration-workflow) for Better Auth. Review SQL, locks, constraints, data transformations and snapshots. Include new SQL and all corresponding `drizzle/meta` changes in version control together with schema changes. Preserve existing files byte for byte. Resolve conflicting unpublished branches before release. Never rewrite applied migrations. Run `pnpm test:integration` with Compose up and rehearse the exact release on a representative isolated upgrade fixture. Apply reviewed changes with `pnpm db:migrate`.
 
 ## Execution and history
 
@@ -183,7 +183,7 @@ Generate once and promote the same reviewed SQL, journal and snapshots in order.
 )
 ```
 
-3. **Production** — After staging verification and approval, use the same release candidate with the Keychain commands above. For example, if staging already applied 0007 and production is at 0006, production applies only 0007. The MVP service deploys automatically from main. Apply compatible changes **before merging** schema-dependent code. Never run migrations during build or startup. Check the [deployment guide](deployment.md) for dashboard configuration.
+3. **Production** — After staging verification and approval, use the same release candidate with the Keychain commands above. For example, if staging already applied 0007 and production is at 0006, production applies only 0007. The MVP service deploys automatically from main. Apply compatible changes **before merging** schema-dependent code. Never run migrations during build or startup. Check the [deployment guide](../deployment.md) for dashboard configuration.
 
 ## Compatibility and recovery
 

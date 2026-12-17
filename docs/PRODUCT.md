@@ -1,0 +1,28 @@
+# How deeg works
+
+## Profile and settings
+
+- Sign in with Google or create an account with email and password. You can reset a forgotten password by email.
+- Open **Profile** to check your email address, verify it, sign out or open **Settings**.
+- In **Settings**, choose a default AI provider for scans and album insights. Check your daily scan allowance and when it resets. If personal keys are available, you can add, replace or delete yours. Billing never switches automatically.
+
+## Discover
+
+- Photograph a record or CD cover, or choose an image. Preview it, then discard it or scan it. You can switch providers for this cover without changing your default.
+- A clear, verified match saves automatically. Otherwise, choose a suggested match, search by artist or album, or retry. Deeg keeps no cover photo.
+- Open the matched album or revisit your three most recent scans.
+
+## Album details
+
+- Check the artist, title and release year when available. Search for the album on Spotify, YouTube or Bandcamp.
+- Opening a scanned album automatically requests missing sound insights from your default provider. Charges may apply. If the request fails, you can retry without losing the album.
+- Edit the description, context and musical tags privately. Compare your edits with the original AI interpretation or restore it.
+- **Related discoveries** shows up to three albums from your history and bookmarks, with the tags they share. Open any match to explore it.
+
+## History and bookmarks
+
+- Search either list by artist or album. Both are private and sync across your devices.
+- **History** records each confirmed scan, including repeats. Deleting a scan keeps the bookmark and does not restore your allowance.
+- **Bookmarks** saves each album once. Removing a bookmark keeps your scans. A bookmark alone lets you revisit existing insights. Scan again to generate new ones.
+
+You can add deeg to your home screen. Scanning and access to your library require an internet connection.

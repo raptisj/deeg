@@ -1,6 +1,6 @@
 # Database specification
 
-PostgreSQL with Drizzle ORM. Better Auth CLI generates its schema using the installed Drizzle adapter; do not manually define replacement auth tables. The four core tables are `user`, `session`, `account`, `verification`. Match actual generated ID types and names. Drizzle Kit generates migrations. The [migration runner](database-migrations.md) applies them with Drizzle ORM. No plugin additions without review.
+PostgreSQL with Drizzle ORM. Better Auth CLI generates its schema using the installed Drizzle adapter; do not manually define replacement auth tables. The four core tables are `user`, `session`, `account`, `verification`. Match actual generated ID types and names. Drizzle Kit generates migrations. The [migration runner](guides/database-migrations.md) applies them with Drizzle ORM. No plugin additions without review.
 
 ## Application schema (11 application tables and 4 auth tables)
 
@@ -44,7 +44,7 @@ The composite usage-to-scan reference enforces matching owners. Scan deletion de
 
 ## Phase 3 migration
 
-`0002_hosted_reservation.sql` adds nullable `ai_usage.reserved_cost` with a positive finite amount check. The table count stays at 12. Existing usage remains intact. Hosted calls reserve a decimal USD amount before dispatch. The separate `estimated_cost` stays null when pricing is unknown. A legacy hosted row missing both amounts blocks further reservations for its UTC day as a precaution. See [accounting](AI.md#phase-3-accounting).
+`0002_hosted_reservation.sql` adds nullable `ai_usage.reserved_cost` with a positive finite amount check. The table count stays at 12. Existing usage remains intact. Hosted calls reserve a decimal USD amount before dispatch. The separate `estimated_cost` stays null when pricing is unknown. A legacy hosted row missing both amounts blocks further reservations for its UTC day as a precaution. See [accounting](AI.md#billing).
 
 ## Phase 5 scan state
 

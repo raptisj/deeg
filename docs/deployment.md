@@ -19,9 +19,9 @@ See [authentication](https://docs.digitalocean.com/reference/doctl/reference/aut
 
 Confirm the [managed database](https://docs.digitalocean.com/products/app-platform/how-to/manage-databases/) is the existing FRA1 cluster `deeg-db`, database `deeg`. The service uses `deeg_app`. Runtime [bindings](https://docs.digitalocean.com/products/app-platform/how-to/use-environment-variables/) supply DATABASE_URL, DATABASE_CA_CERT and BETTER_AUTH_URL. Keep the managed hostname for TLS verification. The application preserves the cluster CA even when the [pg connection URL includes sslmode](https://node-postgres.com/features/ssl).
 
-- **Once per cluster** — Follow [database and role setup](database-migrations.md#one-time-database-setup) for a fresh environment. The initial deeg-db migrations and runtime permissions have already been verified.
-- **Once per Mac** — Configure the [CA, hostname and Keychain](database-migrations.md#production-setup-on-macos).
-- **Each schema change** — Follow the [production migration checklist](database-migrations.md#manual-production-execution) before merging to main. It covers manual IPv4 access, inspection, confirmation, verification and cleanup. Use the [same migration files across environments](database-migrations.md#promote-migrations-across-environments).
+- **Once per cluster** — Follow [database and role setup](guides/database-migrations.md#one-time-database-setup) for a fresh environment. The initial deeg-db migrations and runtime permissions have already been verified.
+- **Once per Mac** — Configure the [CA, hostname and Keychain](guides/database-migrations.md#production-setup-on-macos).
+- **Each schema change** — Follow the [production migration checklist](guides/database-migrations.md#manual-production-execution) before merging to main. It covers manual IPv4 access, inspection, confirmation, verification and cleanup. Use the [same migration files across environments](guides/database-migrations.md#promote-migrations-across-environments).
 
 ## Create and configure
 
@@ -37,7 +37,7 @@ Record the app ID. Confirm the app is a trusted source on the cluster. In App Pl
 - For temporary **private testing** on the web service, set the runtime variable `REQUIRE_EMAIL_VERIFICATION=false` and redeploy. Leave Google and Resend credentials unset for password-only access. Anyone who can reach the app can register any email address and use authenticated features. Restrict access to trusted testers and use disposable accounts. Password recovery requires Resend.
 - Before public access, configure Resend and set `REQUIRE_EMAIL_VERIFICATION=true` or remove it, then redeploy. Unverified sessions lose access to protected pages and APIs. Sign in again to request a verification link.
 - Configure Google or Resend using the pairs below for normal operation. Encrypt provider secrets and API keys. Verify BETTER_AUTH_URL matches the public HTTPS origin exactly.
-- For BYOK scanning set the chosen provider model, AI_REQUEST_TIMEOUT_MS, MUSICBRAINZ_USER_AGENT and all four SCAN settings in [.env.example](../.env.example). See [runtime checks](PROD.md) for formats. Leave hosted billing and artwork disabled.
+- For BYOK scanning set the chosen provider model, AI_REQUEST_TIMEOUT_MS, MUSICBRAINZ_USER_AGENT and all four SCAN settings in [.env.example](../.env.example). See [provider settings](SETUP.md#ai-providers), [MusicBrainz configuration](SETUP.md#local-configuration) and [image limits](SETUP.md#image-limits) for formats. Leave hosted billing and artwork disabled.
 - Keep POSTGRES_PASSWORD, LOCAL_SKIP_EMAIL_VERIFICATION and MIGRATION_ALLOW_REMOTE off the service. Never upload the local env file.
 
 Check build logs, HTTPS, sign-in and a database-backed page before testing scans. Follow [production gates](PROD.md) before public release.
