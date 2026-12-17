@@ -3,7 +3,8 @@
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Check, ChevronDown } from "lucide-react";
+import { Select } from "radix-ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError, jsonBody, request } from "@/lib/api";
 import { useRef, useState, type FormEvent } from "react";
@@ -115,7 +116,7 @@ export function AISettings({ providers, settings, usage }: Props) {
     <Card className="mt-6">
       <CardContent className="space-y-5">
         <h2 className="text-xl font-bold">AI providers</h2>
-        <div className="space-y-3 rounded-xl border bg-background p-4">
+        <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2" aria-live="polite">
             <span className="rounded-full bg-accent px-3 py-1 text-xs font-semibold">
               Current default
@@ -127,25 +128,51 @@ export function AISettings({ providers, settings, usage }: Props) {
             </span>
           </div>
           <div className="flex flex-wrap items-end gap-3">
-            <Label className="min-w-0 flex-auto text-sm font-medium">
-              Default provider
-              <NativeSelect
-                className="mt-1"
+            <div className="w-full max-w-[300px] min-w-0 space-y-1">
+              <Label htmlFor="default-provider" className="block text-sm font-medium">
+                Default provider
+              </Label>
+              <Select.Root
                 value={selected?.value ?? ""}
                 disabled={busy || !visibleChoices.length}
-                onChange={(event) => {
+                onValueChange={(value) => {
                   change.reset();
-                  setDraft(event.target.value);
+                  setDraft(value);
                 }}
               >
-                <NativeSelectOption value="" disabled>
-                  {visibleChoices.length ? "Choose a provider" : "No providers available"}
-                </NativeSelectOption>
-                {visibleChoices.map(({ value, label }) => (
-                  <NativeSelectOption key={value} value={value}>{label}</NativeSelectOption>
-                ))}
-              </NativeSelect>
-            </Label>
+                <Select.Trigger
+                  id="default-provider"
+                  className="flex h-12 w-full items-center justify-between gap-2 rounded-lg border bg-card px-3 text-left hover:border-primary/40 disabled:opacity-50 [&>span:first-child]:truncate"
+                >
+                  <Select.Value placeholder={visibleChoices.length ? "Choose a provider" : "No providers available"} />
+                  <Select.Icon asChild>
+                    <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+                  </Select.Icon>
+                </Select.Trigger>
+                <Select.Portal>
+                  <Select.Content
+                    position="popper"
+                    sideOffset={4}
+                    className="z-50 max-h-[var(--radix-select-content-available-height)] w-[var(--radix-select-trigger-width)] overflow-hidden rounded-xl border bg-card shadow-md"
+                  >
+                    <Select.Viewport className="p-1">
+                      {visibleChoices.map(({ value, label }) => (
+                        <Select.Item
+                          key={value}
+                          value={value}
+                          className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-lg px-2 text-sm outline-none data-highlighted:bg-background data-[state=checked]:font-semibold"
+                        >
+                          <Select.ItemText>{label}</Select.ItemText>
+                          <Select.ItemIndicator>
+                            <Check className="size-4" />
+                          </Select.ItemIndicator>
+                        </Select.Item>
+                      ))}
+                    </Select.Viewport>
+                  </Select.Content>
+                </Select.Portal>
+              </Select.Root>
+            </div>
             <Button size="sm"
               className="min-h-12"
               disabled={busy || !selected || selected.value === current?.value}

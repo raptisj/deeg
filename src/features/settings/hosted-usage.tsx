@@ -89,7 +89,10 @@ export function HostedUsage({ usage, refresh, compact, canUseKey }: Props) {
   }
 
   return (
-    <div className="space-y-2 rounded-xl border bg-background p-4 text-sm">
+    <div className={compact
+      ? "space-y-2 rounded-xl border bg-background p-4 text-sm"
+      : "space-y-2 border-t pt-5 text-sm"
+    }>
       {!compact && (
         <>
           <div className="flex items-center justify-between gap-2 font-semibold">

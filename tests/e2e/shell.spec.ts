@@ -219,17 +219,28 @@ test.describe("verified account", () => {
       .locator('[aria-live="polite"]')
       .filter({ hasText: "Current default" });
     await expect(save).toBeDisabled();
-    await expect(picker.locator("option")).toHaveText([
-      "Choose a provider",
+    await expect(picker).toHaveText("Choose a provider");
+    const width = (await picker.boundingBox())!.width;
+    expect(width).toBeLessThanOrEqual(300);
+    await picker.click();
+    const menu = page.getByRole("listbox");
+    await expect(menu).toBeVisible();
+    expect((await menu.boundingBox())!.width).toBe(width);
+    await expect(menu.getByRole("option")).toHaveText([
       "OpenAI · Hosted",
       "Google Gemini · Hosted",
     ]);
-    await picker.selectOption({ label: "Google Gemini · Hosted" });
+    await menu.getByRole("option", { name: "Google Gemini · Hosted" }).click();
     await expect(current).toContainText("No provider selected.");
     await save.click();
     await expect(current).toContainText("Google Gemini · Hosted");
     await expect(save).toBeDisabled();
-    await picker.selectOption({ label: "OpenAI · Hosted" });
+    await picker.press("Enter");
+    await expect(menu).toBeVisible();
+    await page.keyboard.press("Home");
+    await expect(menu.getByRole("option", { name: "OpenAI · Hosted" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(picker).toHaveText("OpenAI · Hosted");
     await expect(current).toContainText("Google Gemini · Hosted");
     await page.route(
       "**/api/settings",
@@ -243,7 +254,7 @@ test.describe("verified account", () => {
     await expect(current).toContainText("OpenAI · Hosted");
     await page.reload();
     await expect(current).toContainText("OpenAI · Hosted");
-    await expect(picker).toHaveValue("openai-hosted");
+    await expect(picker).toHaveText("OpenAI · Hosted");
     await expect(save).toBeDisabled();
     expect(await (await request.get("/api/settings")).json()).toEqual(data);
     expect(await (await request.get("/api/usage")).json()).toEqual({
