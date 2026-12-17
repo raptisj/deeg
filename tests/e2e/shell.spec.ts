@@ -5,47 +5,72 @@ import { testAuth } from "../test-auth";
 
 test("visitors can discover deeg and reach sign-in", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName("See a record. Know its sound.");
-  await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in");
-  await expect(page.getByRole("img", { name: /Example album discovery/ })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(
+    "See a record. Know its sound.",
+  );
+  await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+    "href",
+    "/sign-in",
+  );
+  await expect(
+    page.getByRole("img", { name: /Example album discovery/ }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
   const start = page.getByRole("link", { name: "Try deeg" });
   await expect(start).toBeInViewport({ ratio: 1 });
   await start.click();
   await expect(page).toHaveURL(/\/sign-in$/);
 });
 
-test("featured sleeve and phone loop together every five seconds", async ({ page }) => {
+test("featured sleeve and phone loop together every five seconds", async ({
+  page,
+}) => {
   await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
   await page.clock.pauseAt(new Date("2026-01-01T00:01:00Z"));
   await page.goto("/");
   const gallery = page.getByRole("region", { name: "Featured albums" });
   await expect(gallery.getByRole("button")).toHaveCount(0);
   const preview = gallery.getByRole("img");
-  await expect(preview).toHaveAccessibleName(/Saxophone Colossus by Sonny Rollins/);
+  await expect(preview).toHaveAccessibleName(
+    /Saxophone Colossus by Sonny Rollins/,
+  );
   await page.clock.fastForward(4999);
-  await expect(preview).toHaveAccessibleName(/Saxophone Colossus by Sonny Rollins/);
+  await expect(preview).toHaveAccessibleName(
+    /Saxophone Colossus by Sonny Rollins/,
+  );
   for (const [ms, title, artist] of [
     [1, "Music Has the Right to Children", "Boards of Canada"],
     [5000, "Goldberg Variations", "Glenn Gould"],
     [5000, "Saxophone Colossus", "Sonny Rollins"],
   ] as const) {
     await page.clock.fastForward(ms);
-    await expect(preview).toHaveAccessibleName(new RegExp(title + " by " + artist));
+    await expect(preview).toHaveAccessibleName(
+      new RegExp(title + " by " + artist),
+    );
     const slide = gallery.locator('[aria-hidden="false"]');
     await expect(slide).toContainText(title);
     const images = slide.locator("img");
     await expect(images).toHaveCount(2);
-    expect(await images.first().getAttribute("src")).toEqual(await images.last().getAttribute("src"));
+    expect(await images.first().getAttribute("src")).toEqual(
+      await images.last().getAttribute("src"),
+    );
   }
 });
 
-test("landing arrow moves on hover with either motion preference", async ({ page, isMobile }) => {
+test("landing arrow moves on hover with either motion preference", async ({
+  page,
+  isMobile,
+}) => {
   test.skip(isMobile, "Touch navigation has no hover");
   await page.goto("/");
   const link = page.getByRole("link", { name: "Try deeg" });
   const arrow = link.locator("svg");
-  const position = () => arrow.evaluate(node => node.getBoundingClientRect().x);
+  const position = () =>
+    arrow.evaluate((node) => node.getBoundingClientRect().x);
   const start = await position();
   for (const reducedMotion of ["reduce", "no-preference"] as const) {
     await page.emulateMedia({ reducedMotion });
@@ -57,16 +82,27 @@ test("landing arrow moves on hover with either motion preference", async ({ page
 });
 
 test("anonymous users cannot access any dashboard page", async ({ page }) => {
-  for (const path of ["/history", "/discover", "/bookmarks", "/profile", "/settings", "/albums/example"]) {
+  for (const path of [
+    "/history",
+    "/discover",
+    "/bookmarks",
+    "/profile",
+    "/settings",
+    "/albums/example",
+  ]) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/sign-in$/);
   }
-  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Continue with Google" }),
+  ).toBeVisible();
   await page.getByText("Create account").click();
   await expect(page.getByLabel("Name")).toBeVisible();
   await page.getByText("Back to sign in").click();
   await page.getByText("Forgot password?").click();
-  await expect(page.getByRole("button", { name: "Send reset link" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Send reset link" }),
+  ).toBeVisible();
 });
 
 test.describe("verified account", () => {
@@ -75,7 +111,9 @@ test.describe("verified account", () => {
     const email = randomUUID() + "@example.com";
     const password = randomUUID();
     try {
-      await (await register(email, password))();
+      await (
+        await register(email, password)
+      )();
     } finally {
       await pool.end();
     }
@@ -86,21 +124,35 @@ test.describe("verified account", () => {
     await expect(page).toHaveURL(/\/discover$/);
   });
 
-  test("metadata search validates the query and fails closed without a configured contact", async ({ page }) => {
-    for (const query of ["", "q=+", "q=one&q=two", "artist=one", "q=one&userId=other", "q=one&title=two"]) {
+  test("metadata search validates the query and fails closed without a configured contact", async ({
+    page,
+  }) => {
+    for (const query of [
+      "",
+      "q=+",
+      "q=one&q=two",
+      "artist=one",
+      "q=one&userId=other",
+      "q=one&title=two",
+    ]) {
       const response = await page.request.get("/api/albums/search?" + query);
       expect(response.status()).toBe(400);
       expect((await response.json()).error.code).toBe("INVALID_INPUT");
     }
-    const response = await page.request.get("/api/albums/search?artist=A&title=B");
+    const response = await page.request.get(
+      "/api/albums/search?artist=A&title=B",
+    );
     expect(response.status()).toBe(503);
     expect(response.headers()["cache-control"]).toContain("no-store");
     expect(await response.json()).toMatchObject({
-      requestId: response.headers()["x-request-id"], error: { code: "UNAVAILABLE", retryable: true },
+      requestId: response.headers()["x-request-id"],
+      error: { code: "UNAVAILABLE", retryable: true },
     });
   });
 
-  test("AI settings enforce origin and ownership and persist explicit billing selection", async ({ page }) => {
+  test("AI settings enforce origin and ownership and persist explicit billing selection", async ({
+    page,
+  }) => {
     await page.goto("/settings");
     const headers = { origin: new URL(page.url()).origin };
     const data = { preferredProvider: "openai", billingMode: "hosted" };
@@ -109,19 +161,51 @@ test.describe("verified account", () => {
     await expect(page.getByText("No provider selected.")).toBeVisible();
     const showByok = process.env.SHOW_BYOK === "true";
     if (showByok) {
-      await expect(page.getByLabel("OpenAI API key")).toHaveAttribute("type", "password");
+      await expect(page.getByLabel("OpenAI API key")).toHaveAttribute(
+        "type",
+        "password",
+      );
     } else {
-      await expect(page.locator("#personal-keys, input[name=apiKey]")).toHaveCount(0);
-      await expect(page.locator("main")).not.toContainText(/personal API keys|key saved/i);
+      await expect(
+        page.locator("#personal-keys, input[name=apiKey]"),
+      ).toHaveCount(0);
+      await expect(page.locator("main")).not.toContainText(
+        /personal API keys|key saved/i,
+      );
     }
-    expect((await request.patch("/api/settings", { data, headers: { origin: "https://example.invalid" } })).status()).toBe(403);
-    expect((await request.patch("/api/settings", { data: { ...data, userId: "other" }, headers })).status()).toBe(400);
-    expect((await request.patch("/api/settings", { data: { ...data, billingMode: "byok" }, headers })).status()).toBe(409);
+    expect(
+      (
+        await request.patch("/api/settings", {
+          data,
+          headers: { origin: "https://example.invalid" },
+        })
+      ).status(),
+    ).toBe(403);
+    expect(
+      (
+        await request.patch("/api/settings", {
+          data: { ...data, userId: "other" },
+          headers,
+        })
+      ).status(),
+    ).toBe(400);
+    expect(
+      (
+        await request.patch("/api/settings", {
+          data: { ...data, billingMode: "byok" },
+          headers,
+        })
+      ).status(),
+    ).toBe(409);
     const invalid = await request.post("/api/providers/credentials", {
-      data: { provider: "unknown", apiKey: "invalid fixture" }, headers,
+      data: { provider: "unknown", apiKey: "invalid fixture" },
+      headers,
     });
     expect(invalid.status()).toBe(400);
-    expect(await invalid.json()).toMatchObject({ error: { code: "INVALID_INPUT" }, requestId: expect.any(String) });
+    expect(await invalid.json()).toMatchObject({
+      error: { code: "INVALID_INPUT" },
+      requestId: expect.any(String),
+    });
     expect((await invalid.text()).includes("invalid fixture")).toBe(false);
     const providers = await request.get("/api/providers");
     expect(providers.headers()["cache-control"]).toContain("no-store");
@@ -131,9 +215,15 @@ test.describe("verified account", () => {
     ]);
     const picker = page.getByRole("combobox", { name: "Default provider" });
     const save = page.getByRole("button", { name: "Save default" });
-    const current = page.locator('[aria-live="polite"]').filter({ hasText: "Current default" });
+    const current = page
+      .locator('[aria-live="polite"]')
+      .filter({ hasText: "Current default" });
     await expect(save).toBeDisabled();
-    await expect(picker.locator("option")).toHaveText(["Choose a provider", "OpenAI · Hosted", "Google Gemini · Hosted"]);
+    await expect(picker.locator("option")).toHaveText([
+      "Choose a provider",
+      "OpenAI · Hosted",
+      "Google Gemini · Hosted",
+    ]);
     await picker.selectOption({ label: "Google Gemini · Hosted" });
     await expect(current).toContainText("No provider selected.");
     await save.click();
@@ -141,7 +231,11 @@ test.describe("verified account", () => {
     await expect(save).toBeDisabled();
     await picker.selectOption({ label: "OpenAI · Hosted" });
     await expect(current).toContainText("Google Gemini · Hosted");
-    await page.route("**/api/settings", route => route.fulfill({ status: 503, json: {} }), { times: 1 });
+    await page.route(
+      "**/api/settings",
+      (route) => route.fulfill({ status: 503, json: {} }),
+      { times: 1 },
+    );
     await save.click();
     await expect(page.getByText(/Couldn’t update AI settings/)).toBeVisible();
     await expect(current).toContainText("Google Gemini · Hosted");
@@ -153,32 +247,65 @@ test.describe("verified account", () => {
     await expect(save).toBeDisabled();
     expect(await (await request.get("/api/settings")).json()).toEqual(data);
     expect(await (await request.get("/api/usage")).json()).toEqual({
-      used: 0, limit: 1, hostedAvailable: true, resetAt: expect.any(String),
+      used: 0,
+      limit: 1,
+      hostedAvailable: true,
+      resetAt: expect.any(String),
     });
-    await expect(page.getByRole("progressbar", { name: "Hosted scans used today" })).toHaveAttribute("aria-valuemax", "1");
-    await expect(page.getByText(/Resets at midnight UTC .*in .*m/)).toBeVisible();
-    await expect(page.locator("main")).not.toContainText(/budget|spending limit|\$/i);
-    expect((await request.delete("/api/providers/credentials/openai", { headers })).status()).toBe(204);
+    await expect(
+      page.getByRole("progressbar", { name: "Hosted scans used today" }),
+    ).toHaveAttribute("aria-valuemax", "1");
+    await expect(
+      page.getByText(/Resets at midnight UTC .*in .*m/),
+    ).toBeVisible();
+    await expect(page.locator("main")).not.toContainText(
+      /budget|spending limit|\$/i,
+    );
+    expect(
+      (
+        await request.delete("/api/providers/credentials/openai", { headers })
+      ).status(),
+    ).toBe(204);
 
     await test.step("Discover distinguishes daily limits from temporary unavailability and refreshes at reset", async () => {
       await page.goto("/discover");
-      const buffer = await sharp({ create: { width: 48, height: 48, channels: 3, background: "blue" } }).png().toBuffer();
+      const buffer = await sharp({
+        create: { width: 48, height: 48, channels: 3, background: "blue" },
+      })
+        .png()
+        .toBuffer();
       const file = { name: "cover.png", mimeType: "image/png", buffer };
-      const usage = { limit: 10, used: 10, hostedAvailable: true, resetAt: new Date(Date.now() + 3600000).toISOString() };
-      await page.route("**/api/usage", route => route.fulfill({ json: usage }));
+      const usage = {
+        limit: 10,
+        used: 10,
+        hostedAvailable: true,
+        resetAt: new Date(Date.now() + 3600000).toISOString(),
+      };
+      await page.route("**/api/usage", (route) =>
+        route.fulfill({ json: usage }),
+      );
       const scan = page.getByRole("button", { name: "Scan cover" });
-      const key = page.getByRole("link", { name: "Use your own API key in Settings" });
+      const key = page.getByRole("link", {
+        name: "Use your own API key in Settings",
+      });
       await page.getByLabel("Gallery image").setInputFiles(file);
-      await expect(page.getByText(/reached your daily hosted scan limit/)).toBeVisible();
+      await expect(
+        page.getByText(/reached your daily hosted scan limit/),
+      ).toBeVisible();
       await expect(scan).toBeDisabled();
-      if (showByok) await expect(key).toHaveAttribute("href", "/settings#personal-keys");
+      if (showByok)
+        await expect(key).toHaveAttribute("href", "/settings#personal-keys");
       else await expect(key).toHaveCount(0);
       await page.getByRole("button", { name: "Discard cover" }).click();
       usage.used = 8;
       usage.hostedAvailable = false;
       await page.getByLabel("Gallery image").setInputFiles(file);
-      await expect(page.getByText(/Hosted AI is temporarily unavailable/)).toBeVisible();
-      await expect(page.locator("main")).not.toContainText(/budget|spending limit|daily hosted scan limit|\$/i);
+      await expect(
+        page.getByText(/Hosted AI is temporarily unavailable/),
+      ).toBeVisible();
+      await expect(page.locator("main")).not.toContainText(
+        /budget|spending limit|daily hosted scan limit|\$/i,
+      );
       await expect(scan).toBeDisabled();
       await expect(key).toBeVisible({ visible: showByok });
       await page.getByRole("button", { name: "Discard cover" }).click();
@@ -189,25 +316,51 @@ test.describe("verified account", () => {
       await expect(scan).toBeEnabled();
       usage.used = 0;
       usage.resetAt = new Date(Date.now() + 86400000).toISOString();
-      await expect(page.getByText("Hosted · 10 scans left today")).toBeVisible({ timeout: 8000 });
-      await page.route("**/api/scans", route => route.fulfill({ status: 429, json: {
-        id: randomUUID(), revision: randomUUID(), status: "failed", candidates: [], albumId: null,
-        verified: null, retry: "image", error: { code: "AI_HOSTED_UNAVAILABLE",
-          message: "Hosted AI is temporarily unavailable. Try again after midnight UTC.", retryable: false },
-      } }));
+      await expect(page.getByText("Hosted · 10 scans left today")).toBeVisible({
+        timeout: 8000,
+      });
+      await page.route("**/api/scans", (route) =>
+        route.fulfill({
+          status: 429,
+          json: {
+            id: randomUUID(),
+            revision: randomUUID(),
+            status: "failed",
+            candidates: [],
+            albumId: null,
+            verified: null,
+            retry: "image",
+            error: {
+              code: "AI_HOSTED_UNAVAILABLE",
+              message:
+                "Hosted AI is temporarily unavailable. Try again after midnight UTC.",
+              retryable: false,
+            },
+          },
+        }),
+      );
       await scan.click();
       await expect(key).toBeVisible({ visible: showByok });
-      await expect(page.getByRole("button", { name: /Retry recognition/ })).toHaveCount(0);
+      await expect(
+        page.getByRole("button", { name: /Retry recognition/ }),
+      ).toHaveCount(0);
       await expect(page.getByLabel("Search by artist or album")).toBeVisible();
     });
   });
 
-  test("signed-in visitors can open Discover from the landing page and primary navigation fits the screen", async ({ page, isMobile }) => {
+  test("signed-in visitors can open Discover from the landing page and primary navigation fits the screen", async ({
+    page,
+    isMobile,
+  }) => {
     if (isMobile) await page.setViewportSize({ width: 375, height: 667 });
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName("See a record. Know its sound.");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(
+      "See a record. Know its sound.",
+    );
     await expect(page).toHaveURL("/");
-    await expect(page.getByRole("link", { name: "Discover", exact: true })).toHaveAttribute("href", "/discover");
+    await expect(
+      page.getByRole("link", { name: "Discover", exact: true }),
+    ).toHaveAttribute("href", "/discover");
     await page.getByRole("link", { name: "Open deeg" }).click();
     await expect(page).toHaveURL(/\/discover$/);
     const nav = page.getByRole("navigation", { name: "Primary" });
@@ -215,70 +368,165 @@ test.describe("verified account", () => {
       const button = page.getByRole("button", { name });
       await expect(button).toBeInViewport({ ratio: 1 });
       if (isMobile) {
-        const bottom = await button.evaluate((el) => el.getBoundingClientRect().bottom);
-        expect(bottom).toBeLessThan(await nav.evaluate((el) => el.getBoundingClientRect().top));
+        const bottom = await button.evaluate(
+          (el) => el.getBoundingClientRect().bottom,
+        );
+        expect(bottom).toBeLessThan(
+          await nav.evaluate((el) => el.getBoundingClientRect().top),
+        );
       }
     }
-    await expect(page.getByLabel("Camera image")).toHaveAttribute("capture", "environment");
-    await expect(page.getByLabel("Gallery image")).not.toHaveAttribute("capture");
-    const buffer = await sharp({ create: { width: 48, height: 48, channels: 3, background: "blue" } }).png().toBuffer();
+    await expect(page.getByLabel("Camera image")).toHaveAttribute(
+      "capture",
+      "environment",
+    );
+    await expect(page.getByLabel("Gallery image")).not.toHaveAttribute(
+      "capture",
+    );
+    const buffer = await sharp({
+      create: { width: 48, height: 48, channels: 3, background: "blue" },
+    })
+      .png()
+      .toBuffer();
     const file = { name: "fixture.png", mimeType: "image/png", buffer };
-    const headers = { origin: new URL(page.url()).origin, "Idempotency-Key": randomUUID() };
-    expect((await page.request.post("/api/scans", {
-      headers: { ...headers, origin: "https://example.invalid" }, multipart: { image: file },
-    })).status()).toBe(403);
-    expect((await page.request.post("/api/scans", {
-      headers, multipart: { image: { ...file, mimeType: "image/jpeg" } },
-    })).status()).toBe(400);
-    expect((await page.request.post("/api/scans", {
-      headers: { ...headers, "X-Scan-Provider": "unknown", "X-Expected-Billing-Mode": "hosted" },
-      multipart: { image: file },
-    })).status()).toBe(400);
+    const headers = {
+      origin: new URL(page.url()).origin,
+      "Idempotency-Key": randomUUID(),
+    };
+    expect(
+      (
+        await page.request.post("/api/scans", {
+          headers: { ...headers, origin: "https://example.invalid" },
+          multipart: { image: file },
+        })
+      ).status(),
+    ).toBe(403);
+    expect(
+      (
+        await page.request.post("/api/scans", {
+          headers,
+          multipart: { image: { ...file, mimeType: "image/jpeg" } },
+        })
+      ).status(),
+    ).toBe(400);
+    expect(
+      (
+        await page.request.post("/api/scans", {
+          headers: {
+            ...headers,
+            "X-Scan-Provider": "unknown",
+            "X-Expected-Billing-Mode": "hosted",
+          },
+          multipart: { image: file },
+        })
+      ).status(),
+    ).toBe(400);
     await page.getByLabel("Gallery image").setInputFiles(file);
-    await expect(page.getByRole("link", { name: /Choose an available AI provider/ })).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: /Choose an available AI provider/ }),
+    ).toBeVisible();
     await page.getByRole("button", { name: "Discard cover" }).click();
     // Simulate settings that are no longer available on the server.
-    await page.route("**/api/providers", route => route.fulfill({ json: [
-      { provider: "openai", byok: true, hosted: true, hasCredential: false },
-      { provider: "gemini", byok: true, hosted: false, hasCredential: false },
-    ] }), { times: 1 });
-    await page.route("**/api/settings", route => route.fulfill({ json: {
-      preferredProvider: "openai", billingMode: "hosted",
-    } }));
+    await page.route(
+      "**/api/providers",
+      (route) =>
+        route.fulfill({
+          json: [
+            {
+              provider: "openai",
+              byok: true,
+              hosted: true,
+              hasCredential: false,
+            },
+            {
+              provider: "gemini",
+              byok: true,
+              hosted: false,
+              hasCredential: false,
+            },
+          ],
+        }),
+      { times: 1 },
+    );
+    await page.route("**/api/settings", (route) =>
+      route.fulfill({
+        json: {
+          preferredProvider: "openai",
+          billingMode: "hosted",
+        },
+      }),
+    );
     await page.getByLabel("Gallery image").setInputFiles(file);
     await expect(page.getByRole("radio", { name: "OpenAI" })).toBeChecked();
     await expect(page.getByRole("radio", { name: "Gemini" })).toHaveCount(0);
-    const started = page.waitForResponse((response) => response.url().endsWith("/api/scans"));
+    const started = page.waitForResponse((response) =>
+      response.url().endsWith("/api/scans"),
+    );
     await page.getByRole("button", { name: "Scan cover" }).click();
     const result = await (await started).json();
-    expect(result).toMatchObject({ status: "failed", error: { code: "AI_NOT_CONFIGURED" } });
-    expect((await page.request.get("/api/scans/" + result.id)).status()).toBe(200);
-    const retry = page.waitForResponse((response) => response.url().endsWith("/retry"));
+    expect(result).toMatchObject({
+      status: "failed",
+      error: { code: "AI_NOT_CONFIGURED" },
+    });
+    expect((await page.request.get("/api/scans/" + result.id)).status()).toBe(
+      200,
+    );
+    const retry = page.waitForResponse((response) =>
+      response.url().endsWith("/retry"),
+    );
     await page.getByRole("button", { name: /Retry recognition/ }).click();
     expect((await (await retry).json()).id).toBe(result.id);
-    const item = { musicbrainzId: randomUUID(), artist: "Example", title: "Test", firstReleaseDate: "1971" };
-    await page.route("**/api/albums/search?*", (route) => route.fulfill({ json: { candidates: [item] } }));
+    const item = {
+      musicbrainzId: randomUUID(),
+      artist: "Example",
+      title: "Test",
+      firstReleaseDate: "1971",
+    };
+    await page.route("**/api/albums/search?*", (route) =>
+      route.fulfill({ json: { candidates: [item] } }),
+    );
     await page.route("**/api/scans/*/confirm", (route) => {
-      expect(route.request().postDataJSON()).toEqual({ query: "Test", musicbrainzId: item.musicbrainzId });
-      return route.fulfill({ json: {
-        ...result, status: "completed", verified: item, albumId: randomUUID(), error: null, retry: null,
-      } });
+      expect(route.request().postDataJSON()).toEqual({
+        query: "Test",
+        musicbrainzId: item.musicbrainzId,
+      });
+      return route.fulfill({
+        json: {
+          ...result,
+          status: "completed",
+          verified: item,
+          albumId: randomUUID(),
+          error: null,
+          retry: null,
+        },
+      });
     });
     await page.getByLabel("Search by artist or album").fill("Test");
     await page.getByRole("button", { name: "Search", exact: true }).click();
     await page.getByRole("button", { name: /Test.*Example/ }).click();
     await expect(page.getByText("Scan saved")).toBeVisible();
-    await expect(page.getByRole("link", { name: "View album" })).toHaveAttribute("href", /^\/albums\/[a-f0-9-]+$/);
+    await expect(
+      page.getByRole("link", { name: "View album" }),
+    ).toHaveAttribute("href", /^\/albums\/[a-f0-9-]+$/);
     await page.getByRole("button", { name: "Scan another cover" }).click();
-    await expect(page.getByRole("button", { name: "Take photo" })).toBeVisible();
-    await page.route("**/api/scans", route => {
+    await expect(
+      page.getByRole("button", { name: "Take photo" }),
+    ).toBeVisible();
+    await page.route("**/api/scans", (route) => {
       const headers = route.request().headers();
       expect(headers["x-scan-provider"]).toBe("gemini");
       expect(headers["x-expected-billing-mode"]).toBe("hosted");
-      return route.fulfill({ json: {
-        ...result, status: "completed", verified: item, albumId: randomUUID(), error: null, retry: null,
-        recognitionProvider: "gemini",
-      } });
+      return route.fulfill({
+        json: {
+          ...result,
+          status: "completed",
+          verified: item,
+          albumId: randomUUID(),
+          error: null,
+          retry: null,
+          recognitionProvider: "gemini",
+        },
+      });
     });
     await page.getByLabel("Gallery image").setInputFiles(file);
     await expect(page.getByText("Hosted · 1 scan left today")).toBeVisible();
@@ -289,10 +537,25 @@ test.describe("verified account", () => {
     await page.getByRole("button", { name: "Scan another cover" }).click();
     await page.getByLabel("Gallery image").setInputFiles(file);
     await expect(page.getByRole("radio", { name: "OpenAI" })).toBeChecked();
-    const suggestion = { ...item, musicbrainzId: randomUUID(), title: "Suggested" };
-    await page.route("**/api/scans", route => route.fulfill({ json: {
-      ...result, status: "needs_confirmation", candidates: [suggestion], error: null, retry: null,
-    } }), { times: 1 });
+    const suggestion = {
+      ...item,
+      musicbrainzId: randomUUID(),
+      title: "Suggested",
+    };
+    await page.route(
+      "**/api/scans",
+      (route) =>
+        route.fulfill({
+          json: {
+            ...result,
+            status: "needs_confirmation",
+            candidates: [suggestion],
+            error: null,
+            retry: null,
+          },
+        }),
+      { times: 1 },
+    );
     await page.getByRole("button", { name: "Scan cover" }).click();
     const match = page.getByRole("button", { name: /Suggested.*Example/ });
     const manual = page.getByText("None of these? Search manually.");
@@ -305,7 +568,9 @@ test.describe("verified account", () => {
     await page.keyboard.press("Enter");
     await searchField.fill("Test");
     await page.getByRole("button", { name: "Search", exact: true }).click();
-    await expect(page.getByRole("button", { name: /Test.*Example/ })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /Test.*Example/ }),
+    ).toBeVisible();
     await page.getByRole("button", { name: "Back to scan matches" }).click();
     await expect(match).toBeVisible();
     await expect(searchField).toBeHidden();
@@ -316,7 +581,9 @@ test.describe("verified account", () => {
       const link = nav.getByRole("link", { name });
       await expect(link).toBeInViewport({ ratio: 1 });
       await link.click();
-      await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+      await expect(
+        page.getByRole("heading", { name, exact: true }),
+      ).toBeVisible();
       await expect(link).toHaveAttribute("aria-current", "page");
       const gear = page.getByRole("link", { name: "Settings", exact: true });
       if (name === "Profile") {
@@ -325,37 +592,66 @@ test.describe("verified account", () => {
         if (isMobile) {
           expect(gearBox.y).toBeLessThan(50);
         } else {
-          const title = page.getByRole("heading", { name: "Profile", exact: true });
+          const title = page.getByRole("heading", {
+            name: "Profile",
+            exact: true,
+          });
           const titleBox = (await title.boundingBox())!;
           expect(gearBox.x).toBeGreaterThan(titleBox.x + titleBox.width);
-          expect(gearBox.y + gearBox.height / 2).toBeCloseTo(titleBox.y + titleBox.height / 2);
-          await expect(page.getByRole("banner").getByRole("link", { name: "Settings" })).toHaveCount(0);
+          expect(gearBox.y + gearBox.height / 2).toBeCloseTo(
+            titleBox.y + titleBox.height / 2,
+          );
+          await expect(
+            page.getByRole("banner").getByRole("link", { name: "Settings" }),
+          ).toHaveCount(0);
         }
-        await expect(page.getByRole("heading", { name: "Test", exact: true })).toBeVisible();
+        await expect(
+          page.getByRole("heading", { name: "Test", exact: true }),
+        ).toBeVisible();
         await expect(page.getByText(/@example.com/)).toBeVisible();
         await expect(page.getByText("Email verified")).toBeVisible();
-        await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+        await expect(
+          page.getByRole("button", { name: "Sign out" }),
+        ).toBeVisible();
       } else {
         await expect(gear).toHaveCount(0);
       }
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
     }
     const cached = await page.evaluate(async () => {
-      const entries = await Promise.all((await caches.keys()).map(async (key) => (await caches.open(key)).keys()));
-      return entries.flat().map((entry) => new URL(entry.url).pathname + new URL(entry.url).search);
+      const entries = await Promise.all(
+        (await caches.keys()).map(async (key) =>
+          (await caches.open(key)).keys(),
+        ),
+      );
+      return entries
+        .flat()
+        .map(
+          (entry) => new URL(entry.url).pathname + new URL(entry.url).search,
+        );
     });
     expect(cached).toEqual(["/offline.html"]);
   });
 
-  test("keyboard users can skip navigation and reach settings and sign-in", async ({ page }) => {
+  test("keyboard users can skip navigation and reach settings and sign-in", async ({
+    page,
+  }) => {
     await page.goto("/discover");
     await page.keyboard.press("Tab");
     await expect(page.getByText("Skip to content")).toBeFocused();
     await page.keyboard.press("Enter");
     await page.keyboard.press("Tab");
-    await expect(page.getByRole("button", { name: "Take photo" })).toBeFocused();
+    await expect(
+      page.getByRole("button", { name: "Take photo" }),
+    ).toBeFocused();
     await page.keyboard.press("Tab");
-    await expect(page.getByRole("button", { name: "Choose image" })).toBeFocused();
+    await expect(
+      page.getByRole("button", { name: "Choose image" }),
+    ).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(page.getByText("View history")).toBeFocused();
     await page.getByRole("link", { name: "Profile" }).press("Enter");
@@ -363,10 +659,16 @@ test.describe("verified account", () => {
     await expect(email).toBeVisible();
     const settings = page.getByRole("link", { name: "Settings", exact: true });
     await settings.press("Enter");
-    await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Settings", exact: true }),
+    ).toBeVisible();
     await expect(settings).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: "AI providers" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Test", exact: true })).toHaveCount(0);
+    await expect(
+      page.getByRole("heading", { name: "AI providers" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Test", exact: true }),
+    ).toHaveCount(0);
     await expect(email).toHaveCount(0);
     await expect(page.getByText("Email verified")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Sign out" })).toHaveCount(0);
@@ -377,82 +679,170 @@ test.describe("verified account", () => {
     await expect(page).toHaveURL(/\/sign-in$/);
   });
 
-  test("album details protect private data, preserve verified facts and recover from unavailable AI", async ({ page }) => {
+  test("album details protect private data, preserve verified facts and recover from unavailable AI", async ({
+    page,
+  }) => {
     await page.goto("/albums/untrusted-id");
-    await expect(page.getByRole("heading", { name: "Album details" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Album details" }),
+    ).toBeVisible();
     await expect(page.locator("main")).not.toContainText("untrusted-id");
     const id = randomUUID();
     const group = randomUUID();
     const api = "/api/albums/" + id;
     const endpoint = api + "/insights";
-    const headers = { origin: new URL(page.url()).origin, "Idempotency-Key": randomUUID() };
-    expect((await page.request.patch(endpoint, { headers, data: { revision: randomUUID(), personal: null } })).status()).toBe(404);
-    expect((await page.request.patch(endpoint, { headers, data: { userId: "other" } })).status()).toBe(400);
-    expect((await page.request.patch(endpoint, { headers: { origin: "https://example.invalid" }, data: {} })).status()).toBe(403);
+    const headers = {
+      origin: new URL(page.url()).origin,
+      "Idempotency-Key": randomUUID(),
+    };
+    expect(
+      (
+        await page.request.patch(endpoint, {
+          headers,
+          data: { revision: randomUUID(), personal: null },
+        })
+      ).status(),
+    ).toBe(404);
+    expect(
+      (
+        await page.request.patch(endpoint, {
+          headers,
+          data: { userId: "other" },
+        })
+      ).status(),
+    ).toBe(400);
+    expect(
+      (
+        await page.request.patch(endpoint, {
+          headers: { origin: "https://example.invalid" },
+          data: {},
+        })
+      ).status(),
+    ).toBe(403);
     expect((await page.request.get("/api/albums/bad")).status()).toBe(400);
     expect((await page.request.get(api)).status()).toBe(404);
-    expect((await page.request.post(endpoint, { headers, data: {} })).status()).toBe(404);
-    expect((await page.request.post(endpoint, { headers, data: { userId: "other" } })).status()).toBe(400);
-    expect((await page.request.post(endpoint, { headers: { ...headers, origin: "https://example.invalid" }, data: {} })).status()).toBe(403);
+    expect(
+      (await page.request.post(endpoint, { headers, data: {} })).status(),
+    ).toBe(404);
+    expect(
+      (
+        await page.request.post(endpoint, {
+          headers,
+          data: { userId: "other" },
+        })
+      ).status(),
+    ).toBe(400);
+    expect(
+      (
+        await page.request.post(endpoint, {
+          headers: { ...headers, origin: "https://example.invalid" },
+          data: {},
+        })
+      ).status(),
+    ).toBe(403);
 
     const { pool } = testAuth();
     try {
-      const owner = (await (await page.request.get("/api/auth/get-session")).json()).user.id;
+      const owner = (
+        await (await page.request.get("/api/auth/get-session")).json()
+      ).user.id;
       const url = "https://musicbrainz.org/release-group/" + group;
-      await pool.query(`insert into albums (id, musicbrainz_release_group_id, title, artist_credit, metadata, provenance, fetched_at)
-        values ($1,$2,'Day & Night','A/B','{}',$3,now())`, [id, group, { source: "musicbrainz", entity: "release-group", url }]);
-      await pool.query(`insert into scans (user_id, album_id, status, scanned_at, idempotency_key)
-        values ($1,$2,'completed',now(),$3)`, [owner, id, randomUUID()]);
+      await pool.query(
+        `insert into albums (id, musicbrainz_release_group_id, title, artist_credit, metadata, provenance, fetched_at)
+        values ($1,$2,'Day & Night','A/B','{}',$3,now())`,
+        [id, group, { source: "musicbrainz", entity: "release-group", url }],
+      );
+      await pool.query(
+        `insert into scans (user_id, album_id, status, scanned_at, idempotency_key)
+        values ($1,$2,'completed',now(),$3)`,
+        [owner, id, randomUUID()],
+      );
       const response = await page.request.get(api);
       expect(response.headers()["cache-control"]).toContain("no-store");
-      expect(await response.json()).toMatchObject({ title: "Day & Night", insights: null });
-      const cover = "https://coverartarchive.org/release-group/" + group + "/front-500";
-      await pool.query(`update albums set artwork_url=$2, artwork_source='cover-art-archive',
-        artwork_status='available', artwork_checked_at=now() where id=$1`, [id, cover]);
+      expect(await response.json()).toMatchObject({
+        title: "Day & Night",
+        insights: null,
+      });
+      const cover =
+        "https://coverartarchive.org/release-group/" + group + "/front-500";
+      await pool.query(
+        `update albums set artwork_url=$2, artwork_source='cover-art-archive',
+        artwork_status='available', artwork_checked_at=now() where id=$1`,
+        [id, cover],
+      );
       let requests = 0;
-      await page.route(cover, route => {
+      await page.route(cover, (route) => {
         requests++;
-        return route.fulfill({ contentType: "image/svg+xml",
-          body: '<svg xmlns="http://www.w3.org/2000/svg" width="50" height="50"><rect width="50" height="50"/></svg>' });
+        return route.fulfill({
+          contentType: "image/svg+xml",
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="50" height="50"><rect width="50" height="50"/></svg>',
+        });
       });
       const insightKeys: string[] = [];
-      page.on("request", req => {
-        if (req.method() === "POST" && new URL(req.url()).pathname === endpoint) {
+      page.on("request", (req) => {
+        if (
+          req.method() === "POST" &&
+          new URL(req.url()).pathname === endpoint
+        ) {
           insightKeys.push(req.headers()["idempotency-key"]);
         }
       });
       await page.goto("/albums/" + id);
-      await expect(page.getByRole("heading", { name: "Day & Night" })).toBeVisible();
+      await expect(
+        page.getByRole("heading", { name: "Day & Night" }),
+      ).toBeVisible();
       const back = page.getByRole("link", { name: "Back to Discover" });
       const bookmark = page.getByRole("button", { name: "Bookmark album" });
       await expect(back).toHaveAttribute("href", "/discover");
       await expect(bookmark).toBeInViewport();
       const desktop = page.viewportSize()!.width >= 768;
-      await expect(bookmark.getByText("Bookmark")).toBeVisible({ visible: desktop });
-      expect((await back.boundingBox())!.y).toBeCloseTo((await bookmark.boundingBox())!.y);
+      await expect(bookmark.getByText("Bookmark")).toBeVisible({
+        visible: desktop,
+      });
+      expect((await back.boundingBox())!.y).toBeCloseTo(
+        (await bookmark.boundingBox())!.y,
+      );
       const nav = page.getByRole("navigation", { name: "Primary" });
       await expect(nav.getByRole("link", { name: "Profile" })).toBeInViewport();
-      await expect(page.getByRole("link", { name: "Settings", exact: true })).toHaveCount(0);
+      await expect(
+        page.getByRole("link", { name: "Settings", exact: true }),
+      ).toHaveCount(0);
       const art = page.getByRole("img", { name: "Day & Night album cover" });
       if (process.env.COVER_ART_ENABLED === "true") {
         await expect(art).toHaveAttribute("src", cover);
         await expect(art).toHaveAttribute("referrerpolicy", "no-referrer");
         await expect(art).toHaveJSProperty("naturalWidth", 50);
-        await expect(page.getByRole("link", { name: /Cover Art Archive/ })).toBeVisible();
+        await expect(
+          page.getByRole("link", { name: /Cover Art Archive/ }),
+        ).toBeVisible();
       } else {
         await expect(art).toHaveCount(0);
         expect(requests).toBe(0);
       }
       const related = api + "/related";
-      expect((await page.request.get(related + "?userId=other")).status()).toBe(400);
-      expect((await page.request.get("/api/albums/bad/related")).status()).toBe(400);
-      expect((await page.request.get("/api/albums/" + randomUUID() + "/related")).status()).toBe(404);
-      expect(await (await page.request.get(related)).json()).toEqual({ items: [] });
+      expect((await page.request.get(related + "?userId=other")).status()).toBe(
+        400,
+      );
+      expect((await page.request.get("/api/albums/bad/related")).status()).toBe(
+        400,
+      );
+      expect(
+        (
+          await page.request.get("/api/albums/" + randomUUID() + "/related")
+        ).status(),
+      ).toBe(404);
+      expect(await (await page.request.get(related)).json()).toEqual({
+        items: [],
+      });
       await expect(page.getByText(/Connections appear when/)).toBeVisible();
       await expect(page.getByText("First release · Unknown")).toBeVisible();
-      await expect(page.getByRole("link", { name: "MusicBrainz" })).toHaveAttribute("href", url);
+      await expect(
+        page.getByRole("link", { name: "MusicBrainz" }),
+      ).toHaveAttribute("href", url);
       const streams = page.getByRole("region", { name: "Find a stream" });
-      const titleBoxOnLoad = (await page.getByRole("heading", { name: "Day & Night" }).boundingBox())!;
+      const titleBoxOnLoad = (await page
+        .getByRole("heading", { name: "Day & Night" })
+        .boundingBox())!;
       const streamsBox = (await streams.boundingBox())!;
       if (desktop) {
         expect(streamsBox.x + streamsBox.width).toBeLessThan(titleBoxOnLoad.x);
@@ -465,64 +855,122 @@ test.describe("verified account", () => {
         expect((await link.boundingBox())!.width).toBeCloseTo(streamsBox.width);
         await expect(link).toHaveAttribute("target", "_blank");
         await expect(link).toHaveAttribute("rel", "noopener noreferrer");
-        await expect(link).toHaveAttribute("href", /A%2FB%20Day%20%26%20Night$/);
+        await expect(link).toHaveAttribute(
+          "href",
+          /A%2FB%20Day%20%26%20Night$/,
+        );
       }
-      await expect(page.getByRole("button", { name: "Generate insights" })).toHaveCount(0);
-      await expect(page.getByRole("status")).toContainText("Your verified album is still saved");
+      await expect(
+        page.getByRole("button", { name: "Generate insights" }),
+      ).toHaveCount(0);
+      await expect(page.getByRole("status")).toContainText(
+        "Your verified album is still saved",
+      );
       expect(insightKeys).toEqual(["automatic"]);
-      await pool.query("insert into user_settings (user_id,preferred_provider,billing_mode) values ($1,'openai','byok')", [owner]);
+      await pool.query(
+        "insert into user_settings (user_id,preferred_provider,billing_mode) values ($1,'openai','byok')",
+        [owner],
+      );
       // Give both viewports enough content to reach the sticky header before editing.
-      await pool.query(`insert into album_insights (user_id,album_id,summary,context,genres,moods,provider,model,prompt_version)
+      await pool.query(
+        `insert into album_insights (user_id,album_id,summary,context,genres,moods,provider,model,prompt_version)
         values ($1,$2,'A <strong>bright</strong> sound.',repeat('Warm harmonies and layered guitars. ', 30),
-          '["soul"]','["dreamy"]','openai','test-model','enrich_v1')`, [owner, id]);
+          '["soul"]','["dreamy"]','openai','test-model','enrich_v1')`,
+        [owner, id],
+      );
       const prior = randomUUID();
       const mbid = randomUUID();
-      await pool.query(`insert into albums (id, musicbrainz_release_group_id, title, artist_credit, metadata, provenance, fetched_at)
-        values ($1,$2,'Earlier discovery','Example','{}',$3,now())`, [prior, mbid, {
-        source: "musicbrainz", entity: "release-group", url: "https://musicbrainz.org/release-group/" + mbid,
-      }]);
-      await pool.query("insert into bookmarks (user_id,album_id) values ($1,$2)", [owner, prior]);
-      await pool.query(`insert into album_insights (user_id,album_id,summary,genres,moods,provider,model,prompt_version)
-        values ($1,$2,'Private content','["Soul"]','["Dreamy"]','openai','test-model','enrich_v1')`, [owner, prior]);
+      await pool.query(
+        `insert into albums (id, musicbrainz_release_group_id, title, artist_credit, metadata, provenance, fetched_at)
+        values ($1,$2,'Earlier discovery','Example','{}',$3,now())`,
+        [
+          prior,
+          mbid,
+          {
+            source: "musicbrainz",
+            entity: "release-group",
+            url: "https://musicbrainz.org/release-group/" + mbid,
+          },
+        ],
+      );
+      await pool.query(
+        "insert into bookmarks (user_id,album_id) values ($1,$2)",
+        [owner, prior],
+      );
+      await pool.query(
+        `insert into album_insights (user_id,album_id,summary,genres,moods,provider,model,prompt_version)
+        values ($1,$2,'Private content','["Soul"]','["Dreamy"]','openai','test-model','enrich_v1')`,
+        [owner, prior],
+      );
       await page.getByRole("button", { name: "Retry insights" }).click();
-      await expect(page.getByText("A <strong>bright</strong> sound.")).toBeVisible();
-      const connections = page.getByRole("region", { name: "Related discoveries" });
-      await expect(connections.getByRole("link")).toHaveAttribute("href", "/albums/" + prior);
-      await expect(connections).toContainText("Shared tags include genre (“soul”) and mood (“dreamy”).");
+      await expect(
+        page.getByText("A <strong>bright</strong> sound."),
+      ).toBeVisible();
+      const connections = page.getByRole("region", {
+        name: "Related discoveries",
+      });
+      await expect(connections.getByRole("link")).toHaveAttribute(
+        "href",
+        "/albums/" + prior,
+      );
+      await expect(connections).toContainText(
+        "Shared tags include genre (“soul”) and mood (“dreamy”).",
+      );
       await expect(connections).toContainText("Saved");
       const matches = await page.request.get(related);
       expect(matches.headers()["cache-control"]).toContain("no-store");
-      expect(await matches.json()).toMatchObject({ items: [{ albumId: prior, scannedAt: null }] });
+      expect(await matches.json()).toMatchObject({
+        items: [{ albumId: prior, scannedAt: null }],
+      });
       expect(await matches.text()).not.toMatch(/score|Private content|%/);
       if (process.env.COVER_ART_ENABLED === "true") {
-        await page.route(cover, route => route.fulfill({ status: 404 }));
+        await page.route(cover, (route) => route.fulfill({ status: 404 }));
       }
       await page.reload();
-      await expect(page.getByRole("heading", { name: "About the sound" })).toBeVisible();
-      expect(insightKeys).toEqual(["automatic", expect.stringMatching(/^[a-f0-9-]{36}$/)]);
+      await expect(
+        page.getByRole("heading", { name: "About the sound" }),
+      ).toBeVisible();
+      expect(insightKeys).toEqual([
+        "automatic",
+        expect.stringMatching(/^[a-f0-9-]{36}$/),
+      ]);
       await expect(page.getByText("soul", { exact: true })).toBeVisible();
       await expect(page.getByText("Instrumentation")).toHaveCount(0);
       await expect(art).toHaveCount(0);
-      await expect(page.locator("main")).not.toContainText(/test-model|enrich_v1/);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await expect(page.locator("main")).not.toContainText(
+        /test-model|enrich_v1/,
+      );
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
       await expect(connections.getByRole("link")).toBeVisible();
       const edit = page.getByRole("button", { name: "Edit", exact: true });
       const heading = page.getByRole("heading", { name: "About the sound" });
       const mobile = page.viewportSize()!.width < 768;
-      const titlePosition = () => heading.evaluate(title => {
-        const range = document.createRange();
-        range.selectNodeContents(title.lastChild!);
-        const { x, y } = range.getBoundingClientRect();
-        return { x, y };
-      });
+      const titlePosition = () =>
+        heading.evaluate((title) => {
+          const range = document.createRange();
+          range.selectNodeContents(title.lastChild!);
+          const { x, y } = range.getBoundingClientRect();
+          return { x, y };
+        });
       // A reload can restore the sticky heading at the top of the viewport.
       await page.evaluate(() => window.scrollTo(0, 0));
-      await heading.evaluate(title => title.scrollIntoView({ block: "center" }));
+      await heading.evaluate((title) =>
+        title.scrollIntoView({ block: "center" }),
+      );
       const titleBox = (await heading.boundingBox())!;
       const editBox = (await edit.boundingBox())!;
       expect(editBox.x).toBeGreaterThan(titleBox.x + titleBox.width);
-      expect(editBox.y + editBox.height / 2).toBeCloseTo(titleBox.y + titleBox.height / 2, 0);
-      await expect(page.getByText(/AI interpretation based on album metadata/)).toHaveCount(0);
+      expect(editBox.y + editBox.height / 2).toBeCloseTo(
+        titleBox.y + titleBox.height / 2,
+        0,
+      );
+      await expect(
+        page.getByText(/AI interpretation based on album metadata/),
+      ).toHaveCount(0);
       const normalPosition = await titlePosition();
       expect(normalPosition.y).toBeGreaterThan(100);
       await edit.click();
@@ -532,7 +980,9 @@ test.describe("verified account", () => {
       await expect(edit).toBeVisible();
       expect(await titlePosition()).toEqual(normalPosition);
 
-      await heading.evaluate(title => window.scrollBy(0, title.getBoundingClientRect().top + 40));
+      await heading.evaluate((title) =>
+        window.scrollBy(0, title.getBoundingClientRect().top + 40),
+      );
       const beforeEdit = (await heading.boundingBox())!;
       const pinnedPosition = await titlePosition();
       expect(beforeEdit.y).toBeLessThan(30);
@@ -541,7 +991,9 @@ test.describe("verified account", () => {
       expect(await heading.boundingBox()).toEqual(beforeEdit);
       expect(await titlePosition()).toEqual(pinnedPosition);
       await page.getByLabel("Summary").fill("Unsaved");
-      await page.getByLabel("New tag for Moods").evaluate(input => input.scrollIntoView({ block: "center" }));
+      await page
+        .getByLabel("New tag for Moods")
+        .evaluate((input) => input.scrollIntoView({ block: "center" }));
       await expect(heading).toBeInViewport({ ratio: 1 });
       const stickyTitle = (await heading.boundingBox())!;
       expect(stickyTitle).toEqual(beforeEdit);
@@ -554,82 +1006,139 @@ test.describe("verified account", () => {
         expect(actionBox.y).toBeLessThan(mobile ? 60 : 30);
       }
       await page.getByRole("button", { name: "Cancel", exact: true }).click();
-      await expect(page.getByText("A <strong>bright</strong> sound.")).toBeVisible();
+      await expect(
+        page.getByText("A <strong>bright</strong> sound."),
+      ).toBeVisible();
       await edit.click();
       await page.getByLabel("Summary").fill("My summary");
-      await page.getByRole("textbox", { name: "Context", exact: true }).fill("Personal context");
-      await page.getByRole("button", { name: "Remove soul from Genres" }).click();
-      await expect(page.locator('#options-genres option[value="shoegaze"]')).toHaveCount(1);
-      await page.getByLabel("New tag for Genres", { exact: true }).fill("shoe gaze");
-      const addTag = page.getByRole("button", { name: "Add tag to Genres", exact: true });
+      await page
+        .getByRole("textbox", { name: "Context", exact: true })
+        .fill("Personal context");
+      await page
+        .getByRole("button", { name: "Remove soul from Genres" })
+        .click();
+      await expect(
+        page.locator('#options-genres option[value="shoegaze"]'),
+      ).toHaveCount(1);
+      await page
+        .getByLabel("New tag for Genres", { exact: true })
+        .fill("shoe gaze");
+      const addTag = page.getByRole("button", {
+        name: "Add tag to Genres",
+        exact: true,
+      });
       const box = await addTag.boundingBox();
       expect(box?.width).toBe(box?.height);
       await addTag.click();
       await page.getByLabel("New tag for Instrumentation").fill("synth");
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
       await page.getByRole("button", { name: "Save changes" }).click();
-      await expect(page.getByRole("heading", { name: "Your interpretation" })).toBeVisible();
+      await expect(
+        page.getByRole("heading", { name: "Your interpretation" }),
+      ).toBeVisible();
       await expect(connections).toContainText("No close matches yet");
       await page.reload();
-      for (const text of ["My summary", "Personal context", "shoegaze", "synthesizer"]) {
+      for (const text of [
+        "My summary",
+        "Personal context",
+        "shoegaze",
+        "synthesizer",
+      ]) {
         await expect(page.getByText(text, { exact: true })).toBeVisible();
       }
       await page.getByText("View original AI interpretation").click();
-      await expect(page.getByText("A <strong>bright</strong> sound.")).toBeVisible();
+      await expect(
+        page.getByText("A <strong>bright</strong> sound."),
+      ).toBeVisible();
       const restore = page.getByRole("button", { name: "Restore original" });
       await restore.click();
-      const confirmation = page.getByRole("alertdialog", { name: "Restore the original AI interpretation?" });
+      const confirmation = page.getByRole("alertdialog", {
+        name: "Restore the original AI interpretation?",
+      });
       await confirmation.getByRole("button", { name: "Cancel" }).click();
       await expect(page.getByText("Personal context")).toBeVisible();
       await restore.click();
-      await confirmation.getByRole("button", { name: "Restore original" }).click();
-      await expect(page.getByRole("heading", { name: "About the sound" })).toBeVisible();
+      await confirmation
+        .getByRole("button", { name: "Restore original" })
+        .click();
+      await expect(
+        page.getByRole("heading", { name: "About the sound" }),
+      ).toBeVisible();
       await expect(page.getByText("Personal context")).toHaveCount(0);
       await expect(connections.getByRole("link")).toBeVisible();
       await connections.getByRole("link").click();
-      await expect(page.getByRole("heading", { name: "Earlier discovery" })).toBeVisible();
+      await expect(
+        page.getByRole("heading", { name: "Earlier discovery" }),
+      ).toBeVisible();
       await expect(connections).toContainText("Scanned");
-      await pool.query("delete from scans where user_id=$1 and album_id=$2", [owner, id]);
+      await pool.query("delete from scans where user_id=$1 and album_id=$2", [
+        owner,
+        id,
+      ]);
       await page.reload();
       await expect(connections).toContainText("No close matches yet");
       await page.goto("/albums/" + id);
       await expect(page.getByText(/This album isn’t available/)).toBeVisible();
       await expect(art).toHaveCount(0);
-      expect((await pool.query("select id from ai_usage where user_id=$1", [owner])).rowCount).toBe(0);
+      expect(
+        (await pool.query("select id from ai_usage where user_id=$1", [owner]))
+          .rowCount,
+      ).toBe(0);
     } finally {
       await pool.end();
     }
   });
 });
 
-test("auth endpoints reject foreign POST origins and unsupported actions", async ({ request }) => {
+test("auth endpoints reject foreign POST origins and unsupported actions", async ({
+  request,
+}) => {
   const response = await request.post("/api/auth/sign-in/social", {
-    headers: { origin: "https://example.invalid" }, data: { provider: "google" },
+    headers: { origin: "https://example.invalid" },
+    data: { provider: "google" },
   });
   expect(response.status()).toBe(403);
   expect((await request.get("/api/auth/list-sessions")).status()).toBe(404);
 });
 
-test("signup and recovery forms work with captured verification and reset mail", async ({ page }) => {
+test("signup and recovery forms work with captured verification and reset mail", async ({
+  page,
+}) => {
   const { pool, auth, inbox } = testAuth();
   const email = randomUUID() + "@example.com";
   try {
     // Use the same Better Auth instance configuration with an in-memory sender
     // for the two mail-producing requests. Links go to the production build.
-    await page.route(/\/api\/auth\/(sign-up\/email|request-password-reset)$/, async (route) => {
-      const req = route.request();
-      const response = await auth.handler(new Request(req.url(), {
-        method: "POST",
-        headers: { "content-type": "application/json", origin: new URL(req.url()).origin },
-        body: req.postData(),
-      }));
-      await route.fulfill({ status: response.status, contentType: "application/json", body: await response.text() });
-    });
+    await page.route(
+      /\/api\/auth\/(sign-up\/email|request-password-reset)$/,
+      async (route) => {
+        const req = route.request();
+        const response = await auth.handler(
+          new Request(req.url(), {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              origin: new URL(req.url()).origin,
+            },
+            body: req.postData(),
+          }),
+        );
+        await route.fulfill({
+          status: response.status,
+          contentType: "application/json",
+          body: await response.text(),
+        });
+      },
+    );
     await page.goto("/sign-in");
     await page.getByText("Create account").click();
     await page.getByLabel("Name").fill("Test");
     await page.getByLabel("Email").fill(email);
-    await page.getByLabel("New password").fill(randomUUID());
+    await page.getByLabel("Password").fill(randomUUID());
     await page.getByRole("button", { name: "Create account" }).click();
     await expect(page.getByRole("status")).toContainText("verification link");
     await page.goto(inbox.get(email)!);
@@ -640,7 +1149,7 @@ test("signup and recovery forms work with captured verification and reset mail",
     await page.getByRole("button", { name: "Send reset link" }).click();
     await expect(page.getByRole("status")).toContainText("check your inbox");
     await page.goto(inbox.get(email)!);
-    await page.getByLabel("New password").fill(randomUUID());
+    await page.getByLabel("Password").fill(randomUUID());
     await page.getByRole("button", { name: "Reset password" }).click();
     await expect(page.getByRole("status")).toContainText("Password updated");
     await expect(page).toHaveURL(/\/sign-in$/);
@@ -649,11 +1158,14 @@ test("signup and recovery forms work with captured verification and reset mail",
   }
 });
 
-
 test("AI endpoints require authentication", async ({ request }) => {
   for (const [method, path] of [
-    ["GET", "providers"], ["GET", "settings"], ["PATCH", "settings"], ["GET", "usage"],
-    ["DELETE", "providers/credentials/openai"], ["POST", "providers/credentials"],
+    ["GET", "providers"],
+    ["GET", "settings"],
+    ["PATCH", "settings"],
+    ["GET", "usage"],
+    ["DELETE", "providers/credentials/openai"],
+    ["POST", "providers/credentials"],
   ]) {
     const response = await request.fetch("/api/" + path, { method });
     expect(response.status()).toBe(401);
@@ -661,7 +1173,9 @@ test("AI endpoints require authentication", async ({ request }) => {
   }
 });
 
-test("album reads and enrichment require a verified account", async ({ request }) => {
+test("album reads and enrichment require a verified account", async ({
+  request,
+}) => {
   const api = "/api/albums/" + randomUUID();
   expect((await request.get(api)).status()).toBe(401);
   expect((await request.get(api + "/related")).status()).toBe(401);
@@ -676,9 +1190,16 @@ test("anonymous users cannot search metadata", async ({ request }) => {
   expect((await response.json()).error.code).toBe("UNAUTHORIZED");
 });
 
-test("scan endpoints reject anonymous requests before parsing any input", async ({ request }) => {
+test("scan endpoints reject anonymous requests before parsing any input", async ({
+  request,
+}) => {
   const path = "/api/scans/" + randomUUID();
-  for (const [method, url] of [["POST", "/api/scans"], ["GET", path], ["POST", path + "/confirm"], ["POST", path + "/retry"]]) {
+  for (const [method, url] of [
+    ["POST", "/api/scans"],
+    ["GET", path],
+    ["POST", path + "/confirm"],
+    ["POST", path + "/retry"],
+  ]) {
     const response = await request.fetch(url, { method });
     expect(response.status()).toBe(401);
     expect(response.headers()["cache-control"]).toContain("no-store");

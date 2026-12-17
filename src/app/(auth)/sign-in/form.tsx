@@ -206,7 +206,7 @@ export function AuthForm({
                 <Label className="block">
                   {mode === "login"
                     ? "Password"
-                    : "New password (12–128 characters)"}
+                    : "Password (12–128 characters)"}
                   <Input
                     className={input}
                     name="password"

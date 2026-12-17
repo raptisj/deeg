@@ -19,7 +19,7 @@ The browser requests the external image directly without a referrer. The archive
 
 ## Search and verification
 
-See [local configuration](SETUP.md#musicbrainz) and [the HTTP contract](API.md#phase-4-metadata-search). The adapter uses [release-group search](https://musicbrainz.org/doc/MusicBrainz_API/Search) with literal Lucene terms. It requests up to ten results. A search result remains a candidate regardless of ranking. Searches never create albums.
+See [local configuration](SETUP.md#musicbrainz) and [the HTTP contract](API.md#albums-and-insights). The adapter uses [release-group search](https://musicbrainz.org/doc/MusicBrainz_API/Search) with literal Lucene terms. It requests up to ten results. A search result remains a candidate regardless of ranking. Searches never create albums.
 
 The scan service calls the internal verification service to save a selected candidate. It checks the canonical MBID against a fresh local row with matching provenance, or performs a [release-group lookup with artist credits](https://musicbrainz.org/doc/MusicBrainz_API/Examples). Artist and title must match after Unicode NFC normalization, case folding to lowercase and collapsing whitespace. A mismatch fails without saving. The lookup date supersedes the search date. Missing dates stay null, and partial dates remain year or year-month strings. This verifies a catalog identity, not a match to a photograph.
 

@@ -196,7 +196,7 @@ The following values are approved for local development only. No configuration i
 | `SCAN_MAX_EDGE` | 1600 | Maximum long edge after resizing in pixels |
 | `SCAN_TIMEOUT_MS` | 30000 | Processing deadline per scan mutation in milliseconds. The separate AI timeout can be shorter. |
 
-Restart Next.js after changes. If a browser cannot decode an original photo, export a smaller JPEG and select it. For recognition failures the browser keeps a compressed copy in memory for an explicit retry. This resends the image and may incur another charge. A MusicBrainz retry reuses saved candidate information without an image or another AI call. Discarding the cover clears the local copy. It cannot reverse a request already sent. See [scan API](API.md#phase-5-scanning) and [photo handling](SECURITY.md#scan-privacy).
+Restart Next.js after changes. If a browser cannot decode an original photo, export a smaller JPEG and select it. For recognition failures the browser keeps a compressed copy in memory for an explicit retry. This resends the image and may incur another charge. A MusicBrainz retry reuses saved candidate information without an image or another AI call. Discarding the cover clears the local copy. It cannot reverse a request already sent. See [scan API](API.md#scanning) and [photo handling](SECURITY.md#scan-privacy).
 
 ## Album details
 
