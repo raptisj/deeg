@@ -73,15 +73,30 @@ test("distinct sessions sync history and bookmarks while another account stays i
     await expect(bookmark).toHaveAttribute("aria-busy", "true");
     await expect(bookmark.locator("svg.animate-spin")).toBeVisible();
     await expect(bookmark).toBeDisabled();
+    const toast = page.locator('[data-slot="toast"]');
+    await expect(toast).toHaveCount(0);
     adding.resolve();
     const response = await saved;
     expect(response.status()).toBe(201);
     expect(response.headers()["cache-control"]).toContain("no-store");
     await expect(page.getByRole("button", { name: "Remove bookmark" })).toBeVisible();
+    await expect(toast).toHaveText("Album bookmarked.");
+    await expect(toast).toBeInViewport({ ratio: 1 });
+    if (page.viewportSize()!.width < 768) {
+      const box = (await toast.boundingBox())!;
+      const nav = page.getByRole("navigation", { name: "Primary" });
+      expect(box.y + box.height).toBeLessThanOrEqual((await nav.boundingBox())!.y);
+    }
+    await toast.getByRole("button", { name: "Dismiss notification" }).click();
+    await expect(toast).toHaveCount(0);
     const repeat = await second.request.post(api, { data, headers });
     expect(repeat.status()).toBe(200);
     expect(await repeat.json()).toEqual(await response.json());
     const mark = api + "/" + (await response.json()).id;
+    await page.route("**" + mark, route => route.fulfill({ status: 503, json: {} }), { times: 1 });
+    await page.getByRole("button", { name: "Remove bookmark" }).click();
+    await expect(toast).toHaveText("Couldn’t update bookmark.");
+    await expect(page.getByRole("button", { name: "Remove bookmark" })).toBeEnabled();
     expect((await foreign.request.post(api, { headers, data })).status()).toBe(404);
     for (const path of [mark, scan]) expect((await foreign.request.delete(path, { headers })).status()).toBe(404);
     for (const path of [api, "/api/scans"]) expect(await (await foreign.request.get(path)).json()).toEqual({ items: [], nextCursor: null });
@@ -98,6 +113,7 @@ test("distinct sessions sync history and bookmarks while another account stays i
     await page.getByRole("button", { name: /Delete scan of/ }).click();
     await page.getByRole("button", { name: "Confirm delete" }).click();
     await expect(page.getByText(/No matches/)).toBeVisible();
+    await expect(toast).toHaveText("Scan deleted.");
     await second.reload();
     await second.getByRole("link", { name: /Night Sky/ }).click();
     await expect(second.getByText("Scan this album again")).toBeVisible();
@@ -113,6 +129,7 @@ test("distinct sessions sync history and bookmarks while another account stays i
     expect(await second.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await second.getByRole("button", { name: /Remove bookmark for/ }).click();
     await expect(second.getByText(/No matches/)).toBeVisible();
+    await expect(second.locator('[data-slot="toast"]')).toHaveText("Bookmark removed.");
     expect((await page.request.get("/api/albums/" + albumId)).status()).toBe(404);
     await page.goto("/bookmarks");
     await expect(page.getByText(/Bookmark an album from/)).toBeVisible();

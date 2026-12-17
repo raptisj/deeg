@@ -1,5 +1,6 @@
 "use client";
 
+import { useToast } from "@/components/ui/toast";
 import { LoadingButton } from "@/components/ui/button";
 import { Bookmark } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -18,6 +19,7 @@ export function BookmarkButton({
 }) {
   const router = useRouter();
   const [refreshing, startTransition] = useTransition();
+  const toast = useToast();
   const client = useQueryClient();
 
   useEffect(() => {
@@ -35,7 +37,9 @@ export function BookmarkButton({
       });
       if (saved.albumId !== albumId) throw new Error("Unexpected album");
     },
+    onError: () => toast("Couldn’t update bookmark.", "error"),
     onSuccess: () => {
+      toast(bookmarkId ? "Bookmark removed." : "Album bookmarked.");
       startTransition(() => router.refresh());
       return invalidateLibrary(client, "bookmarks");
     },

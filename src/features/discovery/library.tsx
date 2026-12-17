@@ -1,5 +1,6 @@
 "use client";
 
+import { useToast } from "@/components/ui/toast";
 import { Button, LoadingButton } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -119,9 +120,12 @@ function Results({
   const [confirm, setConfirm] = useState<string | null>(null);
   const client = useQueryClient();
   const list = useInfiniteQuery(libraryQuery(collection, query, recent));
+  const toast = useToast();
   const deletion = useMutation({
     mutationFn: (id: string) => removeEntry(`/api/${collection}/${id}`),
+    onError: () => toast(history ? "Couldn’t delete scan." : "Couldn’t remove bookmark.", "error"),
     onSuccess: () => {
+      toast(history ? "Scan deleted." : "Bookmark removed.");
       setConfirm(null);
       return invalidateLibrary(client, collection);
     },

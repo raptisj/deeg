@@ -1,5 +1,6 @@
 "use client";
 
+import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
 import {
   Collapsible,
@@ -68,6 +69,7 @@ export function AlbumInsights({
   initial: Interpretation | null;
 }) {
   const router = useRouter();
+  const toast = useToast();
   const client = useQueryClient();
   const key = useRef<string | null>("automatic");
   const started = useRef(false);
@@ -115,7 +117,11 @@ export function AlbumInsights({
         method: "PATCH",
         ...jsonBody({ personal, revision: data?.revision }),
       }),
-    onSuccess: saved,
+    onSuccess: (result, personal) => {
+      toast(personal ? "Changes saved." : "Original insights restored.");
+      return saved(result);
+    },
+    onError: () => toast("Couldn’t update insights.", "error"),
   });
 
   function generationError() {
@@ -203,7 +209,10 @@ export function AlbumInsights({
                 </p>
                 <Button
                   type="button"
-                  onClick={() => generate.mutate()}
+                  onClick={() => generate.mutate(undefined, {
+                    onSuccess: () => toast("Album insights ready."),
+                    onError: () => toast("Couldn’t generate insights.", "error"),
+                  })}
                   className="self-start"
                 >
                   Retry insights

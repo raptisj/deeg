@@ -259,9 +259,12 @@ test.describe("verified account", () => {
     expect((await save.boundingBox())!.width).toBe(size!.width);
     saving.resolve();
     await expect(page.getByText(/Couldn’t update AI settings/)).toBeVisible();
+    const toast = page.locator('[data-slot="toast"]');
+    await expect(toast).toHaveText("Settings weren’t saved.");
     await expect(current).toContainText("Google Gemini · Hosted");
     await save.click();
     await expect(current).toContainText("OpenAI · Hosted");
+    await expect(toast).toHaveText("Default provider saved.");
     await page.reload();
     await expect(current).toContainText("OpenAI · Hosted");
     await expect(picker).toHaveText("OpenAI · Hosted");
@@ -526,6 +529,7 @@ test.describe("verified account", () => {
     await page.getByRole("button", { name: "Search", exact: true }).click();
     await page.getByRole("button", { name: /Test.*Example/ }).click();
     await expect(page.getByText("Scan saved")).toBeVisible();
+    await expect(page.locator('[data-slot="toast"]')).toHaveText("Scan added to History.");
     await expect(
       page.getByRole("link", { name: "View album" }),
     ).toHaveAttribute("href", /^\/albums\/[a-f0-9-]+$/);
@@ -875,6 +879,7 @@ test.describe("verified account", () => {
         items: [],
       });
       await expect(page.getByText(/Connections appear when/)).toBeVisible();
+      await expect(page.locator('[data-slot="toast"]')).toHaveCount(0);
       await expect(page.getByText("First release · Unknown")).toBeVisible();
       await expect(
         page.getByRole("link", { name: "MusicBrainz" }),
@@ -1084,6 +1089,7 @@ test.describe("verified account", () => {
         ),
       ).toBe(true);
       await page.getByRole("button", { name: "Save changes" }).click();
+      await expect(page.locator('[data-slot="toast"]')).toHaveText("Changes saved.");
       await expect(
         page.getByRole("heading", { name: "Your interpretation" }),
       ).toBeVisible();
@@ -1127,6 +1133,7 @@ test.describe("verified account", () => {
         page.getByRole("heading", { name: "About the sound" }),
       ).toBeVisible();
       await expect(page.getByText("Personal context")).toHaveCount(0);
+      await expect(page.locator('[data-slot="toast"]')).toHaveText("Original insights restored.");
       await expect(connections.getByRole("link")).toBeVisible();
       await connections.getByRole("link").click();
       await expect(

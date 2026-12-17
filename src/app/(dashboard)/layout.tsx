@@ -1,3 +1,4 @@
+import { ToastProvider } from "@/components/ui/toast";
 import { ByokVisibility } from "@/features/settings/byok-visibility";
 import { DashboardQueries } from "@/components/dashboard-queries";
 import { requireUser } from "@/server/session";
@@ -20,7 +21,9 @@ export default async function Dashboard({
         className="mx-auto max-w-6xl px-5 pt-7 pb-36 sm:px-10 md:py-12"
       >
         <DashboardQueries key={owner.id}>
-          <ByokVisibility show={process.env.SHOW_BYOK === "true"}>{children}</ByokVisibility>
+          <ToastProvider>
+            <ByokVisibility show={process.env.SHOW_BYOK === "true"}>{children}</ByokVisibility>
+          </ToastProvider>
         </DashboardQueries>
       </main>
     </>

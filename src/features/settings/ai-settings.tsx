@@ -1,5 +1,6 @@
 "use client";
 
+import { useToast } from "@/components/ui/toast";
 import { LoadingButton } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -66,6 +67,7 @@ export function AISettings({ providers, settings, usage }: Props) {
   );
   const visibleChoices = showByok ? choices : choices.filter(({ mode }) => mode === "hosted");
   const selected = visibleChoices.find(({ value }) => value === (draft ?? current?.value));
+  const toast = useToast();
   const client = useQueryClient();
   // Never put a personal key in mutation variables or results.
   const secret = useRef<string | null>(null);
@@ -93,7 +95,9 @@ export function AISettings({ providers, settings, usage }: Props) {
       });
       return "Key validated and saved.";
     },
-    onSuccess: () => {
+    onError: () => toast("Settings weren’t saved.", "error"),
+    onSuccess: (message) => {
+      toast(message);
       router.refresh();
       return client.invalidateQueries({ queryKey: ["related"] });
     },
@@ -101,7 +105,7 @@ export function AISettings({ providers, settings, usage }: Props) {
   const busy = change.isPending;
   const notice = change.isError
     ? (change.error instanceof ApiError && errors[change.error.code]) || failure
-    : change.data;
+    : null;
 
   function save(event: FormEvent<HTMLFormElement>, provider: Provider) {
     event.preventDefault();
@@ -188,7 +192,7 @@ export function AISettings({ providers, settings, usage }: Props) {
             This applies to scans and insights. You can switch providers for a
             single cover in Discover using the same billing mode.
           </p>
-          {change.variables?.action === "select" && (
+          {(busy || notice) && change.variables?.action === "select" && (
             <p role="status" className={busy ? "sr-only" : undefined}>{busy ? "Updating…" : notice}</p>
           )}
         </div>
@@ -250,7 +254,7 @@ export function AISettings({ providers, settings, usage }: Props) {
                 )}
               </fieldset>
             ))}
-            {change.variables && change.variables.action !== "select" && (
+            {(busy || notice) && change.variables && change.variables.action !== "select" && (
               <p role="status" className={busy ? "sr-only" : undefined}>{busy ? "Updating…" : notice}</p>
             )}
           </>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -38,6 +39,7 @@ export function Scanner({ children, limits }: Props) {
   const [scan, setScan] = useState<ScanView | null>(null);
   const [progress, setProgress] = useState("");
   const [notice, setNotice] = useState("");
+  const toast = useToast();
   const client = useQueryClient();
   const [query, setQuery] = useState("");
   const searchResults = useQuery({
@@ -147,6 +149,9 @@ export function Scanner({ children, limits }: Props) {
     signal: AbortSignal;
   };
   const mutation = useMutation({
+    onError: (_, { signal }) => {
+      if (!signal.aborted) toast("Couldn’t complete scan.", "error");
+    },
     mutationFn: ({ action, selected, choice, signal }: Write) => {
       const path = action === "scan" ? "" : `/${scan?.id}/${action}`;
       const options: RequestInit = { method: "POST", signal };
@@ -201,8 +206,12 @@ export function Scanner({ children, limits }: Props) {
         if (signal.aborted) return;
         setScan(result);
         setPreview("");
-        if (result.status === "completed")
+        if (result.status === "completed") {
+          toast("Scan added to History.");
           void invalidateLibrary(client, "scans");
+        } else if (result.status === "failed") {
+          toast("Couldn’t complete scan.", "error");
+        }
         setQuery("");
         if (
           result.verified ||

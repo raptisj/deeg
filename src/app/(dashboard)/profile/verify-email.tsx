@@ -1,5 +1,6 @@
 "use client";
 
+import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
 import { useMutation } from "@tanstack/react-query";
 import { authClient } from "@/lib/auth-client";
@@ -11,7 +12,10 @@ export function VerifyEmail({
   email: string;
   canSend: boolean;
 }) {
+  const toast = useToast();
   const send = useMutation({
+    onSuccess: () => toast("Verification email requested."),
+    onError: () => toast("Couldn’t request verification email.", "error"),
     mutationFn: async () => {
       const result = await authClient.sendVerificationEmail({
         email,

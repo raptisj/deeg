@@ -1,11 +1,13 @@
 "use client";
 
+import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
 
 export function SignOut() {
+  const toast = useToast();
   const client = useQueryClient();
   const [failed, setFailed] = useState(false);
   async function logout() {
@@ -18,6 +20,7 @@ export function SignOut() {
     } catch {
       // Keep the user on this page if the session could not be revoked.
     }
+    toast("Couldn’t sign out.", "error");
     setFailed(true);
   }
   return (
