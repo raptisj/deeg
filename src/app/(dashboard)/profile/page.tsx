@@ -10,7 +10,7 @@ export default function Profile() {
         <h1>Profile</h1>
         <SettingsLink className="hidden md:inline-flex" />
       </div>
-      <AccountCard />
+      <AccountCard showSignOut />
     </>
   );
 }

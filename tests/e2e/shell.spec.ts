@@ -359,7 +359,7 @@ test.describe("verified account", () => {
     await page.keyboard.press("Tab");
     await expect(page.getByText("View history")).toBeFocused();
     await page.getByRole("link", { name: "Profile" }).press("Enter");
-    const account = page.locator('[data-slot="card"]').filter({ has: page.getByRole("button", { name: "Sign out" }) });
+    const account = page.locator('[data-slot="card"]').filter({ hasText: /@example.com/ });
     await expect(account).toBeVisible();
     const profileCard = (await account.boundingBox())!;
     const settings = page.getByRole("link", { name: "Settings", exact: true });
@@ -370,7 +370,9 @@ test.describe("verified account", () => {
     expect(profileCard.x).toEqual(settingsCard.x);
     expect(profileCard.width).toEqual(settingsCard.width);
     await expect(page.getByText(/@example.com/)).toBeVisible();
-    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page.getByRole("button", { name: "Sign out" })).toHaveCount(0);
+    await page.getByRole("link", { name: "Profile" }).press("Enter");
+    await page.getByRole("button", { name: "Sign out" }).press("Enter");
     await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
     await page.goto("/settings");
     await expect(page).toHaveURL(/\/sign-in$/);
