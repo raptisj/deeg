@@ -27,10 +27,10 @@ import type { Candidate } from "@/lib/metadata";
 import { compress } from "./compress";
 
 const primary = "inline-flex items-center justify-center gap-2";
-type Props = { limits: { edge: number; bytes: number } | null };
+type Props = { children: React.ReactNode; limits: { edge: number; bytes: number } | null };
 type Photo = { blob: Blob; key: string };
 
-export function Scanner({ limits }: Props) {
+export function Scanner({ children, limits }: Props) {
   const camera = useRef<HTMLInputElement>(null);
   const gallery = useRef<HTMLInputElement>(null);
   const photo = useRef<Photo | null>(null);
@@ -262,7 +262,7 @@ export function Scanner({ limits }: Props) {
     "AI_INVALID_KEY",
     "AI_SETTINGS_CHANGED",
   ].includes(scan?.error?.code ?? "");
-  return (
+  const controls = (
     <div className="mt-6 max-w-lg space-y-4">
       {!limits ? (
         <p>Cover scanning is unavailable until image limits are configured.</p>
@@ -441,5 +441,12 @@ export function Scanner({ limits }: Props) {
         </Button>
       )}
     </div>
+  );
+
+  return (
+    <>
+      {!preview && children}
+      {controls}
+    </>
   );
 }

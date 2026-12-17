@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
+import { LoadingButton } from "@/components/ui/button";
 import { Bookmark } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -42,29 +42,24 @@ export function BookmarkButton({
   });
   const pending = bookmark.isPending || refreshing;
 
-  function bookmarkLabel(addLabel: string) {
-    if (pending) return "Updating…";
-    if (bookmarkId) return "Remove bookmark";
-    return addLabel;
-  }
-
   return (
     <>
-      <Button
+      <LoadingButton
         variant="plain"
         size="icon"
         onClick={() => bookmark.mutate()}
-        disabled={pending}
-        aria-label={bookmarkLabel("Bookmark album")}
-        className="justify-self-end gap-2 rounded-full font-semibold hover:bg-black/5 disabled:opacity-60 md:w-auto md:px-3"
+        loading={pending}
+        aria-label={bookmarkId ? "Remove bookmark" : "Bookmark album"}
+        className="justify-self-end rounded-full font-semibold hover:bg-black/5 disabled:opacity-60 md:w-auto md:px-3"
       >
         <Bookmark
           aria-hidden
           size={24}
           fill={bookmarkId ? "currentColor" : "none"}
         />
-        <span className="hidden md:inline">{bookmarkLabel("Bookmark")}</span>
-      </Button>
+        <span className="hidden md:inline">{bookmarkId ? "Remove bookmark" : "Bookmark"}</span>
+      </LoadingButton>
+      <span aria-live="polite" className="sr-only">{pending ? "Updating…" : ""}</span>
       {bookmark.isError && (
         <p className="col-span-full text-sm" role="alert">
           Couldn’t update your bookmark. Refresh and try again.

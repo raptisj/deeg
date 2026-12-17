@@ -1,4 +1,5 @@
 import type { ComponentProps } from "react";
+import { LoaderCircle } from "lucide-react";
 import { Slot } from "radix-ui";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
@@ -34,5 +35,32 @@ export function Button({ className, variant, size, asChild, ...props }: ButtonPr
       className={cn(buttonVariants({ variant, size }), className)}
       {...props}
     />
+  );
+}
+
+export function LoadingButton({
+  loading,
+  children,
+  className,
+  disabled,
+  ...props
+}: Omit<ButtonProps, "asChild"> & { loading: boolean }) {
+  return (
+    <Button
+      {...props}
+      className={cn("relative", className)}
+      disabled={loading || disabled}
+      aria-busy={loading}
+    >
+      <span className={cn("inline-flex items-center gap-2 align-middle", loading && "opacity-0")}>
+        {children}
+      </span>
+      {loading && (
+        <LoaderCircle
+          aria-hidden
+          className="absolute inset-0 m-auto size-5 animate-spin motion-reduce:[animation-duration:2s]"
+        />
+      )}
+    </Button>
   );
 }

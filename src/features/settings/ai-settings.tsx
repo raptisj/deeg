@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
+import { LoadingButton } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Check, ChevronDown } from "lucide-react";
@@ -173,7 +173,8 @@ export function AISettings({ providers, settings, usage }: Props) {
                 </Select.Portal>
               </Select.Root>
             </div>
-            <Button size="sm"
+            <LoadingButton size="sm"
+              loading={busy && change.variables.action === "select"}
               className="min-h-12"
               disabled={busy || !selected || selected.value === current?.value}
               onClick={() => selected && change.mutate({
@@ -181,14 +182,14 @@ export function AISettings({ providers, settings, usage }: Props) {
               })}
             >
               Save default
-            </Button>
+            </LoadingButton>
           </div>
           <p className="text-sm text-muted-foreground">
             This applies to scans and insights. You can switch providers for a
             single cover in Discover using the same billing mode.
           </p>
           {change.variables?.action === "select" && (
-            <p role="status">{busy ? "Updating…" : notice}</p>
+            <p role="status" className={busy ? "sr-only" : undefined}>{busy ? "Updating…" : notice}</p>
           )}
         </div>
         <HostedUsage usage={usage} refresh={router.refresh} canUseKey={providers.some(p => p.byok)} />
@@ -225,9 +226,12 @@ export function AISettings({ providers, settings, usage }: Props) {
                       placeholder="API key"
                       className="min-w-0 flex-auto rounded-lg border p-2"
                     />
-                    <Button size="sm">
+                    <LoadingButton
+                      size="sm"
+                      loading={busy && change.variables.action === "save" && change.variables.provider === provider}
+                    >
                       {hasCredential ? "Replace key" : "Validate and save"}
-                    </Button>
+                    </LoadingButton>
                   </form>
                 )}
                 {!byok && !hosted && (
@@ -236,17 +240,18 @@ export function AISettings({ providers, settings, usage }: Props) {
                   </p>
                 )}
                 {hasCredential && (
-                  <Button variant="link" size="auto"
+                  <LoadingButton variant="link" size="auto"
+                    loading={busy && change.variables.action === "delete" && change.variables.provider === provider}
                     className="py-2 text-sm"
                     onClick={() => change.mutate({ action: "delete", provider })}
                   >
                     Delete key
-                  </Button>
+                  </LoadingButton>
                 )}
               </fieldset>
             ))}
             {change.variables && change.variables.action !== "select" && (
-              <p role="status">{busy ? "Updating…" : notice}</p>
+              <p role="status" className={busy ? "sr-only" : undefined}>{busy ? "Updating…" : notice}</p>
             )}
           </>
         )}

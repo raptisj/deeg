@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
+import { Button, LoadingButton } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import {
@@ -16,6 +16,25 @@ import { libraryQuery, invalidateLibrary } from "@/lib/queries";
 import type { Collection, DiscoveryPage } from "@/lib/discovery";
 
 const button = "hover:bg-white disabled:opacity-50";
+
+const row = "flex flex-wrap items-center justify-between gap-3 p-4 sm:px-6";
+const album = "flex min-w-0 flex-[1_1_16rem] items-center gap-3";
+
+function AlbumSkeletons({ recent }: { recent: boolean }) {
+  return [144, 192, 120].map((width) => (
+    <li key={width} aria-hidden="true" className={row}>
+      <div className={album + " motion-safe:animate-pulse"}>
+        <div className="size-10 shrink-0 rounded-full bg-primary/10" />
+        <div className="min-w-0 flex-1 space-y-3 py-1.5">
+          <div className="h-4 max-w-full rounded bg-primary/15" style={{ width }} />
+          <div className="h-3 w-28 max-w-full rounded bg-primary/10" />
+          <div className="h-3 w-44 max-w-full rounded bg-primary/10" />
+        </div>
+      </div>
+      {!recent && <div className="h-10 w-32 rounded-full bg-primary/5 motion-safe:animate-pulse" />}
+    </li>
+  ));
+}
 
 export function Library({
   collection,
@@ -106,6 +125,7 @@ function Results({
     },
   });
   const busy = list.isFetching || deletion.isPending;
+  const showSkeletons = list.isLoading || list.isFetchingNextPage;
   const items = list.isRefetchError
     ? undefined
     : list.data?.pages.flatMap((page) => page.items);
@@ -124,6 +144,7 @@ function Results({
 
   function renderRemoval(item: DiscoveryPage["items"][number]) {
     if (recent) return null;
+    const removing = deletion.isPending && deletion.variables === item.id;
     if (history && confirm === item.id) {
       return (
         <div className="space-y-2">
@@ -139,7 +160,8 @@ function Results({
           >
             Cancel
           </Button>
-          <Button
+          <LoadingButton
+            loading={removing}
             variant="outline"
             size="sm"
             disabled={busy}
@@ -147,12 +169,13 @@ function Results({
             onClick={() => deletion.mutate(item.id)}
           >
             Confirm delete
-          </Button>
+          </LoadingButton>
         </div>
       );
     }
     return (
-      <Button
+      <LoadingButton
+        loading={removing}
         variant="outline"
         size="sm"
         disabled={busy}
@@ -165,13 +188,14 @@ function Results({
         }
       >
         {history ? "Delete scan" : "Remove bookmark"}
-      </Button>
+      </LoadingButton>
     );
   }
 
   const error = errorMessage();
   return (
-    <div className="space-y-4" aria-busy={busy}>
+    <div className="space-y-4">
+      <p role="status" className="sr-only">{busy ? "Updating…" : ""}</p>
       {items?.length === 0 && !list.hasNextPage && (
         <p
           role="status"
@@ -180,16 +204,16 @@ function Results({
           {emptyMessage()}
         </p>
       )}
-      {!!items?.length && (
-        <ul className="divide-y rounded-2xl border bg-card">
-          {items.map((item) => (
+      {(!!items?.length || showSkeletons) && (
+        <ul aria-busy={busy} className="divide-y rounded-2xl border bg-card">
+          {items?.map((item) => (
             <li
               key={item.id}
-              className="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-6"
+              className={row}
             >
               <Link
                 href={"/albums/" + item.albumId}
-                className="group flex min-w-0 flex-[1_1_16rem] items-center gap-3"
+                className={"group " + album}
               >
                 <Disc3
                   aria-hidden
@@ -223,15 +247,16 @@ function Results({
               {renderRemoval(item)}
             </li>
           ))}
+          {showSkeletons && <AlbumSkeletons recent={recent} />}
         </ul>
       )}
       {error && <p role="alert">{error}</p>}
-      {busy && <p role="status">Updating…</p>}
-      {!busy && (list.isError || (list.hasNextPage && !recent)) && (
+      {!showSkeletons && (list.isError || (list.hasNextPage && !recent)) && (
         <Button
           variant="outline"
           size="sm"
           className={button}
+          disabled={busy}
           onClick={() =>
             list.isError && !list.isFetchNextPageError
               ? list.refetch()

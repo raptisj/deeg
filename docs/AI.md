@@ -3,7 +3,7 @@
 ## Recognition
 
 - OpenAI or Gemini suggests an artist and album from the cover. Verify the match with MusicBrainz before saving. Both providers distinguish unrelated images, unclear photos and unrecognized covers. Only a plausible match can include candidates. Unrelated images require a new photo before the user can save a scan.
-- A provider chosen for one cover also handles its retries. Album insights use the account default.
+- Discover uses the account default for new scans. Retries keep the original provider. Album insights use the account default.
 
 ## Insights
 

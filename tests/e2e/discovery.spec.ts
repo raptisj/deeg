@@ -62,7 +62,17 @@ test("distinct sessions sync history and bookmarks while another account stays i
     await page.goto("/discover");
     await page.getByRole("link", { name: /Night Sky/ }).click();
     const saved = page.waitForResponse((response) => response.url().endsWith(api) && response.request().method() === "POST");
-    await page.getByRole("button", { name: "Bookmark album" }).click();
+    const adding = Promise.withResolvers<void>();
+    await page.route("**/api/bookmarks", async route => {
+      await adding.promise;
+      await route.continue();
+    }, { times: 1 });
+    const bookmark = page.getByRole("button", { name: "Bookmark album" });
+    await bookmark.click();
+    await expect(bookmark).toHaveAttribute("aria-busy", "true");
+    await expect(bookmark.locator("svg.animate-spin")).toBeVisible();
+    await expect(bookmark).toBeDisabled();
+    adding.resolve();
     const response = await saved;
     expect(response.status()).toBe(201);
     expect(response.headers()["cache-control"]).toContain("no-store");
@@ -104,6 +114,57 @@ test("distinct sessions sync history and bookmarks while another account stays i
     expect((await page.request.get("/api/albums/" + albumId)).status()).toBe(404);
     await page.goto("/bookmarks");
     await expect(page.getByText(/Bookmark an album from/)).toBeVisible();
+
+    await test.step("library skeletons distinguish new results, pagination and background refresh", async () => {
+      const item = {
+        id: randomUUID(), albumId: randomUUID(), title: "Night Sky", artist: "Blue Moon",
+        firstReleaseDate: null, timestamp: new Date().toISOString(),
+      };
+      const skeletons = page.locator('main li[aria-hidden="true"]');
+      const album = page.getByRole("link", { name: /Night Sky/ });
+      const more = page.getByRole("button", { name: "Load more" });
+      let gate = Promise.withResolvers<void>();
+      await page.route(url => url.pathname === "/api/bookmarks", async route => {
+        const params = new URL(route.request().url()).searchParams;
+        await gate.promise;
+        if (params.has("q")) return route.fulfill({ status: 503, json: {} });
+        const json = params.has("cursor")
+          ? { items: [], nextCursor: null }
+          : { items: [item], nextCursor: "next" };
+        await route.fulfill({ json });
+      });
+      await page.goto("/bookmarks");
+      await expect(skeletons).toHaveCount(3);
+      await expect(page.getByText("Updating…")).toHaveClass(/sr-only/);
+      gate.resolve();
+      await expect(more).toBeEnabled();
+
+      gate = Promise.withResolvers<void>();
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await expect(more).toBeDisabled();
+      await expect(album).toBeVisible();
+      await expect(skeletons).toHaveCount(0);
+      gate.resolve();
+      await expect(more).toBeEnabled();
+
+      gate = Promise.withResolvers<void>();
+      await more.click();
+      await expect(skeletons).toHaveCount(3);
+      await expect(album).toBeVisible();
+      gate.resolve();
+      await expect(skeletons).toHaveCount(0);
+      await expect(more).toHaveCount(0);
+
+      gate = Promise.withResolvers<void>();
+      await page.getByLabel("Artist or album").fill("Blue");
+      await page.getByRole("button", { name: "Search" }).click();
+      await expect(skeletons).toHaveCount(3);
+      await expect(album).toHaveCount(0);
+      gate.resolve();
+      await expect(page.getByRole("main").getByRole("alert")).toContainText("Couldn’t load your list");
+      await expect(skeletons).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Retry" })).toBeEnabled();
+    });
   } finally {
     await Promise.all([pool.end(), second.close(), foreign.close()]);
   }

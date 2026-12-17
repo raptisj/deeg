@@ -33,11 +33,12 @@ export default async function Discover() {
       <Card className="mt-6 overflow-hidden border-0 bg-accent py-5 md:py-12">
         <CardContent className="flex flex-col items-center justify-between gap-3 text-center md:flex-row md:gap-6 md:px-14 md:text-left">
           <div className="min-w-0 w-full">
-            <h2 className="mx-auto max-w-sm text-2xl font-bold tracking-tight md:mx-0 md:text-3xl lg:text-5xl">
-              What’s behind the cover?
-            </h2>
-            <p className="mx-auto mt-2 max-w-xs md:mx-0 md:mt-4">Photograph a vinyl or CD cover, or choose an image from your gallery.</p>
-            <Scanner limits={limits ? { edge: limits.edge, bytes: limits.bytes } : null} />
+            <Scanner limits={limits ? { edge: limits.edge, bytes: limits.bytes } : null}>
+              <h2 className="mx-auto max-w-sm text-2xl font-bold tracking-tight md:mx-0 md:text-3xl lg:text-5xl">
+                What’s behind the cover?
+              </h2>
+              <p className="mx-auto mt-2 max-w-xs md:mx-0 md:mt-4">Photograph a vinyl or CD cover, or choose an image from your gallery.</p>
+            </Scanner>
           </div>
           <Sleeve />
         </CardContent>

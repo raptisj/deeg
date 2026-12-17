@@ -28,13 +28,7 @@ export function PersonalKeyLink() {
   );
 }
 
-function ResetTime({
-  resetAt,
-  refresh,
-}: {
-  resetAt: string;
-  refresh: () => void;
-}) {
+function useResetMinutes(resetAt: string, refresh: () => void, compact: boolean) {
   const [minutes, setMinutes] = useState<number>();
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
@@ -45,12 +39,20 @@ function ResetTime({
         refresh();
         return;
       }
+      if (compact) {
+        timer = setTimeout(() => refresh(), ms);
+        return;
+      }
       setMinutes(Math.ceil(ms / 60000));
       timer = setTimeout(tick, Math.min(ms, 60000));
     }
     tick();
     return () => clearTimeout(timer);
-  }, [resetAt, refresh]);
+  }, [resetAt, refresh, compact]);
+  return minutes;
+}
+
+function ResetTime({ minutes }: { minutes?: number }) {
 
   if (minutes === 0) return <span>Refreshing today’s allowance…</span>;
   return (
@@ -68,23 +70,26 @@ type Props = {
   canUseKey: boolean;
 };
 
-export function HostedUsage({ usage, refresh, compact, canUseKey }: Props) {
+export function HostedUsage({ usage, refresh, compact = false, canUseKey }: Props) {
   const showByok = useShowByok();
   const { limit, used, hostedAvailable, resetAt } = usage;
+  const minutes = useResetMinutes(resetAt, refresh, compact);
   if (limit === null) return null;
   const left = Math.max(0, limit - used);
   const blocked = left === 0 || !hostedAvailable;
   const low = used > 0 && left <= 2 && !blocked;
 
   function usageMessage() {
+    const remaining = `${left} ${left === 1 ? "scan" : "scans"} left today`;
+    if (compact) {
+      return left > 0 && !hostedAvailable ? "Scanning is temporarily unavailable." : remaining;
+    }
     if (left === 0) return "You’ve reached your daily hosted scan limit.";
     if (!hostedAvailable) {
       return "Hosted AI is temporarily unavailable. Try again after midnight UTC.";
     }
 
-    const remaining = `${left} ${left === 1 ? "scan" : "scans"} left today`;
     if (low) return `Only ${remaining} in your daily allowance.`;
-    if (compact) return `Hosted · ${remaining}`;
     return remaining;
   }
 
@@ -111,9 +116,11 @@ export function HostedUsage({ usage, refresh, compact, canUseKey }: Props) {
       <p role="status" className={low ? "font-bold" : "font-medium"}>
         {usageMessage()}
       </p>
-      <p className="text-muted-foreground">
-        <ResetTime resetAt={resetAt} refresh={refresh} />
-      </p>
+      {!compact && (
+        <p className="text-muted-foreground">
+          <ResetTime minutes={minutes} />
+        </p>
+      )}
       {blocked &&
         showByok &&
         canUseKey &&

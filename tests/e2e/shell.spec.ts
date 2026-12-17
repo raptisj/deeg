@@ -242,12 +242,22 @@ test.describe("verified account", () => {
     await page.keyboard.press("Enter");
     await expect(picker).toHaveText("OpenAI · Hosted");
     await expect(current).toContainText("Google Gemini · Hosted");
+    const saving = Promise.withResolvers<void>();
     await page.route(
       "**/api/settings",
-      (route) => route.fulfill({ status: 503, json: {} }),
+      async (route) => {
+        await saving.promise;
+        await route.fulfill({ status: 503, json: {} });
+      },
       { times: 1 },
     );
+    const size = await save.boundingBox();
     await save.click();
+    await expect(save.locator("svg")).toBeVisible();
+    await expect(save).toBeDisabled();
+    await expect(page.getByText("Updating…")).toHaveClass(/sr-only/);
+    expect((await save.boundingBox())!.width).toBe(size!.width);
+    saving.resolve();
     await expect(page.getByText(/Couldn’t update AI settings/)).toBeVisible();
     await expect(current).toContainText("Google Gemini · Hosted");
     await save.click();
@@ -301,7 +311,7 @@ test.describe("verified account", () => {
       });
       await page.getByLabel("Gallery image").setInputFiles(file);
       await expect(
-        page.getByText(/reached your daily hosted scan limit/),
+        page.getByText("0 scans left today"),
       ).toBeVisible();
       await expect(scan).toBeDisabled();
       if (showByok)
@@ -312,7 +322,7 @@ test.describe("verified account", () => {
       usage.hostedAvailable = false;
       await page.getByLabel("Gallery image").setInputFiles(file);
       await expect(
-        page.getByText(/Hosted AI is temporarily unavailable/),
+        page.getByText(/Scanning is temporarily unavailable/),
       ).toBeVisible();
       await expect(page.locator("main")).not.toContainText(
         /budget|spending limit|daily hosted scan limit|\$/i,
@@ -323,11 +333,11 @@ test.describe("verified account", () => {
       usage.hostedAvailable = true;
       usage.resetAt = new Date(Date.now() + 3000).toISOString();
       await page.getByLabel("Gallery image").setInputFiles(file);
-      await expect(page.getByText(/Only 2 scans left today/)).toBeVisible();
+      await expect(page.getByText("2 scans left today", { exact: true })).toBeVisible();
       await expect(scan).toBeEnabled();
       usage.used = 0;
       usage.resetAt = new Date(Date.now() + 86400000).toISOString();
-      await expect(page.getByText("Hosted · 10 scans left today")).toBeVisible({
+      await expect(page.getByText("10 scans left today", { exact: true })).toBeVisible({
         timeout: 8000,
       });
       await page.route("**/api/scans", (route) =>
@@ -468,8 +478,8 @@ test.describe("verified account", () => {
       }),
     );
     await page.getByLabel("Gallery image").setInputFiles(file);
-    await expect(page.getByRole("radio", { name: "OpenAI" })).toBeChecked();
-    await expect(page.getByRole("radio", { name: "Gemini" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Scan cover" })).toBeEnabled();
+    await expect(page.getByRole("radio")).toHaveCount(0);
     const started = page.waitForResponse((response) =>
       response.url().endsWith("/api/scans"),
     );
@@ -525,7 +535,7 @@ test.describe("verified account", () => {
     ).toBeVisible();
     await page.route("**/api/scans", (route) => {
       const headers = route.request().headers();
-      expect(headers["x-scan-provider"]).toBe("gemini");
+      expect(headers["x-scan-provider"]).toBe("openai");
       expect(headers["x-expected-billing-mode"]).toBe("hosted");
       return route.fulfill({
         json: {
@@ -535,19 +545,19 @@ test.describe("verified account", () => {
           albumId: randomUUID(),
           error: null,
           retry: null,
-          recognitionProvider: "gemini",
+          recognitionProvider: "openai",
         },
       });
     });
     await page.getByLabel("Gallery image").setInputFiles(file);
-    await expect(page.getByText("Hosted · 1 scan left today")).toBeVisible();
-    await expect(page.getByRole("radio", { name: "OpenAI" })).toBeChecked();
-    await page.getByRole("radio", { name: "Gemini" }).check();
+    await expect(page.getByText("1 scan left today", { exact: true })).toBeVisible();
+    await expect(page.getByRole("radio")).toHaveCount(0);
+    await expect(page.getByText(/behind the cover|Photograph a vinyl|AI provider for this|Scanning sends|Resets at midnight|Hosted ·/i)).toHaveCount(0);
     await page.getByRole("button", { name: "Scan cover" }).click();
-    await expect(page.getByText("Cover analysis by Gemini")).toBeVisible();
+    await expect(page.getByText("Cover analysis by OpenAI")).toBeVisible();
     await page.getByRole("button", { name: "Scan another cover" }).click();
     await page.getByLabel("Gallery image").setInputFiles(file);
-    await expect(page.getByRole("radio", { name: "OpenAI" })).toBeChecked();
+    await expect(page.getByRole("button", { name: "Scan cover" })).toBeEnabled();
     const suggestion = {
       ...item,
       musicbrainzId: randomUUID(),
