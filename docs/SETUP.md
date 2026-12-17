@@ -127,6 +127,8 @@ If `AI_CREDENTIALS_ENCRYPTION_KEY` already exists but is empty, remove the blank
 
 ### Personal API keys (BYOK)
 
+Set `SHOW_BYOK=true` and restart the server to show personal key management, provider choices and quota prompts. These are hidden by default. This flag affects the UI only. Existing personal keys and billing selections remain active, and the current billing label stays visible. The credential APIs remain available.
+
 1. The server operator sets `OPENAI_MODEL` or `GEMINI_MODEL` to an approved vision model that supports structured JSON. Use a bare model ID, without a URL or `models/` prefix. Set `AI_REQUEST_TIMEOUT_MS` to the approved positive integer timeout in milliseconds. These settings apply to both billing modes.
 2. Obtain an API key from the [OpenAI project dashboard](https://platform.openai.com/api-keys) or [Google AI Studio](https://aistudio.google.com/apikey). Review the provider’s billing and key permissions. [OpenAI API billing](https://developers.openai.com/api/docs/quickstart) is separate from ChatGPT. Google OAuth credentials do not provide Gemini API access.
 3. Sign in, open [Settings](http://localhost:3000/settings), enter the key under its provider and choose **Validate and save**. The app requests model metadata using that key. This sends a real provider request without generating content. Provider limits and billing terms apply. Check for **Key saved**, then select the **Your key** option for that provider in **Default provider** and click **Save default**.

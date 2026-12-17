@@ -7,6 +7,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError, jsonBody, request } from "@/lib/api";
 import { useRef, useState, type FormEvent } from "react";
+import { useShowByok } from "./byok-visibility";
 import { HostedUsage } from "./hosted-usage";
 import { useRouter } from "next/navigation";
 import { z } from "zod";
@@ -48,6 +49,7 @@ const saved = z.object({
 });
 
 export function AISettings({ providers, settings, usage }: Props) {
+  const showByok = useShowByok();
   const router = useRouter();
   const [draft, setDraft] = useState<string>();
   const choices = providers.flatMap(({ provider, hosted, byok, hasCredential }) =>
@@ -61,7 +63,8 @@ export function AISettings({ providers, settings, usage }: Props) {
   const current = choices.find(({ provider, mode }) =>
     provider === settings.preferredProvider && mode === settings.billingMode,
   );
-  const selected = choices.find(({ value }) => value === draft) ?? current;
+  const visibleChoices = showByok ? choices : choices.filter(({ mode }) => mode === "hosted");
+  const selected = visibleChoices.find(({ value }) => value === (draft ?? current?.value));
   const client = useQueryClient();
   // Never put a personal key in mutation variables or results.
   const secret = useRef<string | null>(null);
@@ -129,16 +132,16 @@ export function AISettings({ providers, settings, usage }: Props) {
               <NativeSelect
                 className="mt-1"
                 value={selected?.value ?? ""}
-                disabled={busy || !choices.length}
+                disabled={busy || !visibleChoices.length}
                 onChange={(event) => {
                   change.reset();
                   setDraft(event.target.value);
                 }}
               >
                 <NativeSelectOption value="" disabled>
-                  {choices.length ? "Choose a provider" : "No providers available"}
+                  {visibleChoices.length ? "Choose a provider" : "No providers available"}
                 </NativeSelectOption>
-                {choices.map(({ value, label }) => (
+                {visibleChoices.map(({ value, label }) => (
                   <NativeSelectOption key={value} value={value}>{label}</NativeSelectOption>
                 ))}
               </NativeSelect>
@@ -162,59 +165,63 @@ export function AISettings({ providers, settings, usage }: Props) {
           )}
         </div>
         <HostedUsage usage={usage} refresh={router.refresh} canUseKey={providers.some(p => p.byok)} />
-        <h3 id="personal-keys" className="scroll-mt-24 font-semibold">Personal API keys</h3>
-        <p className="text-sm text-muted-foreground">
-          Your key is encrypted on the server. Validation asks the provider for
-          model details without generating content. Your provider bills your own
-          key usage. Billing modes never switch automatically.
-        </p>
-        {providers.map(({ provider, hasCredential, byok, hosted }) => (
-          <fieldset
-            key={provider}
-            disabled={busy}
-            className="min-w-0 space-y-3 border-t pt-4"
-          >
-            <legend className="pr-3 font-semibold">{labels[provider]}</legend>
-            <p className="text-sm">
-              {hasCredential ? "Key saved" : "No key saved"}
+        {showByok && (
+          <>
+            <h3 id="personal-keys" className="scroll-mt-24 font-semibold">Personal API keys</h3>
+            <p className="text-sm text-muted-foreground">
+              Your key is encrypted on the server. Validation asks the provider for
+              model details without generating content. Your provider bills your own
+              key usage. Billing modes never switch automatically.
             </p>
-            {byok && (
-              <form
-                onSubmit={(event) => save(event, provider)}
-                className="flex flex-wrap gap-2"
+            {providers.map(({ provider, hasCredential, byok, hosted }) => (
+              <fieldset
+                key={provider}
+                disabled={busy}
+                className="min-w-0 space-y-3 border-t pt-4"
               >
-                <Input
-                  type="password"
-                  autoComplete="off"
-                  name="apiKey"
-                  required
-                  maxLength={2048}
-                  aria-label={labels[provider] + " API key"}
-                  placeholder="API key"
-                  className="min-w-0 flex-auto rounded-lg border p-2"
-                />
-                <Button size="sm">
-                  {hasCredential ? "Replace key" : "Validate and save"}
-                </Button>
-              </form>
+                <legend className="pr-3 font-semibold">{labels[provider]}</legend>
+                <p className="text-sm">
+                  {hasCredential ? "Key saved" : "No key saved"}
+                </p>
+                {byok && (
+                  <form
+                    onSubmit={(event) => save(event, provider)}
+                    className="flex flex-wrap gap-2"
+                  >
+                    <Input
+                      type="password"
+                      autoComplete="off"
+                      name="apiKey"
+                      required
+                      maxLength={2048}
+                      aria-label={labels[provider] + " API key"}
+                      placeholder="API key"
+                      className="min-w-0 flex-auto rounded-lg border p-2"
+                    />
+                    <Button size="sm">
+                      {hasCredential ? "Replace key" : "Validate and save"}
+                    </Button>
+                  </form>
+                )}
+                {!byok && !hosted && (
+                  <p className="text-sm text-muted-foreground">
+                    Unavailable until configured on the server.
+                  </p>
+                )}
+                {hasCredential && (
+                  <Button variant="link" size="auto"
+                    className="py-2 text-sm"
+                    onClick={() => change.mutate({ action: "delete", provider })}
+                  >
+                    Delete key
+                  </Button>
+                )}
+              </fieldset>
+            ))}
+            {change.variables && change.variables.action !== "select" && (
+              <p role="status">{busy ? "Updating…" : notice}</p>
             )}
-            {!byok && !hosted && (
-              <p className="text-sm text-muted-foreground">
-                Unavailable until configured on the server.
-              </p>
-            )}
-            {hasCredential && (
-              <Button variant="link" size="auto"
-                className="py-2 text-sm"
-                onClick={() => change.mutate({ action: "delete", provider })}
-              >
-                Delete key
-              </Button>
-            )}
-          </fieldset>
-        ))}
-        {change.variables && change.variables.action !== "select" && (
-          <p role="status">{busy ? "Updating…" : notice}</p>
+          </>
         )}
       </CardContent>
     </Card>

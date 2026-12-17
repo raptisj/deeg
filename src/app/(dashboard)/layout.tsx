@@ -1,3 +1,4 @@
+import { ByokVisibility } from "@/features/settings/byok-visibility";
 import { DashboardQueries } from "@/components/dashboard-queries";
 import { requireUser } from "@/server/session";
 import { Navigation } from "@/components/navigation";
@@ -18,7 +19,9 @@ export default async function Dashboard({
         id="main"
         className="mx-auto max-w-6xl px-5 pt-7 pb-36 sm:px-10 md:py-12"
       >
-        <DashboardQueries key={owner.id}>{children}</DashboardQueries>
+        <DashboardQueries key={owner.id}>
+          <ByokVisibility show={process.env.SHOW_BYOK === "true"}>{children}</ByokVisibility>
+        </DashboardQueries>
       </main>
     </>
   );

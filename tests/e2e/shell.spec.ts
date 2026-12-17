@@ -107,7 +107,13 @@ test.describe("verified account", () => {
     const request = page.request;
     await expect(page.getByText("To do: Verify your email")).toHaveCount(0);
     await expect(page.getByText("No provider selected.")).toBeVisible();
-    await expect(page.getByLabel("OpenAI API key")).toHaveAttribute("type", "password");
+    const showByok = process.env.SHOW_BYOK === "true";
+    if (showByok) {
+      await expect(page.getByLabel("OpenAI API key")).toHaveAttribute("type", "password");
+    } else {
+      await expect(page.locator("#personal-keys, input[name=apiKey]")).toHaveCount(0);
+      await expect(page.locator("main")).not.toContainText(/personal API keys|key saved/i);
+    }
     expect((await request.patch("/api/settings", { data, headers: { origin: "https://example.invalid" } })).status()).toBe(403);
     expect((await request.patch("/api/settings", { data: { ...data, userId: "other" }, headers })).status()).toBe(400);
     expect((await request.patch("/api/settings", { data: { ...data, billingMode: "byok" }, headers })).status()).toBe(409);
@@ -165,7 +171,8 @@ test.describe("verified account", () => {
       await page.getByLabel("Gallery image").setInputFiles(file);
       await expect(page.getByText(/reached your daily hosted scan limit/)).toBeVisible();
       await expect(scan).toBeDisabled();
-      await expect(key).toHaveAttribute("href", "/settings#personal-keys");
+      if (showByok) await expect(key).toHaveAttribute("href", "/settings#personal-keys");
+      else await expect(key).toHaveCount(0);
       await page.getByRole("button", { name: "Discard cover" }).click();
       usage.used = 8;
       usage.hostedAvailable = false;
@@ -173,7 +180,7 @@ test.describe("verified account", () => {
       await expect(page.getByText(/Hosted AI is temporarily unavailable/)).toBeVisible();
       await expect(page.locator("main")).not.toContainText(/budget|spending limit|daily hosted scan limit|\$/i);
       await expect(scan).toBeDisabled();
-      await expect(key).toBeVisible();
+      await expect(key).toBeVisible({ visible: showByok });
       await page.getByRole("button", { name: "Discard cover" }).click();
       usage.hostedAvailable = true;
       usage.resetAt = new Date(Date.now() + 3000).toISOString();
@@ -189,7 +196,7 @@ test.describe("verified account", () => {
           message: "Hosted AI is temporarily unavailable. Try again after midnight UTC.", retryable: false },
       } }));
       await scan.click();
-      await expect(key).toBeVisible();
+      await expect(key).toBeVisible({ visible: showByok });
       await expect(page.getByRole("button", { name: /Retry recognition/ })).toHaveCount(0);
       await expect(page.getByLabel("Search by artist or album")).toBeVisible();
     });

@@ -1,5 +1,6 @@
 "use client";
 
+import { useShowByok } from "./byok-visibility";
 import { Progress } from "@/components/ui/progress";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -12,6 +13,7 @@ export function isHostedLimit(code?: string) {
 }
 
 export function PersonalKeyLink() {
+  if (!useShowByok()) return null;
   return (
     <Link href="/settings#personal-keys" className="block text-sm font-semibold underline">
       Use your own API key in Settings
@@ -49,6 +51,7 @@ type Props = {
 };
 
 export function HostedUsage({ usage, refresh, compact, canUseKey }: Props) {
+  const showByok = useShowByok();
   const { limit, used, hostedAvailable, resetAt } = usage;
   if (limit === null) return null;
   const left = Math.max(0, limit - used);
@@ -76,7 +79,7 @@ export function HostedUsage({ usage, refresh, compact, canUseKey }: Props) {
       <p className="text-muted-foreground">
         <ResetTime resetAt={resetAt} refresh={refresh} />
       </p>
-      {blocked && canUseKey && (compact ? <PersonalKeyLink /> :
+      {blocked && showByok && canUseKey && (compact ? <PersonalKeyLink /> :
         <p>Save a personal API key below, then select “Your key” as your default.</p>)}
     </div>
   );
