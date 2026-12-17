@@ -4,10 +4,10 @@ import { rootCertificates } from "node:tls";
 import { productionConnection } from "../scripts/production-db.mjs";
 
 const mocks = vi.hoisted(() => ({
-  execFileSync: vi.fn(), read: vi.fn(), answer: vi.fn(), migrate: vi.fn(), query: vi.fn(),
+  spawnSync: vi.fn(), execFileSync: vi.fn(), read: vi.fn(), answer: vi.fn(), migrate: vi.fn(), query: vi.fn(),
 }));
 vi.mock("node:child_process", async importOriginal => ({
-  ...await importOriginal<typeof import("node:child_process")>(), execFileSync: mocks.execFileSync,
+  ...await importOriginal<typeof import("node:child_process")>(), execFileSync: mocks.execFileSync, spawnSync: mocks.spawnSync,
 }));
 vi.mock("node:fs", async importOriginal => ({
   ...await importOriginal<typeof import("node:fs")>(), readFileSync: mocks.read,
@@ -137,4 +137,58 @@ test.each(["::1", "invalid response", null])("IPv4 failure does not block status
   expect(console.warn).toHaveBeenCalledWith("Public IPv4 lookup failed. Continuing with migration status.");
   expect(mocks.query).toHaveBeenCalledWith(expect.stringContaining("READ ONLY"));
   expect(process.exitCode).toBe(0);
+});
+
+test.each([0, 2])("production psql isolates the reader and removes its passfile on exit %i", async status => {
+  const fs = await vi.importActual<typeof import("node:fs")>("node:fs");
+  process.argv = [process.execPath, "scripts/production-psql.mjs"];
+  mocks.execFileSync.mockReturnValueOnce("192.0.2.7\n").mockReturnValueOnce("fixture:secret\\value\n");
+  let file = "";
+  let contents = "";
+  let mode = 0;
+  mocks.spawnSync.mockImplementation((_command, _args, { env }) => {
+    file = env.PGPASSFILE;
+    contents = fs.readFileSync(file, "utf8");
+    mode = fs.statSync(file).mode & 0o777;
+    return { status };
+  });
+  vi.stubEnv("PGHOSTADDR", "127.0.0.1");
+  vi.stubEnv("PGPASSWORD", "other-secret");
+  try {
+    await import("../scripts/production-psql.mjs");
+  } finally {
+    vi.unstubAllEnvs();
+  }
+  expect(process.exitCode).toBe(status);
+  expect(console.log).toHaveBeenCalledWith(expect.stringContaining("Network Access"), "192.0.2.7");
+  expect(mocks.execFileSync).toHaveBeenCalledWith("/usr/bin/security", [
+    "find-generic-password", "-s", "deeg.production.readonly", "-a", "deeg_readonly", "-w",
+  ], expect.anything());
+  expect(mocks.spawnSync).toHaveBeenCalledWith("psql", expect.arrayContaining([
+    "-X", "-w", host, "25060", "deeg", "deeg_readonly", "HISTFILE=/dev/null",
+  ]), expect.objectContaining({ stdio: "inherit", env: expect.objectContaining({
+    PGSSLMODE: "verify-full", PGSSLROOTCERT: expect.stringMatching(/production-ca\.crt$/),
+    PGOPTIONS: expect.stringContaining("default_transaction_read_only=on"),
+  }) }));
+  expect(JSON.stringify(mocks.spawnSync.mock.calls)).not.toMatch(/fixture|other-secret|PGHOSTADDR/);
+  expect(contents).toBe(`${host}:25060:deeg:deeg_readonly:fixture\\:secret\\\\value\n`);
+  expect(mode).toBe(0o600);
+  expect(fs.existsSync(file)).toBe(false);
+});
+
+test("production psql rejects role overrides before reading Keychain", async () => {
+  process.argv = [process.execPath, "scripts/production-psql.mjs", "-U", "doadmin"];
+  await import("../scripts/production-psql.mjs");
+  expect(process.exitCode).toBe(1);
+  expect(mocks.execFileSync).not.toHaveBeenCalled();
+  expect(mocks.spawnSync).not.toHaveBeenCalled();
+});
+
+test("production psql never falls back when Keychain access fails", async () => {
+  process.argv = [process.execPath, "scripts/production-psql.mjs"];
+  mocks.execFileSync.mockReturnValueOnce("192.0.2.7\n").mockImplementation(() => { throw new Error("fixture-secret"); });
+  await import("../scripts/production-psql.mjs");
+  expect(process.exitCode).toBe(1);
+  expect(mocks.spawnSync).not.toHaveBeenCalled();
+  expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain("fixture-secret");
 });

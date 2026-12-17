@@ -68,6 +68,7 @@ Keep Compose running for integration and browser tests. Each suite creates and r
 - [Product requirements](docs/PRD.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Database](docs/DATABASE.md)
+- [Read-only production queries with `pnpm db:prod:psql`](docs/production-queries.md)
 - [API](docs/API.md)
 - [Metadata and licensing](docs/METADATA.md)
 - [AI and similarity](docs/AI.md)

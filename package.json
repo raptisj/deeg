@@ -20,6 +20,7 @@
     "db:migrate:status": "node scripts/migrate.mjs --status",
     "db:migrate:prod": "node scripts/migrate.mjs --production",
     "db:migrate:prod:status": "node scripts/migrate.mjs --production --status",
+    "db:prod:psql": "node scripts/production-psql.mjs",
     "db:studio": "drizzle-kit studio",
     "db:psql": "docker compose --env-file .env.local exec db psql -U deeg -d deeg",
     "test:integration": "node scripts/test-db.mjs integration"

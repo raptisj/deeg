@@ -10,7 +10,7 @@ export const productionHost = z.string().regex(/^deeg-db-do-user-\d+-\d+\.[a-z0-
 const user = "deeg_migrator";
 const database = "deeg";
 
-export function printPublicIPv4() {
+export function printPublicIPv4(operation = "migration status") {
   try {
     const output = execFileSync("/usr/bin/curl", [
       "-q", "-4", "-fsS", "--max-time", "8", "https://api.ipify.org",
@@ -18,22 +18,32 @@ export function printPublicIPv4() {
     const ip = z.ipv4().parse(output.trim());
     console.log("Public IPv4 for deeg-db → Network Access:", ip);
   } catch {
-    console.warn("Public IPv4 lookup failed. Continuing with migration status.");
+    console.warn(`Public IPv4 lookup failed. Continuing with ${operation}.`);
   }
 }
 
-export function productionConnection() {
+export function productionTarget() {
   if (process.platform !== "darwin") throw new Error("macOS required");
   const directory = join(homedir(), ".config", "deeg");
   const host = productionHost.parse(readFileSync(join(directory, "production-host"), "utf8").trim());
-  const ca = readFileSync(join(directory, "production-ca.crt"), "utf8");
+  const caPath = join(directory, "production-ca.crt");
+  const ca = readFileSync(caPath, "utf8");
   if (!new X509Certificate(ca).ca) throw new Error("Invalid CA");
+  return { host, port: 25060, database, ca, caPath };
+}
+
+export function keychainPassword(service, account) {
   const password = execFileSync("/usr/bin/security", [
-    "find-generic-password", "-s", "deeg.production.migrations", "-a", user, "-w",
+    "find-generic-password", "-s", service, "-a", account, "-w",
   ], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).replace(/\n$/, "");
   if (!password || /[\r\n\0]|^postgres(ql)?:/i.test(password)) throw new Error("Invalid password");
+  return password;
+}
+
+export function productionConnection() {
+  const { host, port, ca } = productionTarget();
   return {
-    host, port: 25060, database, user, password,
+    host, port, database, user, password: keychainPassword("deeg.production.migrations", user),
     ssl: { ca, rejectUnauthorized: true }, connectionTimeoutMillis: 15000,
   };
 }
