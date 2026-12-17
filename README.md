@@ -45,7 +45,7 @@ docker compose --env-file .env.local exec -T db psql -U deeg -d deeg -c 'SELECT 
 docker compose --env-file .env.local stop db
 ```
 
-Migrations are checked in. For schema changes see [database workflow](docs/DATABASE.md).
+Migrations are checked in. For schema changes see [migration guide](docs/guides/database-migrations.md#local-workflow).
 
 ### Checks
 

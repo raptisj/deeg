@@ -349,7 +349,7 @@ Install Chromium once per required browser version. Rebuild before browser tests
 | `pnpm auth:generate` | Regenerate the Better Auth schema only after relevant model changes. This overwrites the generated file. |
 | `pnpm db:generate --name descriptive_name` | Generate a migration after changing the schema. Review its SQL before applying. |
 
-See the [database workflow](DATABASE.md) before changing schemas. Routine startup requires no code generation.
+See the [migration guide](guides/database-migrations.md#local-workflow) before changing schemas. Routine startup requires no code generation.
 
 ## Troubleshooting
 

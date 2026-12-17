@@ -23,7 +23,9 @@ pnpm db:migrate:status
 
 Local commands use the Compose database `deeg` on 127.0.0.1 port 5433. Exported values override missing defaults loaded from ignored `.env.local`. Check the [target](../SETUP.md#first-setup) first. Use a PostgreSQL URL with a username, encoded password and database. Leave query parameters off locally. Run `pnpm db:studio` for [Drizzle Studio](https://orm.drizzle.team/docs/drizzle-kit-studio) against the default Compose URL only. It can edit data. Keep it on loopback and stop with Ctrl+C.
 
-After editing `src/db/schema`, run `pnpm db:generate --name descriptive_name` and `pnpm exec drizzle-kit check`. Generation is offline. Follow the [auth schema procedure](../DATABASE.md#phase-2-migration-workflow) for Better Auth. Review SQL, locks, constraints, data transformations and snapshots. Include new SQL and all corresponding `drizzle/meta` changes in version control together with schema changes. Preserve existing files byte for byte. Resolve conflicting unpublished branches before release. Never rewrite applied migrations. Run `pnpm test:integration` with Compose up and rehearse the exact release on a representative isolated upgrade fixture. Apply reviewed changes with `pnpm db:migrate`.
+For Better Auth schema changes, align [the generator configuration](../../scripts/auth-schema.ts) with the runtime settings. Run `pnpm auth:generate` and review the diff in [auth.ts](../../src/db/schema/auth.ts) before generating a migration.
+
+After editing `src/db/schema`, run `pnpm db:generate --name descriptive_name` and `pnpm exec drizzle-kit check`. Generation is offline. Review SQL, locks, constraints, data transformations and snapshots. Include new SQL and all corresponding `drizzle/meta` changes in version control together with schema changes. Preserve existing files byte for byte. Resolve conflicting unpublished branches before release. Never rewrite applied migrations. Run `pnpm test:integration` with Compose up and rehearse the exact release on a representative isolated upgrade fixture. Apply reviewed changes with `pnpm db:migrate`.
 
 ## Execution and history
 
