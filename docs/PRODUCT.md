@@ -9,7 +9,8 @@
 ## Discover
 
 - Photograph a record or CD cover, or choose an image. Preview it, then discard it or scan it. You can switch providers for this cover without changing your default.
-- A clear, verified match saves automatically. Otherwise, choose a suggested match, search by artist or album, or retry. Deeg keeps no cover photo.
+- A clear, verified match saves automatically. For ambiguous matches, choose a suggestion or search by artist or album. Deeg keeps no cover photo.
+- If the photo appears unrelated to an album, take another photo or choose a different image. If the cover is unclear or unrecognized, you can also search manually.
 - Open the matched album or revisit your three most recent scans.
 
 ## Album details

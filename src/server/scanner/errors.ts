@@ -9,6 +9,7 @@ const errors = {
   TOO_LARGE: [413, "This image exceeds the size or pixel limit."],
   NOT_FOUND: [404, "Scan not found."],
   CONFLICT: [409, "This scan has changed. Check its current status."],
+  NOT_A_COVER: [400, "Take a new photo of an album cover."],
   INVALID_CHOICE: [400, "Choose a result from this scan or search again."],
   RATE_LIMIT: [429, "Too many scan requests. Please wait a minute."],
   DISABLED: [503, "Scanning limits are not configured."],

@@ -166,7 +166,7 @@ export function albumScenarios(db: NodePgDatabase) {
     await ai.configure({ preferredProvider: "openai", billingMode: "hosted" });
     const service = albumService(db, owner, limits, () => client);
     client.identifyAlbum.mockResolvedValueOnce({
-      ...output, data: { candidates: [] }, promptVersion: "identify_v1",
+      ...output, data: { coverIssue: "unrecognized", candidates: [] }, promptVersion: "identify_v2",
     });
     const hosted = aiService(db, owner, limits, () => client);
     await hosted.execute({ operation: "identify", requestId: randomUUID(), scanId,

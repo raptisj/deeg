@@ -1,16 +1,18 @@
 import { z } from "zod";
 import type { Provider } from "../../lib/ai-settings";
+import { coverIssue } from "../../lib/scans";
 import { insights } from "../../lib/insights";
 import { date, text } from "../../lib/metadata";
 import type { Usage } from "./errors";
 
 const label = z.string().min(1).max(200);
 export const identification = z.strictObject({
+  coverIssue: coverIssue.nullable(),
   candidates: z.array(z.strictObject({
     artist: label, title: label, year: z.int().min(1000).max(9999).nullable(),
     confidence: z.enum(["low", "medium", "high"]),
   })).max(5),
-});
+}).refine(({ coverIssue, candidates }) => (coverIssue === null) === (candidates.length > 0));
 export const verifiedAlbum = z.strictObject({
   musicbrainzReleaseGroupId: z.uuid(), artist: text, title: text,
   firstReleaseDate: date.nullable(),

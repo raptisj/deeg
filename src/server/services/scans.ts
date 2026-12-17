@@ -82,6 +82,7 @@ export function scanService(db: NodePgDatabase, owner: { id: string }, ai: AI, m
   }
 
   async function identify(row: Attempt, image: ImageInput, deadline: number) {
+    let issue: Attempt["coverIssue"];
     let hints: Attempt["hints"];
     let recognitionProvider: Attempt["recognitionProvider"];
     try {
@@ -90,6 +91,7 @@ export function scanService(db: NodePgDatabase, owner: { id: string }, ai: AI, m
       }, deadline));
       const output = identification.safeParse(result.data);
       if (!output.success) throw new AIError("INVALID_RESPONSE");
+      issue = output.data.coverIssue ?? undefined;
       hints = output.data.candidates;
       recognitionProvider = result.provider;
     } catch (error) {
@@ -97,7 +99,7 @@ export function scanService(db: NodePgDatabase, owner: { id: string }, ai: AI, m
     } finally {
       image.bytes.fill(0);
     }
-    if (!hints.length) return repo.move(row, "needs_confirmation", { recognitionProvider });
+    if (issue) return repo.move(row, "needs_confirmation", { recognitionProvider, coverIssue: issue });
     return search(await repo.move(row, "verifying", { hints, deadline, recognitionProvider }), deadline);
   }
 
@@ -115,6 +117,7 @@ export function scanService(db: NodePgDatabase, owner: { id: string }, ai: AI, m
       if (!choice) throw new ScanError("INVALID_INPUT");
       if (row.status === "completed" && row.selected?.musicbrainzId === choice.musicbrainzId) return row;
       if (row.status !== "needs_confirmation" && row.status !== "failed") throw new ScanError("CONFLICT");
+      if (row.coverIssue === "not_a_cover") throw new ScanError("NOT_A_COVER");
       const query = choice.query;
       const matches = query ? await bounded(deadline, () => metadata.search(owner, { q: query })) : row.matches;
       const selected = matches.find((item) => item.musicbrainzId === choice.musicbrainzId);

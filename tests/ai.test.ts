@@ -60,13 +60,13 @@ for (const name of provider.options) {
   test(name + " SDK sends structured inputs and returns provenance and usage", async () => {
     const fetch = vi.fn()
       .mockResolvedValueOnce(Response.json(isOpenAI ? { id: "fixture" } : { name: "models/fixture" }))
-      .mockResolvedValueOnce(output('{"candidates":[]}'))
+      .mockResolvedValueOnce(output('{"coverIssue":"unrecognized","candidates":[]}'))
       .mockResolvedValueOnce(output(JSON.stringify(insights)));
     vi.stubGlobal("fetch", fetch);
     const adapter = client();
     expect(await adapter.validateCredentials()).toBe(true);
     expect(await adapter.identifyAlbum(image)).toMatchObject({
-      data: { candidates: [] }, provider: name, model: "fixture", promptVersion: "identify_v1",
+      data: { coverIssue: "unrecognized", candidates: [] }, provider: name, model: "fixture", promptVersion: "identify_v2",
       usage: { inputTokens: 7, outputTokens: 2 },
     });
     expect((await adapter.enrichAlbum(album)).data).toEqual(insights);
@@ -77,11 +77,24 @@ for (const name of provider.options) {
     else expect(body.generationConfig.responseMimeType).toBe("application/json");
   });
 
+  test(name + " validates cover issues against the candidate list", async () => {
+    const match = { artist: "Example", title: "Test", year: null, confidence: "low" };
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    for (const coverIssue of ["not_a_cover", "unclear", "unrecognized", null]) {
+      const data = { coverIssue, candidates: coverIssue ? [] : [match] };
+      fetch.mockResolvedValueOnce(output(JSON.stringify(data)));
+      expect((await client().identifyAlbum(image)).data).toEqual(data);
+      fetch.mockResolvedValueOnce(output(JSON.stringify({ coverIssue, candidates: coverIssue ? [match] : [] })));
+      await expect(client().identifyAlbum(image)).rejects.toMatchObject({ code: "INVALID_RESPONSE" });
+    }
+  });
+
   test(name + " rejects malformed, oversized, invented fields and refusals", async () => {
     vi.stubGlobal("fetch", vi.fn()
       .mockResolvedValueOnce(output("not json"))
-      .mockResolvedValueOnce(output(" ".repeat(17000) + '{"candidates":[]}'))
-      .mockResolvedValueOnce(output('{"candidates":[],"verified":true}'))
+      .mockResolvedValueOnce(output(" ".repeat(17000) + '{"coverIssue":"unrecognized","candidates":[]}'))
+      .mockResolvedValueOnce(output('{"coverIssue":"unrecognized","candidates":[],"verified":true}'))
       .mockResolvedValueOnce(output("sensitive content", true)));
     const adapter = client();
     for (let i = 0; i < 3; i++) {

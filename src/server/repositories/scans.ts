@@ -6,6 +6,7 @@ import { z } from "zod";
 import { scans } from "../../db/schema/app";
 import { provider } from "../../lib/ai-settings";
 import {
+  coverIssue,
   problem,
   scanChoice,
   scanView,
@@ -19,6 +20,7 @@ import { ownedBy } from "./ownership";
 const progress = z.object({
   revision: z.uuid(),
   choice: scanChoice.optional(),
+  coverIssue: coverIssue.optional(),
   recognitionProvider: provider.optional(),
   hints: identification.shape.candidates.default([]),
   matches: z.array(candidate).max(50).default([]),
@@ -53,6 +55,7 @@ export function view(row: Attempt) {
     revision: row.revision,
     albumId: row.albumId,
     recognitionProvider: row.recognitionProvider,
+    coverIssue: row.coverIssue,
     candidates: row.matches,
     verified: row.albumId ? row.selected : null,
     error: row.failure?.error ?? null,

@@ -6,7 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Plus, X } from "lucide-react";
+import { Plus } from "lucide-react";
+import { InsightTag } from "./insight-tag";
 import { request } from "@/lib/api";
 import { editInput, suggestions, type InsightContent, type Interpretation } from "@/lib/insights";
 
@@ -83,11 +84,10 @@ export function InsightEditor({ formId, data, busy, setError, onSave }: {
               <legend className="mb-2 font-semibold">{label}</legend>
               <div className="flex flex-wrap gap-2">
                 {values[field].map(tag => (
-                  <Button variant="plain" size="auto" type="button" key={tag} aria-label={`Remove ${tag} from ${label}`}
-                    className="inline-flex min-h-10 max-w-full items-center gap-2 rounded-xl bg-background px-3 text-left text-sm hover:underline"
-                    onClick={() => setValues({ ...values, [field]: values[field].filter(t => t !== tag) })}>
-                    <span className="min-w-0 wrap-anywhere">{tag}</span><X size={15} className="shrink-0" aria-hidden />
-                  </Button>
+                  <InsightTag key={tag} tag={tag} remove={{
+                    group: label,
+                    onClick: () => setValues({ ...values, [field]: values[field].filter(t => t !== tag) }),
+                  }} />
                 ))}
               </div>
               {full ? <p className="text-sm">12 tags added. Remove one to add another.</p> : (

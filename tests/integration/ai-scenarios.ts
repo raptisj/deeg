@@ -14,12 +14,12 @@ export function aiScenarios(db: NodePgDatabase, identity: () => Promise<{ id: st
   const hosted = { ...own, billingMode: "hosted" };
   const credential = { provider: "openai", apiKey: randomUUID() };
   const success = {
-    provider: "openai", model: "test-model", promptVersion: "identify_v1",
-    data: { candidates: [] }, usage: { inputTokens: 7, outputTokens: 3 },
+    provider: "openai", model: "test-model", promptVersion: "identify_v2",
+    data: { coverIssue: "unrecognized", candidates: [] }, usage: { inputTokens: 7, outputTokens: 3 },
   } as const;
   const mock = () => ({
     validateCredentials: vi.fn<AIProvider["validateCredentials"]>().mockResolvedValue(true),
-    identifyAlbum: vi.fn<AIProvider["identifyAlbum"]>().mockResolvedValue({ ...success, data: { candidates: [] } }),
+    identifyAlbum: vi.fn<AIProvider["identifyAlbum"]>().mockResolvedValue({ ...success, data: { coverIssue: "unrecognized", candidates: [] } }),
     enrichAlbum: vi.fn<AIProvider["enrichAlbum"]>(),
   });
   async function task(owner: { id: string }) {
@@ -85,7 +85,7 @@ export function aiScenarios(db: NodePgDatabase, identity: () => Promise<{ id: st
       const c = await identity();
       const client = mock();
       client.identifyAlbum.mockResolvedValueOnce({
-        ...success, data: { candidates: [] }, usage: { ...success.usage, estimatedCost: "0.000002" },
+        ...success, data: { coverIssue: "unrecognized", candidates: [] }, usage: { ...success.usage, estimatedCost: "0.000002" },
       });
       const both = { ...config, gemini: { model: "test-gemini", key: "test-only" } };
       const services = [a, b, c].map((owner) => aiService(db, owner, both, () => client));

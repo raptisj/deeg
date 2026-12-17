@@ -22,7 +22,7 @@ export function scanScenarios(db: NodePgDatabase) {
     const owner = { id: randomUUID() };
     await db.insert(user).values({ ...owner, name: "Test", email: owner.id + "@example.com" });
     const match = { artist: hint.artist, title: hint.title, musicbrainzId: randomUUID(), firstReleaseDate: "2001" };
-    const execute = vi.fn().mockResolvedValue({ data: { candidates: [hint] } });
+    const execute = vi.fn().mockResolvedValue({ data: { coverIssue: null, candidates: [hint] } });
     const search = vi.fn().mockResolvedValue([match]);
     const lookup = vi.fn().mockResolvedValue(match);
     const metadata = metadataService(metadataRepository(db), { search, lookup }, 0);
@@ -33,8 +33,8 @@ export function scanScenarios(db: NodePgDatabase) {
   test("a real BYOK reservation records identification exactly once with no enrichment", async () => {
     const { owner, metadata } = await setup();
     const identifyAlbum = vi.fn().mockResolvedValue({
-      data: { candidates: [hint] }, provider: "openai", model: "fixture",
-      promptVersion: "identify_v1", usage: { inputTokens: 7, outputTokens: 5 },
+      data: { coverIssue: null, candidates: [hint] }, provider: "openai", model: "fixture",
+      promptVersion: "identify_v2", usage: { inputTokens: 7, outputTokens: 5 },
     });
     const enrichAlbum = vi.fn();
     const ai = aiService(db, owner, readAIConfig(process.env), () => ({
@@ -57,7 +57,7 @@ export function scanScenarios(db: NodePgDatabase) {
     const { owner, metadata } = await setup();
     const config = readAIConfig({ ...process.env, GEMINI_MODEL: "test-gemini", GEMINI_API_KEY: "test-only" });
     const identifyAlbum = vi.fn().mockRejectedValueOnce(new AIError("TIMEOUT")).mockResolvedValue({
-      data: { candidates: [hint] }, provider: "gemini", model: "test-gemini", usage: {},
+      data: { coverIssue: null, candidates: [hint] }, provider: "gemini", model: "test-gemini", usage: {},
     });
     const ai = aiService(db, owner, config, () => ({
       validateCredentials: async () => true, identifyAlbum, enrichAlbum: vi.fn(),
@@ -108,7 +108,7 @@ export function scanScenarios(db: NodePgDatabase) {
 
   test("uncertain or conflicting suggestions require a real selection and enforce owner isolation", async () => {
     const { service, execute, match, lookup } = await setup();
-    execute.mockResolvedValueOnce({ data: { candidates: [{ ...hint, confidence: "low" }] } });
+    execute.mockResolvedValueOnce({ data: { coverIssue: null, candidates: [{ ...hint, confidence: "low" }] } });
     const { row } = await service.start(randomUUID(), image(), deadline());
     expect(row.status).toBe("needs_confirmation");
     expect(lookup).not.toHaveBeenCalled();
@@ -125,11 +125,27 @@ export function scanScenarios(db: NodePgDatabase) {
     expect(lookup).toHaveBeenCalledTimes(1);
   });
 
-  test("unknown cover supports manual correction and independently checks the manual MBID", async () => {
+  test("a non-cover cannot be confirmed even with a manual query", async () => {
+    const { service, execute, match, search, lookup } = await setup();
+    execute.mockResolvedValueOnce({ data: { coverIssue: "not_a_cover", candidates: [] } });
+    const key = randomUUID();
+    const { row } = await service.start(key, image(), deadline());
+    expect(view(await service.read(row.id))).toMatchObject({ coverIssue: "not_a_cover", retry: null });
+    expect((await service.start(key, image(), deadline())).row).toEqual(row);
+    for (const query of [undefined, "Test"]) {
+      await expect(service.confirm(row.id, { query, musicbrainzId: match.musicbrainzId }, deadline()))
+        .rejects.toMatchObject({ code: "NOT_A_COVER" });
+    }
+    expect(search).not.toHaveBeenCalled();
+    expect(lookup).not.toHaveBeenCalled();
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
+
+  test.each(["unclear", "unrecognized"])("%s cover supports verified manual correction", async (coverIssue) => {
     const { service, execute, match } = await setup();
-    execute.mockResolvedValueOnce({ data: { candidates: [] } });
+    execute.mockResolvedValueOnce({ data: { coverIssue, candidates: [] } });
     const { row } = await service.start(randomUUID(), image(), deadline());
-    expect(view(row)).toMatchObject({ status: "needs_confirmation", candidates: [] });
+    expect(view(row)).toMatchObject({ status: "needs_confirmation", coverIssue, candidates: [] });
     const query = "Test";
     await expect(service.confirm(row.id, { query, musicbrainzId: randomUUID() }, deadline())).rejects.toMatchObject({ status: 400 });
     const done = await service.confirm(row.id, { query, musicbrainzId: match.musicbrainzId }, deadline());
@@ -173,7 +189,7 @@ export function scanScenarios(db: NodePgDatabase) {
 
   test("malformed results and timeouts cannot write an album or raw failure details", async () => {
     const { service, execute, lookup } = await setup();
-    execute.mockResolvedValueOnce({ data: { candidates: [{ ...hint, raw: "sensitive" }] } });
+    execute.mockResolvedValueOnce({ data: { coverIssue: null, candidates: [{ ...hint, raw: "sensitive" }] } });
     const { row } = await service.start(randomUUID(), image(), deadline());
     expect(row.status).toBe("failed");
     expect(JSON.stringify(row)).not.toContain("sensitive");

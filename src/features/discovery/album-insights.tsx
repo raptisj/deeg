@@ -29,36 +29,28 @@ import { ApiError, jsonBody, request } from "@/lib/api";
 
 import { isHostedLimit, PersonalKeyLink } from "../settings/hosted-usage";
 import { groups, InsightEditor } from "./insight-editor";
+import { InsightTag } from "./insight-tag";
 
 function InsightDisplay({ data }: { data: InsightContent }) {
   return (
     <>
       <p className="text-lg leading-snug">{data.summary}</p>
-      <dl className="mt-2 flex flex-wrap gap-2">
+      <dl className="mt-4 space-y-4">
         {groups.map(([field, label]) => {
           if (!data[field].length) return null;
-          const showLabel =
-            field === "instrumentation" || field === "characteristics";
           return (
-            <div key={field} className={showLabel ? "mt-2 w-full" : ""}>
-              <dt className={showLabel ? "mb-1.5 font-semibold" : "sr-only"}>
-                {label}
-              </dt>
+            <div key={field}>
+              <dt className="mb-1.5 font-semibold">{label}</dt>
               <dd className="flex flex-wrap gap-2">
                 {Array.from(new Set(data[field])).map((tag) => (
-                  <span
-                    className="max-w-full rounded-full bg-black/5 px-3.5 py-2 text-sm font-semibold first-letter:uppercase"
-                    key={tag}
-                  >
-                    {tag}
-                  </span>
+                  <InsightTag key={tag} tag={tag} />
                 ))}
               </dd>
             </div>
           );
         })}
         {data.context && (
-          <div className="mt-2 w-full">
+          <div>
             <dt className="font-semibold">Context</dt>
             <dd>{data.context}</dd>
           </div>

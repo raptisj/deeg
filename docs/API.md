@@ -13,7 +13,7 @@ Responses include `X-Request-Id`. Errors return `{error: {code, message, retryab
 | `POST /scans/:id/confirm` | Send `{musicbrainzId}` for a suggested match. Include `query` for a manual search result. |
 | `POST /scans/:id/retry` | Set `Idempotency-Key` to the failed scan’s current `revision`. Send multipart `image` for an image retry or no body for metadata. |
 
-For a one-cover override, send both `X-Scan-Provider` and `X-Expected-Billing-Mode` on creation only. Otherwise omit both. A successful `needs_confirmation` response can have no candidates.
+For a one-cover override, send both `X-Scan-Provider` and `X-Expected-Billing-Mode` on creation only. Otherwise omit both. A successful `needs_confirmation` response can have no candidates. An optional `coverIssue` explains why. For `unclear` or `unrecognized`, manual confirmation is available. For `not_a_cover`, confirmation returns 400 `NOT_A_COVER`. Start a new scan with a different image and a fresh key.
 
 ## Albums and insights
 

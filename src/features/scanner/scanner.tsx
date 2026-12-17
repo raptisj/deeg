@@ -237,6 +237,8 @@ export function Scanner({ limits }: Props) {
     scan?.status === "identifying" || scan?.status === "verifying";
   const results = searchResults.data?.candidates ?? scan?.candidates ?? [];
   const showSuggestions = !query && results.length > 0;
+  const issue = scan?.coverIssue;
+  const retake = !!issue && !query;
   const searchForm = (
     <form onSubmit={search} className="flex flex-wrap gap-2">
       <Input
@@ -265,9 +267,18 @@ export function Scanner({ limits }: Props) {
       {!limits ? (
         <p>Cover scanning is unavailable until image limits are configured.</p>
       ) : (
-        !scan &&
+        (!scan || retake) &&
         !preview && (
           <div className="flex flex-wrap justify-center gap-3 md:justify-start">
+            {issue && (
+              <p className="w-full" role="status">
+                {issue === "not_a_cover"
+                  ? "This doesn’t look like an album cover. Photograph the front of a record or CD."
+                  : issue === "unclear"
+                    ? "We couldn’t see the cover clearly. Fit the whole cover in the frame and avoid glare, or search by artist or album."
+                    : "We couldn’t identify this album. Try another photo or search by artist or album."}
+              </p>
+            )}
             <Input
               ref={camera}
               hidden
@@ -292,7 +303,7 @@ export function Scanner({ limits }: Props) {
               onClick={() => camera.current?.click()}
             >
               <Camera aria-hidden size={19} />
-              Take photo
+              {retake ? "Retake photo" : "Take photo"}
             </Button>
             <Button
               variant="outline"
@@ -365,7 +376,7 @@ export function Scanner({ limits }: Props) {
           )}
         </div>
       )}
-      {scan && !waiting && !scan.verified && (
+      {scan && !waiting && !scan.verified && issue !== "not_a_cover" && (
         <fieldset className="min-w-0 space-y-3" disabled={busy}>
           {scan.retry && !hostedLimit && (
             <Button
@@ -381,14 +392,16 @@ export function Scanner({ limits }: Props) {
           {!showSuggestions && searchForm}
           {query && (
             <Button variant="link" size="auto" onClick={() => setQuery("")}>
-              Back to scan matches
+              {issue ? "Back to scan" : "Back to scan matches"}
             </Button>
           )}
           {results.length ? (
             <p>Choose the matching album to verify and save it.</p>
-          ) : (
-            <p>No confirmed match. Try searching by artist and title.</p>
-          )}
+          ) : query && searchResults.isSuccess ? (
+            <p>No matches. Try another artist or album.</p>
+          ) : !issue && !query ? (
+            <p>No confirmed match. Try searching by artist or album.</p>
+          ) : null}
           {results.map((item) => (
             <Button
               variant="plain"

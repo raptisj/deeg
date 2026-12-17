@@ -575,6 +575,25 @@ test.describe("verified account", () => {
     await expect(match).toBeVisible();
     await expect(searchField).toBeHidden();
     await page.getByRole("button", { name: "Discard cover" }).click();
+    for (const [coverIssue, message] of [
+      ["not_a_cover", "doesn’t look like an album cover"],
+      ["unclear", "couldn’t see the cover clearly"],
+      ["unrecognized", "couldn’t identify this album"],
+    ]) {
+      await page.route("**/api/scans", (route) =>
+        route.fulfill({
+          json: { ...result, status: "needs_confirmation", coverIssue, error: null, retry: null },
+        }), { times: 1 });
+      await page.getByLabel("Gallery image").setInputFiles(file);
+      await page.getByRole("button", { name: "Scan cover" }).click();
+      await expect(page.getByText(message)).toBeVisible();
+      await expect(searchField).toHaveCount(coverIssue === "not_a_cover" ? 0 : 1);
+      const chooser = page.waitForEvent("filechooser");
+      await page.getByRole("button", { name: "Retake photo" }).click();
+      await (await chooser).setFiles(file);
+      await expect(page.getByRole("button", { name: "Scan cover" })).toBeVisible();
+      await page.getByRole("button", { name: "Discard cover" }).click();
+    }
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);
     await expect(nav.getByRole("link")).toHaveCount(4);
     for (const name of ["History", "Bookmarks", "Profile", "Discover"]) {
@@ -972,6 +991,7 @@ test.describe("verified account", () => {
         page.getByText(/AI interpretation based on album metadata/),
       ).toHaveCount(0);
       const normalPosition = await titlePosition();
+      await expect(page.getByText("Subgenres", { exact: true })).toHaveCount(0);
       expect(normalPosition.y).toBeGreaterThan(100);
       await edit.click();
       await expect(page.getByLabel("Summary")).toBeVisible();
@@ -1014,9 +1034,14 @@ test.describe("verified account", () => {
       await page
         .getByRole("textbox", { name: "Context", exact: true })
         .fill("Personal context");
-      await page
-        .getByRole("button", { name: "Remove soul from Genres" })
-        .click();
+      const removeSoul = page.getByRole("button", { name: "Remove soul from Genres" });
+      await expect(removeSoul.locator("svg")).toBeVisible();
+      const capitalization = await removeSoul.locator("span").evaluate(
+        (label) => getComputedStyle(label, "::first-letter").textTransform,
+      );
+      expect(capitalization).toBe("uppercase");
+      await removeSoul.click();
+      await expect(removeSoul).toHaveCount(0);
       await expect(
         page.locator('#options-genres option[value="shoegaze"]'),
       ).toHaveCount(1);
@@ -1030,6 +1055,7 @@ test.describe("verified account", () => {
       const box = await addTag.boundingBox();
       expect(box?.width).toBe(box?.height);
       await addTag.click();
+      await page.getByLabel("New tag for Subgenres").fill("noise pop");
       await page.getByLabel("New tag for Instrumentation").fill("synth");
       expect(
         await page.evaluate(
@@ -1042,6 +1068,17 @@ test.describe("verified account", () => {
       ).toBeVisible();
       await expect(connections).toContainText("No close matches yet");
       await page.reload();
+      for (const [label, tag] of [
+        ["Genres", "shoegaze"],
+        ["Subgenres", "noise pop"],
+        ["Moods", "dreamy"],
+      ]) {
+        const group = page.locator("dl > div").filter({
+          has: page.getByText(label, { exact: true }),
+        });
+        await expect(group.locator("dt")).not.toHaveClass(/sr-only/);
+        await expect(group.locator("dd")).toHaveText(tag);
+      }
       for (const text of [
         "My summary",
         "Personal context",
