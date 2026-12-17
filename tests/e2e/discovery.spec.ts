@@ -60,6 +60,7 @@ test("distinct sessions sync history and bookmarks while another account stays i
     await second.goto("/bookmarks");
     await expect(second.getByText(/Bookmark an album from/)).toBeVisible();
     await page.goto("/discover");
+    await expect(page.getByText("Scanned just now")).toBeVisible();
     await page.getByRole("link", { name: /Night Sky/ }).click();
     const saved = page.waitForResponse((response) => response.url().endsWith(api) && response.request().method() === "POST");
     const adding = Promise.withResolvers<void>();
@@ -88,6 +89,7 @@ test("distinct sessions sync history and bookmarks while another account stays i
     await expect(second.getByRole("link", { name: /Night Sky/ })).toHaveCount(1);
 
     await page.goto("/history");
+    await expect(page.getByText("Scanned just now")).toBeVisible();
     await page.getByLabel("Artist or album").fill("missing");
     await page.getByRole("button", { name: "Search" }).click();
     await expect(page.getByText(/No matches/)).toBeVisible();
@@ -138,6 +140,7 @@ test("distinct sessions sync history and bookmarks while another account stays i
       await expect(page.getByText("Updating…")).toHaveClass(/sr-only/);
       gate.resolve();
       await expect(more).toBeEnabled();
+      await expect(album.locator("time")).toHaveText("Saved just now");
 
       gate = Promise.withResolvers<void>();
       await page.evaluate(() => window.dispatchEvent(new Event("focus")));

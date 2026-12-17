@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowUpRight, Bookmark, History } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { relatedQuery } from "@/lib/queries";
+import { formatLibraryTime, useLibraryClock } from "./library-time";
 
 export function Related({
   albumId,
@@ -13,6 +14,7 @@ export function Related({
   albumId: string;
   hasInsights: boolean;
 }) {
+  const now = useLibraryClock();
   const {
     data: results,
     isError,
@@ -76,9 +78,9 @@ export function Related({
                 </p>
                 <div className="mt-auto flex items-center gap-2 text-sm text-muted-foreground">
                   <Icon aria-hidden size={16} />
-                  {item.savedAt ? "Saved" : "Scanned"}
                   <time dateTime={date}>
-                    {new Date(date).toLocaleDateString()}
+                    {item.savedAt ? "Saved" : "Scanned"}{" "}
+                    {formatLibraryTime(new Date(date), now, "date")}
                   </time>
                 </div>
               </Link>

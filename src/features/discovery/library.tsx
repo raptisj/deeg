@@ -14,6 +14,7 @@ import { ArrowUpRight, Disc3, Search } from "lucide-react";
 import { removeEntry } from "@/lib/api";
 import { libraryQuery, invalidateLibrary } from "@/lib/queries";
 import type { Collection, DiscoveryPage } from "@/lib/discovery";
+import { formatLibraryTime, useLibraryClock } from "./library-time";
 
 const button = "hover:bg-white disabled:opacity-50";
 
@@ -114,6 +115,7 @@ function Results({
   query: string;
 }) {
   const history = collection === "scans";
+  const now = useLibraryClock();
   const [confirm, setConfirm] = useState<string | null>(null);
   const client = useQueryClient();
   const list = useInfiniteQuery(libraryQuery(collection, query, recent));
@@ -233,7 +235,7 @@ function Results({
                     dateTime={item.timestamp}
                   >
                     {history ? "Scanned" : "Saved"}{" "}
-                    {new Date(item.timestamp).toLocaleString()}
+                    {formatLibraryTime(new Date(item.timestamp), now)}
                   </time>
                 </div>
                 {recent && (

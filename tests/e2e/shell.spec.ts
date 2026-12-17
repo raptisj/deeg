@@ -956,7 +956,7 @@ test.describe("verified account", () => {
       await expect(connections).toContainText(
         "Shared tags include genre (“soul”) and mood (“dreamy”).",
       );
-      await expect(connections).toContainText("Saved");
+      await expect(connections.locator("time")).toHaveText("Saved just now");
       const matches = await page.request.get(related);
       expect(matches.headers()["cache-control"]).toContain("no-store");
       expect(await matches.json()).toMatchObject({
@@ -1132,7 +1132,7 @@ test.describe("verified account", () => {
       await expect(
         page.getByRole("heading", { name: "Earlier discovery" }),
       ).toBeVisible();
-      await expect(connections).toContainText("Scanned");
+      await expect(connections.locator("time")).toHaveText("Scanned just now");
       await pool.query("delete from scans where user_id=$1 and album_id=$2", [
         owner,
         id,
