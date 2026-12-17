@@ -53,7 +53,7 @@ test.each([
 const local = { ...valid, NODE_ENV: "development", LOCAL_SKIP_EMAIL_VERIFICATION: "true" };
 
 test("local email testing requires an explicit opt-in and local services", () => {
-  expect(readAuthEnvironment(local).localEmailTesting).toBe(true);
+  expect(readAuthEnvironment(local).skipEmailVerification).toBe(true);
   for (const override of [
     { LOCAL_SKIP_EMAIL_VERIFICATION: undefined },
     { LOCAL_SKIP_EMAIL_VERIFICATION: "false" },
@@ -63,7 +63,20 @@ test("local email testing requires an explicit opt-in and local services", () =>
     { DATABASE_URL: "postgres://db.example.org/deeg" },
     { DATABASE_URL: "postgres://localhost/deeg?host=db.example.org" },
   ]) {
-    expect(readAuthEnvironment({ ...local, ...override }).localEmailTesting).toBe(false);
+    expect(readAuthEnvironment({ ...local, ...override }).skipEmailVerification).toBe(false);
   }
   expect(() => readAuthEnvironment({ ...local, LOCAL_SKIP_EMAIL_VERIFICATION: "yes" })).toThrow();
+});
+
+test("remote password access without verification requires an explicit false", () => {
+  const remote = {
+    ...local, NODE_ENV: "production", BETTER_AUTH_URL: "https://example.org",
+    DATABASE_URL: "postgres://db.example.org/deeg",
+  };
+  for (const value of [undefined, "", "true", "false"]) {
+    expect(readAuthEnvironment({ ...remote, REQUIRE_EMAIL_VERIFICATION: value }).skipEmailVerification)
+      .toBe(value === "false");
+  }
+  expect(() => readAuthEnvironment({ ...remote, REQUIRE_EMAIL_VERIFICATION: "0" })).toThrow();
+  expect(readAuthEnvironment({ ...local, REQUIRE_EMAIL_VERIFICATION: "true" }).skipEmailVerification).toBe(false);
 });

@@ -23,16 +23,16 @@ export function createAuth(pool: Pool, env: Config, send?: Mail) {
     account: { encryptOAuthTokens: true },
     socialProviders: { google },
     emailAndPassword: {
-      enabled: !!send || env.localEmailTesting,
+      enabled: !!send || env.skipEmailVerification,
       minPasswordLength: 12,
       maxPasswordLength: 128,
-      requireEmailVerification: !env.localEmailTesting,
+      requireEmailVerification: !env.skipEmailVerification,
       revokeSessionsOnPasswordReset: true,
       sendResetPassword: send && (({ user, url }) => send(user.email, "Reset your deeg password", url)),
     },
     emailVerification: {
-      sendOnSignUp: !env.localEmailTesting,
-      sendOnSignIn: !env.localEmailTesting,
+      sendOnSignUp: !env.skipEmailVerification,
+      sendOnSignIn: !env.skipEmailVerification,
       sendVerificationEmail: send && (({ user, url }) => send(user.email, "Verify your deeg email", url)),
     },
     rateLimit: {

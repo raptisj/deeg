@@ -80,9 +80,9 @@ LOCAL_SKIP_EMAIL_VERIFICATION=true
 
 Open [Sign in](http://localhost:3000/sign-in) and select **Create account** or use an existing password. New accounts open Discover immediately. Signup and login send no verification mail. Leave both Resend variables blank to test without a sender. Password reset requires Resend.
 
-**Settings → Account** reminds you to verify your address. With Resend configured, choose **Send verification email** and follow the link. The reminder disappears once verified. To test mandatory verification, configure Resend, remove the flag or set it to `false`, then restart the app. Existing unverified sessions lose dashboard and API access.
+With Resend configured, open **Settings → Account**, choose **Send verification email** and follow the link. The reminder disappears once verified. To test mandatory verification, configure Resend, remove the flag or set it to `false`, then restart the app. Existing unverified sessions lose dashboard and API access.
 
-Use disposable accounts and a private local database. This option requires development mode and loopback hosts for both `BETTER_AUTH_URL` and `DATABASE_URL`. Production builds always require verification for password login.
+Use disposable accounts and a private local database. This option requires development mode and loopback hosts for both `BETTER_AUTH_URL` and `DATABASE_URL`. Production builds ignore the local flag. The separate [private testing override](deployment.md) `REQUIRE_EMAIL_VERIFICATION` takes precedence when explicitly set to `true` or `false`.
 
 ### Google OAuth
 

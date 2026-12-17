@@ -3,6 +3,8 @@
 Read README.md and docs/ before implementation. ROADMAP.md defines the ordered work; PRD.md defines scope. ARCHITECTURE.md records approved technology. If documents conflict, stop and surface the conflict rather than guessing.
 
 - Use Next.js App Router, TypeScript, pnpm, Tailwind CSS, shadcn/ui, PostgreSQL, Drizzle, Better Auth, Zod, Resend, official OpenAI and Google GenAI SDKs, Vitest and Playwright.
+- Use Turbopack for development and production builds. Never use `--webpack`.
+- Turbopack can cache sandbox failures. If a build reports `binding to a port` followed by `Operation not permitted (os error 1)`, even during CSS processing, retry `pnpm build` with local worker port access. If the same error persists, wait for builds to stop, move only `.next/cache/turbopack` to a temporary backup, then rerun `pnpm build` with port access.
 - Keep a modular monolith; do not add services, dependencies or features that materially change approved architecture without approval.
 - Inspect existing files first; preserve user changes. Implement only the requested phase. Present a plan and obtain approval before implementation when requested.
 - Use Better Auth's generated four core tables (user, session, account, verification). Do not recreate auth. Use Drizzle migrations, review generated SQL and never reset production data.

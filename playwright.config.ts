@@ -4,7 +4,7 @@ const localAuth = process.env.TEST_LOCAL_AUTH === "1";
 const baseURL = "http://127.0.0.1:3100";
 
 export default defineConfig({
-  testDir: localAuth ? "./tests/local-auth" : "./tests/e2e",
+  testDir: localAuth || process.env.TEST_PASSWORD_ONLY === "1" ? "./tests/local-auth" : "./tests/e2e",
   forbidOnly: !!process.env.CI,
   use: { baseURL },
   projects: [

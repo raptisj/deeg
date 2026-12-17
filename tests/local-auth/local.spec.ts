@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";
 
-test("local signup and login work without mail while Settings reminds the owner", async ({ page }) => {
+test("password signup and login work without mail", async ({ page }) => {
   const email = randomUUID() + "@example.com";
   const password = randomUUID();
   await page.goto("/sign-in");
@@ -14,8 +14,9 @@ test("local signup and login work without mail while Settings reminds the owner"
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/discover$/);
   await page.goto("/settings");
-  await expect(page.getByText("To do: Verify your email")).toBeVisible();
-  await expect(page.getByText(/Set up Resend/)).toBeVisible();
+  await expect(page.getByText(email)).toBeVisible();
+  await expect(page.getByText("Email verified")).toHaveCount(0);
+  await expect(page.getByText("Send verification email")).toHaveCount(0);
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
   await page.getByLabel("Email").fill(email);

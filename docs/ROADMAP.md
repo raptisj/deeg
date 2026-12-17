@@ -16,7 +16,7 @@ Local verification on 2026-12-14 passed frozen installation, lint, typecheck, 8 
 - [x] Implement Google and email/password, verification/reset through Resend; protected routes.
 - [x] Test migrations and owner isolation.
 
-On 2026-12-15, added [optional local email verification](SETUP.md#local-password-testing) and an Account reminder. Local checks passed for password access without a sender and verification with an in-memory sender. Production still requires verified email.
+On 2026-12-15, added [optional local email verification](SETUP.md#local-password-testing) and an Account reminder. Local checks passed for password access without a sender and verification with an in-memory sender. Production requires verified email by default. See the [private testing override](deployment.md).
 
 Local verification on 2026-12-14 passed frozen installation, migration metadata checks, lint, typecheck, 17 unit tests, 6 PostgreSQL integration tests, the production build and 12 Chromium tests. Reviewed both SQL migrations and applied them to local PostgreSQL. Reapplication preserved the 12 tables. Tested OAuth initiation and callback configuration, captured email links and mocked Resend. Live Google consent, email delivery and remote CI remain unverified.
 

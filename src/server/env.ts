@@ -27,6 +27,7 @@ export function validateEnvironment(input: Record<string, string | undefined>) {
 
 const credential = z.preprocess((v) => v === "" ? undefined : v, z.string().trim().min(1).optional());
 const authEnvironment = z.object({
+  REQUIRE_EMAIL_VERIFICATION: z.enum(["true", "false", ""]).optional(),
   LOCAL_SKIP_EMAIL_VERIFICATION: z.enum(["true", "false", ""]).optional(),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/, hostname: /.+/ }),
   BETTER_AUTH_URL: z.url({ protocol: /^https?$/ }).refine((value) => {
@@ -56,5 +57,7 @@ export function readAuthEnvironment(input: Record<string, string | undefined>) {
     env.LOCAL_SKIP_EMAIL_VERIFICATION === "true" &&
     localHosts.includes(new URL(env.BETTER_AUTH_URL).hostname) &&
     localHosts.includes(database.hostname) && !database.searchParams.has("host");
-  return { ...env, localEmailTesting };
+  const skipEmailVerification = env.REQUIRE_EMAIL_VERIFICATION === "false" ||
+    (!env.REQUIRE_EMAIL_VERIFICATION && localEmailTesting);
+  return { ...env, skipEmailVerification };
 }

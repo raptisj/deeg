@@ -34,7 +34,9 @@ doctl apps create --spec .do/app.yaml
 Record the app ID. Confirm the app is a trusted source on the cluster. In App Platform settings edit the web service's runtime environment. Enable **Encrypt** for secrets. The first deployment lacks dashboard secrets, so authentication will be unavailable until settings are saved and the redeployment succeeds.
 
 - Set a stable random BETTER_AUTH_SECRET of at least 32 characters and an independent AI_CREDENTIALS_ENCRYPTION_KEY of 64 random hex characters. Back both up securely.
-- Configure Google or Resend using the pairs below. Encrypt provider secrets and API keys. Verify BETTER_AUTH_URL matches the public HTTPS origin exactly.
+- For temporary **private testing** on the web service, set the runtime variable `REQUIRE_EMAIL_VERIFICATION=false` and redeploy. Leave Google and Resend credentials unset for password-only access. Anyone who can reach the app can register any email address and use authenticated features. Restrict access to trusted testers and use disposable accounts. Password recovery requires Resend.
+- Before public access, configure Resend and set `REQUIRE_EMAIL_VERIFICATION=true` or remove it, then redeploy. Unverified sessions lose access to protected pages and APIs. Sign in again to request a verification link.
+- Configure Google or Resend using the pairs below for normal operation. Encrypt provider secrets and API keys. Verify BETTER_AUTH_URL matches the public HTTPS origin exactly.
 - For BYOK scanning set the chosen provider model, AI_REQUEST_TIMEOUT_MS, MUSICBRAINZ_USER_AGENT and all four SCAN settings in [.env.example](../.env.example). See [runtime checks](PROD.md) for formats. Leave hosted billing and artwork disabled.
 - Keep POSTGRES_PASSWORD, LOCAL_SKIP_EMAIL_VERIFICATION and MIGRATION_ALLOW_REMOTE off the service. Never upload the local env file.
 

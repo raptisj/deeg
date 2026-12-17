@@ -28,8 +28,7 @@ export function VerifyEmail({
     <section className="space-y-2 rounded-xl border p-4 text-sm">
       <h3 className="font-semibold">To do: Verify your email</h3>
       <p>
-        Confirm this address belongs to you. You can keep using deeg while you
-        test locally.
+        Confirm this address belongs to you.
       </p>
       <>
         <button

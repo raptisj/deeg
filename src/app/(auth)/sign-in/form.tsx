@@ -17,10 +17,10 @@ const input = "mt-1 block w-full rounded-lg border bg-background p-3 font-normal
 const action = "w-full rounded-full bg-primary p-3 font-semibold text-primary-foreground disabled:opacity-60";
 const failure = "We couldn’t complete that request. Check your details or try again later.";
 
-export function AuthForm({ google, mail, localEmailTesting }: {
-  google: boolean; mail: boolean; localEmailTesting: boolean;
+export function AuthForm({ google, mail, skipEmailVerification }: {
+  google: boolean; mail: boolean; skipEmailVerification: boolean;
 }) {
-  const email = mail || localEmailTesting;
+  const email = mail || skipEmailVerification;
   const params = useSearchParams();
   const token = z.string().regex(/^[\w-]{1,512}$/).safeParse(params.get("token"));
   const [mode, setMode] = useState<Mode>(mail && token.success ? "reset" : "login");
@@ -53,7 +53,7 @@ export function AuthForm({ google, mail, localEmailTesting }: {
       if (mode === "register") {
         const result = await authClient.signUp.email({ email, password, name, callbackURL: "/sign-in?verified=1" });
         if (result.error) return setMessage(failure);
-        if (localEmailTesting) return window.location.replace("/discover");
+        if (skipEmailVerification) return window.location.replace("/discover");
         change("login", "Check your inbox for a verification link if your account needs verification.");
       } else if (mode === "forgot") {
         const result = await authClient.requestPasswordReset({ email, redirectTo: "/sign-in" });
@@ -65,7 +65,7 @@ export function AuthForm({ google, mail, localEmailTesting }: {
         change("login", "Password updated. Sign in again.");
       } else if (mode === "login") {
         const result = await authClient.signIn.email({ email, password, callbackURL: "/discover" });
-        if (result.error) return setMessage(localEmailTesting ? "Sign-in failed. Check your email and password." : "Sign-in failed. Check your details and verify your email.");
+        if (result.error) return setMessage(skipEmailVerification ? "Sign-in failed. Check your email and password." : "Sign-in failed. Check your details and verify your email.");
         window.location.replace("/discover");
       }
     } catch {

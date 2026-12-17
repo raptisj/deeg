@@ -11,13 +11,17 @@ if (!password) throw new Error("Set POSTGRES_PASSWORD for local Compose first");
 const db = "deeg_test_" + randomBytes(10).toString("hex");
 const admin = new pg.Client({ host: "127.0.0.1", port: 5433, database: "deeg", user: "deeg", password, ssl: false });
 const localAuth = process.argv[2] === "local-auth";
+const passwordOnly = process.argv[2] === "password-only";
+const browser = passwordOnly || process.argv[2] === "e2e";
 const env = {
   ...process.env,
   MIGRATION_ALLOW_REMOTE: "false",
   // Match secure session cookies in the production browser server and test identities.
-  ...(process.argv[2] === "e2e" ? { NODE_ENV: "production" } : {}),
+  ...(browser ? { NODE_ENV: "production" } : {}),
   // Exercise the production guard even when the local opt-in is present.
   LOCAL_SKIP_EMAIL_VERIFICATION: "true",
+  REQUIRE_EMAIL_VERIFICATION: passwordOnly ? "false" : "",
+  TEST_PASSWORD_ONLY: passwordOnly ? "1" : "0",
   TEST_LOCAL_AUTH: localAuth ? "1" : "0",
   SCAN_MAX_BYTES: "5242880", SCAN_MAX_PIXELS: "16000000", SCAN_MAX_EDGE: "1600", SCAN_TIMEOUT_MS: "30000",
   COVER_ART_ENABLED: process.argv[2] === "e2e" && process.env.TEST_COVER_ART === "true" ? "true" : "false",
@@ -32,10 +36,10 @@ const env = {
   DATABASE_URL: `postgresql://deeg:${encodeURIComponent(password)}@127.0.0.1:5433/${db}`,
   BETTER_AUTH_URL: "http://127.0.0.1:3100",
   BETTER_AUTH_SECRET: randomBytes(32).toString("hex"),
-  GOOGLE_CLIENT_ID: "test.apps.googleusercontent.com",
-  GOOGLE_CLIENT_SECRET: "test-only",
-  RESEND_API_KEY: localAuth ? "" : "test-only",
-  RESEND_FROM: localAuth ? "" : "test@example.invalid",
+  GOOGLE_CLIENT_ID: passwordOnly ? "" : "test.apps.googleusercontent.com",
+  GOOGLE_CLIENT_SECRET: passwordOnly ? "" : "test-only",
+  RESEND_API_KEY: localAuth || passwordOnly ? "" : "test-only",
+  RESEND_FROM: localAuth || passwordOnly ? "" : "test@example.invalid",
 };
 function run(...args) {
   return new Promise((resolve, reject) => {
@@ -49,7 +53,7 @@ await admin.connect();
 try {
   await admin.query(`CREATE DATABASE "${db}"`);
   try {
-    process.exitCode = localAuth || process.argv[2] === "e2e"
+    process.exitCode = localAuth || browser
       ? await run("db:migrate") || await run("exec", "playwright", "test")
       : await run("exec", "vitest", "run", "tests/integration");
   } finally {
