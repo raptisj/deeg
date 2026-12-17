@@ -1,4 +1,5 @@
-import { ArrowRight, ArrowUpRight, Disc3 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ArrowRight, Disc3 } from "lucide-react";
 import { headers } from "next/headers";
 import { AlbumPreview } from "./album-preview";
 import Link from "next/link";
@@ -36,12 +37,9 @@ export default async function Home() {
           <Disc3 aria-hidden className="size-8 fill-accent" />
           deeg
         </div>
-        <Link
-          href={destination}
-          className="rounded-full border border-black/25 px-6 py-2.5 text-sm font-semibold hover:bg-black/5"
-        >
-          {signedIn ? "Discover" : "Sign in"}
-        </Link>
+        <Button asChild variant="outline" className="border-black/25 px-6 py-2.5 text-sm hover:bg-black/5">
+          <Link href={destination}>{signedIn ? "Discover" : "Sign in"}</Link>
+        </Button>
       </header>
       <main>
         <section className="grid items-center gap-9 pt-7 pb-12 text-center md:grid-cols-[53fr_47fr] md:gap-0 md:pt-8 md:pb-20 md:text-left">
@@ -55,17 +53,19 @@ export default async function Home() {
               Snap a photo of a vinyl or CD cover. Discover what it sounds like
               and save it for later.
             </p>
-            <Link
-              href={destination}
-              className="group mt-7 inline-flex items-center gap-5 rounded-full bg-accent px-7 py-4 text-lg font-bold hover:bg-[#ff805e] md:mt-9"
-            >
-              {signedIn ? "Open deeg" : "Try deeg"}
-              <ArrowRight
-                aria-hidden
-                size={22}
-                className="transition-transform duration-250 ease-out group-hover:translate-x-1.5 group-focus-visible:translate-x-1.5 motion-reduce:duration-150 motion-reduce:group-hover:translate-x-1 motion-reduce:group-focus-visible:translate-x-1"
-              />
-            </Link>
+            <Button asChild variant="plain" size="auto">
+              <Link
+                href={destination}
+                className="group mt-7 inline-flex items-center gap-5 rounded-full bg-accent px-7 py-4 text-lg font-bold hover:bg-[#ff805e] md:mt-9"
+              >
+                {signedIn ? "Open deeg" : "Try deeg"}
+                <ArrowRight
+                  aria-hidden
+                  size={22}
+                  className="transition-transform duration-250 ease-out group-hover:translate-x-1.5 group-focus-visible:translate-x-1.5 motion-reduce:duration-150 motion-reduce:group-hover:translate-x-1 motion-reduce:group-focus-visible:translate-x-1"
+                />
+              </Link>
+            </Button>
           </div>
           <AlbumPreview />
         </section>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Progress } from "@/components/ui/progress";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { z } from "zod";
@@ -63,8 +64,7 @@ export function HostedUsage({ usage, refresh, compact, canUseKey }: Props) {
             <span>Your daily hosted scans</span>
             <span className="tabular-nums">{used} / {limit}</span>
           </div>
-          <progress aria-label="Hosted scans used today" value={Math.min(used, limit)} max={limit}
-            className="block h-2 w-full overflow-hidden rounded-full accent-primary" />
+          <Progress aria-label="Hosted scans used today" value={Math.min(used, limit)} max={limit} />
         </>
       )}
       <p role="status" className={low ? "font-bold" : "font-medium"}>

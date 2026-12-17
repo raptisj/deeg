@@ -1,5 +1,8 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { ApiError, jsonBody, request } from "@/lib/api";
 import { invalidateLibrary } from "@/lib/queries";
@@ -20,7 +23,7 @@ import type { Candidate } from "@/lib/metadata";
 import { compress } from "./compress";
 
 const primary =
-  "inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-3 font-semibold text-primary-foreground disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2";
 type Props = { limits: { edge: number; bytes: number } | null };
 type Photo = { blob: Blob; key: string };
 
@@ -231,7 +234,7 @@ export function Scanner({ limits }: Props) {
   const showSuggestions = !query && results.length > 0;
   const searchForm = (
     <form onSubmit={search} className="flex flex-wrap gap-2">
-      <input
+      <Input
         name="q"
         defaultValue={query}
         required
@@ -240,7 +243,7 @@ export function Scanner({ limits }: Props) {
         placeholder="Artist or album"
         className="min-w-0 flex-auto rounded-xl bg-card p-3"
       />
-      <button className={primary}>Search</button>
+      <Button className={primary}>Search</Button>
     </form>
   );
   const hostedLimit = isHostedLimit(scan?.error?.code) ||
@@ -259,7 +262,7 @@ export function Scanner({ limits }: Props) {
         !scan &&
         !preview && (
           <div className="flex flex-wrap justify-center gap-3 md:justify-start">
-            <input
+            <Input
               ref={camera}
               hidden
               type="file"
@@ -268,7 +271,7 @@ export function Scanner({ limits }: Props) {
               aria-label="Camera image"
               onChange={select}
             />
-            <input
+            <Input
               ref={gallery}
               hidden
               type="file"
@@ -276,7 +279,7 @@ export function Scanner({ limits }: Props) {
               aria-label="Gallery image"
               onChange={select}
             />
-            <button
+            <Button
               type="button"
               className={primary}
               disabled={busy}
@@ -284,16 +287,16 @@ export function Scanner({ limits }: Props) {
             >
               <Camera aria-hidden size={19} />
               Take photo
-            </button>
-            <button
+            </Button>
+            <Button variant="outline"
               type="button"
-              className="inline-flex items-center gap-2 rounded-full border border-current px-5 py-3 font-semibold"
+              className="inline-flex items-center gap-2 border-current"
               disabled={busy}
               onClick={() => gallery.current?.click()}
             >
               <ImagePlus aria-hidden size={19} />
               Choose image
-            </button>
+            </Button>
           </div>
         )
       )}
@@ -314,18 +317,18 @@ export function Scanner({ limits }: Props) {
       </p>
       {hostedLimit && <PersonalKeyLink />}
       {needsSettings && (
-        <a className="block underline" href="/settings">
+        <Link className="block underline" href="/settings">
           Check AI settings
-        </a>
+        </Link>
       )}
       {waiting && (
-        <button
+        <Button
           className={primary}
           disabled={busy}
           onClick={() => submit("check")}
         >
           Check scan status
-        </button>
+        </Button>
       )}
       {scan?.verified && (
         <div role="status" className="rounded-xl bg-card p-4 text-left">
@@ -347,7 +350,7 @@ export function Scanner({ limits }: Props) {
       {scan && !waiting && !scan.verified && (
         <fieldset className="min-w-0 space-y-3" disabled={busy}>
           {scan.retry && !hostedLimit && (
-            <button
+            <Button
               type="button"
               className={primary}
               onClick={() => submit("retry")}
@@ -355,13 +358,13 @@ export function Scanner({ limits }: Props) {
               {scan.retry === "metadata"
                 ? "Retry MusicBrainz"
                 : "Retry recognition (may incur charges)"}
-            </button>
+            </Button>
           )}
           {!showSuggestions && searchForm}
           {query && (
-            <button className="underline" onClick={() => setQuery("")}>
+            <Button variant="link" size="auto" onClick={() => setQuery("")}>
               Back to scan matches
-            </button>
+            </Button>
           )}
           {results.length ? (
             <p>Choose the matching album to verify and save it.</p>
@@ -369,29 +372,31 @@ export function Scanner({ limits }: Props) {
             <p>No confirmed match. Try searching by artist and title.</p>
           )}
           {results.map((item) => (
-            <button
+            <Button variant="plain" size="auto"
               key={item.musicbrainzId}
               className="block w-full rounded-lg bg-card p-3 text-left break-words hover:underline"
               onClick={() => submit("confirm", item)}
             >
               <strong>{item.title}</strong> · {item.artist}{" "}
               {item.firstReleaseDate?.slice(0, 4)}
-            </button>
+            </Button>
           ))}
           {showSuggestions && (
-            <details className="space-y-3">
-              <summary className="cursor-pointer py-2 underline">
+            <Collapsible className="space-y-3">
+              <CollapsibleTrigger>
                 None of these? Search manually.
-              </summary>
-              {searchForm}
-            </details>
+              </CollapsibleTrigger>
+              <CollapsibleContent forceMount className="data-[state=closed]:hidden">
+                {searchForm}
+              </CollapsibleContent>
+            </Collapsible>
           )}
         </fieldset>
       )}
       {(preview || scan || busy) && (
-        <button type="button" className="block py-2 underline" onClick={reset}>
+        <Button variant="link" size="auto" type="button" className="block py-2" onClick={reset}>
           {scan?.verified ? "Scan another cover" : "Discard cover"}
-        </button>
+        </Button>
       )}
     </div>
   );

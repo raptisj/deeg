@@ -1,5 +1,11 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogTitle, AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -10,8 +16,6 @@ import { ApiError, jsonBody, request } from "@/lib/api";
 
 import { isHostedLimit, PersonalKeyLink } from "../settings/hosted-usage";
 import { groups, InsightEditor } from "./insight-editor";
-
-const action = "inline-flex items-center gap-1.5 py-2 font-semibold hover:underline disabled:opacity-50";
 
 function InsightDisplay({ data }: { data: InsightContent }) {
   return (
@@ -126,18 +130,18 @@ export function AlbumInsights({
             <div className={`flex flex-wrap items-center gap-4 ${editing ? "basis-full md:basis-auto" : ""}`}>
               {editing ? (
                 <>
-                  <button key="save" type="submit" form={formId} disabled={edit.isPending} className={action}>
+                  <Button variant="action" size="auto" key="save" type="submit" form={formId} disabled={edit.isPending}>
                     <Check size={16} aria-hidden />{edit.isPending ? "Saving…" : "Save changes"}
-                  </button>
-                  <button type="button" disabled={edit.isPending} className={action}
+                  </Button>
+                  <Button variant="action" size="auto" type="button" disabled={edit.isPending}
                     onClick={() => { edit.reset(); setValidationError(""); setEditing(false); }}>
                     <X size={16} aria-hidden />Cancel
-                  </button>
+                  </Button>
                 </>
               ) : (
-                <button key="edit" type="button" disabled={edit.isPending} onClick={() => setEditing(true)} className={action + " min-h-11 min-w-11 justify-center"}>
+                <Button variant="action" size="auto" key="edit" type="button" disabled={edit.isPending} onClick={() => setEditing(true)} className="min-h-11 min-w-11 justify-center">
                   <Pencil size={16} aria-hidden /><span className="max-md:sr-only">Edit</span>
-                </button>
+                </Button>
               )}
             </div>
           )}
@@ -154,16 +158,31 @@ export function AlbumInsights({
         <>
           <InsightDisplay data={data} />
           {data.original && (
-            <details className="space-y-4 border-t pt-3">
-              <summary className="cursor-pointer py-2 font-medium underline">View original AI interpretation</summary>
-              <InsightDisplay data={data.original} />
-              <button type="button" disabled={edit.isPending} className="py-2 underline"
-                onClick={() => {
-                  if (window.confirm("Restore the original AI interpretation? Your personal changes will be removed.")) {
-                    edit.mutate(null);
-                  }
-                }}>Restore original</button>
-            </details>
+            <Collapsible className="space-y-4 border-t pt-3">
+              <CollapsibleTrigger className="font-medium">View original AI interpretation</CollapsibleTrigger>
+              <CollapsibleContent className="space-y-4">
+                <InsightDisplay data={data.original} />
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button variant="link" size="auto" disabled={edit.isPending} className="py-2">
+                      Restore original
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogTitle className="text-xl font-bold">Restore the original AI interpretation?</AlertDialogTitle>
+                    <AlertDialogDescription>Your personal changes will be removed.</AlertDialogDescription>
+                    <div className="flex flex-wrap justify-end gap-2">
+                      <AlertDialogCancel asChild>
+                        <Button variant="outline" size="sm">Cancel</Button>
+                      </AlertDialogCancel>
+                      <AlertDialogAction asChild>
+                        <Button size="sm" onClick={() => edit.mutate(null)}>Restore original</Button>
+                      </AlertDialogAction>
+                    </div>
+                  </AlertDialogContent>
+                </AlertDialog>
+              </CollapsibleContent>
+            </Collapsible>
           )}
         </>
       ) : (
@@ -177,13 +196,13 @@ export function AlbumInsights({
                 Retrying may incur charges under your{" "}
                 <Link className="underline" href="/settings">AI settings</Link>.
               </p>
-              <button
+              <Button
                 type="button"
                 onClick={() => generate.mutate()}
-                className="self-start rounded-full bg-primary px-5 py-3 font-semibold text-primary-foreground"
+                className="self-start"
               >
                 Retry insights
-              </button>
+              </Button>
             </>
           )}
         </>

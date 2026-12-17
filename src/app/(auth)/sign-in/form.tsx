@@ -1,5 +1,8 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
 import { useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { z } from "zod";
@@ -14,7 +17,6 @@ const titles = {
 };
 type Mode = keyof typeof titles;
 const input = "mt-1 block w-full rounded-lg border bg-background p-3 font-normal";
-const action = "w-full rounded-full bg-primary p-3 font-semibold text-primary-foreground disabled:opacity-60";
 const failure = "We couldn’t complete that request. Check your details or try again later.";
 
 export function AuthForm({ google, mail, skipEmailVerification }: {
@@ -96,34 +98,34 @@ export function AuthForm({ google, mail, skipEmailVerification }: {
         {message && <p role="status">{message}</p>}
         {!google && !email && <p>Sign-in is unavailable until a provider is configured.</p>}
         {google && mode === "login" && (
-          <button type="button" className="w-full rounded-full border p-3 font-semibold" disabled={busy} onClick={signInWithGoogle}>
+          <Button variant="outline" type="button" className="w-full p-3" disabled={busy} onClick={signInWithGoogle}>
             Continue with Google
-          </button>
+          </Button>
         )}
         {email && (
           <>
             <form key={mode} onSubmit={submit} className="space-y-4 font-medium">
-              {mode === "register" && <label className="block">Name
-                <input className={input} name="name" autoComplete="name" maxLength={100} required />
-              </label>}
-              {mode !== "reset" && <label className="block">Email
-                <input className={input} name="email" type="email" autoComplete="email" maxLength={254} required />
-              </label>}
-              {mode !== "forgot" && <label className="block">
+              {mode === "register" && <Label className="block">Name
+                <Input className={input} name="name" autoComplete="name" maxLength={100} required />
+              </Label>}
+              {mode !== "reset" && <Label className="block">Email
+                <Input className={input} name="email" type="email" autoComplete="email" maxLength={254} required />
+              </Label>}
+              {mode !== "forgot" && <Label className="block">
                 {mode === "login" ? "Password" : "New password (12–128 characters)"}
-                <input className={input} name="password" type="password" maxLength={128}
+                <Input className={input} name="password" type="password" maxLength={128}
                   autoComplete={mode === "login" ? "current-password" : "new-password"}
                   minLength={mode === "login" ? 1 : 12} required />
-              </label>}
-              <button className={action} disabled={busy}>{titles[mode]}</button>
+              </Label>}
+              <Button className="w-full p-3 disabled:opacity-60" disabled={busy}>{titles[mode]}</Button>
             </form>
-            <div className="flex flex-wrap justify-between gap-3 text-sm underline underline-offset-4">
+            <div className="flex flex-wrap justify-between gap-3 text-sm underline-offset-4">
               {mode === "login" ? (
                 <>
-                  <button disabled={busy} onClick={() => change("register")}>Create account</button>
-                  {mail && <button disabled={busy} onClick={() => change("forgot")}>Forgot password?</button>}
+                  <Button variant="link" size="auto" disabled={busy} onClick={() => change("register")}>Create account</Button>
+                  {mail && <Button variant="link" size="auto" disabled={busy} onClick={() => change("forgot")}>Forgot password?</Button>}
                 </>
-              ) : <button disabled={busy} onClick={() => change("login")}>Back to sign in</button>}
+              ) : <Button variant="link" size="auto" disabled={busy} onClick={() => change("login")}>Back to sign in</Button>}
             </div>
           </>
         )}

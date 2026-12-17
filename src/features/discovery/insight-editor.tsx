@@ -1,5 +1,9 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, X } from "lucide-react";
@@ -66,11 +70,11 @@ export function InsightEditor({ formId, data, busy, setError, onSave }: {
         <p className="text-sm text-muted-foreground">
           Changes are private and update your related discoveries. Your original stays available.
         </p>
-        <label className="block space-y-2 font-semibold">
+        <Label className="block space-y-2 font-semibold">
           Summary
-          <textarea required maxLength={1200} rows={5} className={input} value={values.summary}
+          <Textarea required maxLength={1200} rows={5} value={values.summary}
             onChange={event => setValues({ ...values, summary: event.target.value })} />
-        </label>
+        </Label>
         {groups.map(([field, label]) => {
           const category = field === "subgenres" ? "genres" : field;
           const full = values[field].length >= 12;
@@ -79,16 +83,16 @@ export function InsightEditor({ formId, data, busy, setError, onSave }: {
               <legend className="mb-2 font-semibold">{label}</legend>
               <div className="flex flex-wrap gap-2">
                 {values[field].map(tag => (
-                  <button type="button" key={tag} aria-label={`Remove ${tag} from ${label}`}
+                  <Button variant="plain" size="auto" type="button" key={tag} aria-label={`Remove ${tag} from ${label}`}
                     className="inline-flex min-h-10 max-w-full items-center gap-2 rounded-xl bg-background px-3 text-left text-sm hover:underline"
                     onClick={() => setValues({ ...values, [field]: values[field].filter(t => t !== tag) })}>
                     <span className="min-w-0 wrap-anywhere">{tag}</span><X size={15} className="shrink-0" aria-hidden />
-                  </button>
+                  </Button>
                 ))}
               </div>
               {full ? <p className="text-sm">12 tags added. Remove one to add another.</p> : (
                 <div className="flex gap-2">
-                  <input aria-label={`New tag for ${label}`} className={`${input} [&::-webkit-calendar-picker-indicator]:hidden!`} maxLength={80}
+                  <Input aria-label={`New tag for ${label}`} className={`${input} [&::-webkit-calendar-picker-indicator]:hidden!`} maxLength={80}
                     list={`options-${field}`} placeholder="Add a tag" value={pending[field] ?? ""}
                     onChange={event => setPending({ ...pending, [field]: event.target.value })}
                     onKeyDown={event => {
@@ -101,20 +105,20 @@ export function InsightEditor({ formId, data, busy, setError, onSave }: {
                     {options?.filter(t => t.category === category && !values[field].includes(t.name))
                       .map(t => <option key={t.name} value={t.name} />)}
                   </datalist>
-                  <button type="button" className="grid size-[50px] shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground disabled:opacity-40"
+                  <Button variant="plain" size="auto" type="button" className="grid size-[50px] shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground disabled:opacity-40"
                     disabled={!pending[field]?.trim()} aria-label={`Add tag to ${label}`} onClick={() => add(field)}>
                     <Plus aria-hidden size={20} />
-                  </button>
+                  </Button>
                 </div>
               )}
             </fieldset>
           );
         })}
-        <label className="block space-y-2 font-semibold">
+        <Label className="block space-y-2 font-semibold">
           Context
-          <textarea maxLength={1200} rows={4} className={input} value={values.context ?? ""}
+          <Textarea maxLength={1200} rows={4} value={values.context ?? ""}
             onChange={event => setValues({ ...values, context: event.target.value })} />
-        </label>
+        </Label>
       </fieldset>
     </form>
   );

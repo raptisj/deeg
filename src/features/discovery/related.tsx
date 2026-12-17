@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { ArrowUpRight, Bookmark, History } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -32,12 +33,12 @@ export function Related({
         ) : isError ? (
           <p>
             Couldn’t load related albums.{" "}
-            <button
-              className="font-semibold underline"
+            <Button variant="link" size="auto"
+              className="font-semibold"
               onClick={() => refetch()}
             >
               Retry
-            </button>
+            </Button>
           </p>
         ) : !results ? (
           <p>Checking your history and bookmarks…</p>

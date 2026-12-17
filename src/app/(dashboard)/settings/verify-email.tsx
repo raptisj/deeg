@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { useMutation } from "@tanstack/react-query";
 import { authClient } from "@/lib/auth-client";
 
@@ -31,8 +32,8 @@ export function VerifyEmail({
         Confirm this address belongs to you.
       </p>
       <>
-        <button
-          className="font-semibold underline underline-offset-4"
+        <Button variant="link" size="auto"
+          className="font-semibold underline-offset-4"
           disabled={send.isPending}
           onClick={() => send.mutate()}
         >
@@ -41,7 +42,7 @@ export function VerifyEmail({
             : send.isSuccess
               ? "Request another link"
               : "Send verification email"}
-        </button>
+        </Button>
         {send.isSuccess && (
           <p role="status">
             Check your inbox and follow the link to verify your email.

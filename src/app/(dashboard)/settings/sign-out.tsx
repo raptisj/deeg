@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
@@ -21,12 +22,12 @@ export function SignOut() {
   }
   return (
     <>
-      <button
+      <Button
         onClick={logout}
-        className="rounded-full bg-primary px-6 py-3 text-primary-foreground"
+        className="px-6 font-normal"
       >
         Sign out
-      </button>
+      </Button>
       {failed && <p role="alert">Sign-out failed. Try again.</p>}
     </>
   );

@@ -1,5 +1,9 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError, jsonBody, request } from "@/lib/api";
 import { useRef, useState, type FormEvent } from "react";
@@ -28,8 +32,6 @@ const errors: Record<string, string> = {
   UNAUTHORIZED: "Your session expired. Please sign in again.",
 };
 const failure = "Couldn’t update AI settings. Please try again.";
-const button =
-  "rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50";
 
 type Props = {
   providers: z.infer<typeof providerStatus>[];
@@ -122,10 +124,10 @@ export function AISettings({ providers, settings, usage }: Props) {
             </span>
           </div>
           <div className="flex flex-wrap items-end gap-3">
-            <label className="min-w-0 flex-auto text-sm font-medium">
+            <Label className="min-w-0 flex-auto text-sm font-medium">
               Default provider
-              <select
-                className="mt-1 block w-full rounded-lg border bg-card p-3 text-base"
+              <NativeSelect
+                className="mt-1"
                 value={selected?.value ?? ""}
                 disabled={busy || !choices.length}
                 onChange={(event) => {
@@ -133,23 +135,23 @@ export function AISettings({ providers, settings, usage }: Props) {
                   setDraft(event.target.value);
                 }}
               >
-                <option value="" disabled>
+                <NativeSelectOption value="" disabled>
                   {choices.length ? "Choose a provider" : "No providers available"}
-                </option>
+                </NativeSelectOption>
                 {choices.map(({ value, label }) => (
-                  <option key={value} value={value}>{label}</option>
+                  <NativeSelectOption key={value} value={value}>{label}</NativeSelectOption>
                 ))}
-              </select>
-            </label>
-            <button
-              className={button + " min-h-12"}
+              </NativeSelect>
+            </Label>
+            <Button size="sm"
+              className="min-h-12"
               disabled={busy || !selected || selected.value === current?.value}
               onClick={() => selected && change.mutate({
                 action: "select", provider: selected.provider, mode: selected.mode,
               })}
             >
               Save default
-            </button>
+            </Button>
           </div>
           <p className="text-sm text-muted-foreground">
             This applies to scans and insights. You can switch providers for a
@@ -181,7 +183,7 @@ export function AISettings({ providers, settings, usage }: Props) {
                 onSubmit={(event) => save(event, provider)}
                 className="flex flex-wrap gap-2"
               >
-                <input
+                <Input
                   type="password"
                   autoComplete="off"
                   name="apiKey"
@@ -191,9 +193,9 @@ export function AISettings({ providers, settings, usage }: Props) {
                   placeholder="API key"
                   className="min-w-0 flex-auto rounded-lg border p-2"
                 />
-                <button className={button}>
+                <Button size="sm">
                   {hasCredential ? "Replace key" : "Validate and save"}
-                </button>
+                </Button>
               </form>
             )}
             {!byok && !hosted && (
@@ -202,12 +204,12 @@ export function AISettings({ providers, settings, usage }: Props) {
               </p>
             )}
             {hasCredential && (
-              <button
-                className="py-2 text-sm underline"
+              <Button variant="link" size="auto"
+                className="py-2 text-sm"
                 onClick={() => change.mutate({ action: "delete", provider })}
               >
                 Delete key
-              </button>
+              </Button>
             )}
           </fieldset>
         ))}

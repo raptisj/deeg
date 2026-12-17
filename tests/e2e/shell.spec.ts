@@ -149,7 +149,7 @@ test.describe("verified account", () => {
     expect(await (await request.get("/api/usage")).json()).toEqual({
       used: 0, limit: 1, hostedAvailable: true, resetAt: expect.any(String),
     });
-    await expect(page.getByRole("progressbar", { name: "Hosted scans used today" })).toHaveAttribute("max", "1");
+    await expect(page.getByRole("progressbar", { name: "Hosted scans used today" })).toHaveAttribute("aria-valuemax", "1");
     await expect(page.getByText(/Resets at midnight UTC .*in .*m/)).toBeVisible();
     await expect(page.locator("main")).not.toContainText(/budget|spending limit|\$/i);
     expect((await request.delete("/api/providers/credentials/openai", { headers })).status()).toBe(204);
@@ -568,8 +568,13 @@ test.describe("verified account", () => {
       }
       await page.getByText("View original AI interpretation").click();
       await expect(page.getByText("A <strong>bright</strong> sound.")).toBeVisible();
-      page.once("dialog", dialog => dialog.accept());
-      await page.getByRole("button", { name: "Restore original" }).click();
+      const restore = page.getByRole("button", { name: "Restore original" });
+      await restore.click();
+      const confirmation = page.getByRole("alertdialog", { name: "Restore the original AI interpretation?" });
+      await confirmation.getByRole("button", { name: "Cancel" }).click();
+      await expect(page.getByText("Personal context")).toBeVisible();
+      await restore.click();
+      await confirmation.getByRole("button", { name: "Restore original" }).click();
       await expect(page.getByRole("heading", { name: "About the sound" })).toBeVisible();
       await expect(page.getByText("Personal context")).toHaveCount(0);
       await expect(connections.getByRole("link")).toBeVisible();

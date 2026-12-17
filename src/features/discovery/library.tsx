@@ -1,5 +1,8 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
 import {
   useInfiniteQuery,
   useMutation,
@@ -12,8 +15,7 @@ import { removeEntry } from "@/lib/api";
 import { libraryQuery, invalidateLibrary } from "@/lib/queries";
 import type { Collection } from "@/lib/discovery";
 
-const button =
-  "rounded-full border px-4 py-2 text-sm font-semibold hover:bg-white disabled:opacity-50";
+const button = "hover:bg-white disabled:opacity-50";
 
 export function Library({
   collection,
@@ -42,9 +44,9 @@ export function Library({
             else setQuery(term);
           }}
         >
-          <label className="flex min-w-0 flex-1 items-center gap-2 rounded-full border bg-card px-4 py-3">
+          <Label className="flex min-w-0 flex-1 items-center gap-2 rounded-full border bg-card px-4 py-3">
             <Search size={18} aria-hidden />
-            <input
+            <Input
               type="search"
               maxLength={200}
               value={search}
@@ -53,12 +55,12 @@ export function Library({
               aria-label="Artist or album"
               className="min-w-0 grow"
             />
-          </label>
-          <button className="rounded-full bg-primary px-5 font-semibold text-primary-foreground">
+          </Label>
+          <Button size="auto" className="px-5">
             Search
-          </button>
+          </Button>
           {query && (
-            <button
+            <Button variant="outline" size="sm"
               className={button}
               type="button"
               onClick={() => {
@@ -67,7 +69,7 @@ export function Library({
               }}
             >
               Clear
-            </button>
+            </Button>
           )}
         </form>
       )}
@@ -171,23 +173,23 @@ function Results({
                     <p className="text-sm">
                       Delete this scan? Bookmarks will stay saved.
                     </p>
-                    <button
+                    <Button variant="outline" size="sm"
                       disabled={busy}
                       className={button}
                       onClick={() => setConfirm(null)}
                     >
                       Cancel
-                    </button>
-                    <button
+                    </Button>
+                    <Button variant="outline" size="sm"
                       disabled={busy}
                       className={button + " ml-2 text-red-800"}
                       onClick={() => deletion.mutate(item.id)}
                     >
                       Confirm delete
-                    </button>
+                    </Button>
                   </div>
                 ) : (
-                  <button
+                  <Button variant="outline" size="sm"
                     disabled={busy}
                     className={button}
                     aria-label={
@@ -199,7 +201,7 @@ function Results({
                     }
                   >
                     {history ? "Delete scan" : "Remove bookmark"}
-                  </button>
+                  </Button>
                 ))}
             </li>
           ))}
@@ -208,7 +210,7 @@ function Results({
       {error && <p role="alert">{error}</p>}
       {busy && <p role="status">Updating…</p>}
       {!busy && (list.isError || (list.hasNextPage && !recent)) && (
-        <button
+        <Button variant="outline" size="sm"
           className={button}
           onClick={() =>
             list.isError && !list.isFetchNextPageError
@@ -217,7 +219,7 @@ function Results({
           }
         >
           {list.isError ? "Retry" : "Load more"}
-        </button>
+        </Button>
       )}
     </div>
   );
