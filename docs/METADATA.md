@@ -2,7 +2,7 @@
 
 ## Access and licensing review
 
-Deeg keeps the release-group ID, title, artist credit and first release date. Before adding fields such as ratings or annotations, review the [MusicBrainz data license](https://musicbrainz.org/doc/About/Data_License). For hosted access and artwork approvals, see the [launch checklist](SETUP.md#before-a-hosted-launch).
+Deeg keeps the release-group ID, title, artist credit and first release date. Before adding fields such as ratings or annotations, review the [MusicBrainz data license](https://musicbrainz.org/doc/About/Data_License). Confirm hosted API access with [MetaBrainz](https://metabrainz.org/supporters/account-type) before launch. Keep `COVER_ART_ENABLED=false` until [artwork rights](https://musicbrainz.org/doc/Cover_Art) and privacy are reviewed.
 
 ## Search and verification
 

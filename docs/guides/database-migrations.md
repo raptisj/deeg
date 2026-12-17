@@ -10,7 +10,7 @@
 
 ## Local workflow
 
-From the repository root, follow [setup](../SETUP.md) for Node, pnpm and Docker. On a fresh checkout run
+From the repository root, follow [the quick start](../../README.md#local-development) for Node, pnpm and Docker. On a fresh checkout run
 
 ```sh
 pnpm install --frozen-lockfile
@@ -21,7 +21,7 @@ pnpm db:migrate
 pnpm db:migrate:status
 ```
 
-Local commands use the Compose database `deeg` on 127.0.0.1 port 5433. Exported values override missing defaults loaded from ignored `.env.local`. Check the [target](../SETUP.md#first-setup) first. Use a PostgreSQL URL with a username, encoded password and database. Leave query parameters off locally. Run `pnpm db:studio` for [Drizzle Studio](https://orm.drizzle.team/docs/drizzle-kit-studio) against the default Compose URL only. It can edit data. Keep it on loopback and stop with Ctrl+C.
+Local commands use the Compose database `deeg` on 127.0.0.1 port 5433. Exported values override missing defaults loaded from ignored `.env.local`. Check the [target](../SETUP.md#check-the-database-target) first. Use a PostgreSQL URL with a username, encoded password and database. Leave query parameters off locally. Run `pnpm db:studio` for [Drizzle Studio](https://orm.drizzle.team/docs/drizzle-kit-studio) against the default Compose URL only. It can edit data. Keep it on loopback and stop with Ctrl+C.
 
 For Better Auth schema changes, align [the generator configuration](../../scripts/auth-schema.ts) with the runtime settings. Run `pnpm auth:generate` and review the diff in [auth.ts](../../src/db/schema/auth.ts) before generating a migration.
 

@@ -10,7 +10,7 @@ Cover recognition, verified album metadata, AI album insights, Spotify/YouTube/B
 
 ## Local development
 
-See the [setup guide](docs/SETUP.md) for [keys and sign-in](docs/SETUP.md#keys-and-sign-in), [AI configuration](docs/SETUP.md#ai-providers), [MusicBrainz](docs/SETUP.md#musicbrainz), [record scanning](docs/SETUP.md#record-scanning), [album details and migration](docs/SETUP.md#album-details), [history and bookmarks](docs/SETUP.md#history-and-bookmarks), [related discoveries](docs/SETUP.md#related-discoveries), [PWA checks](docs/SETUP.md#testing-the-pwa), [psql commands](docs/SETUP.md#open-psql) and [troubleshooting](docs/SETUP.md#troubleshooting).
+See the [setup guide](docs/SETUP.md) for database checks, live scanning and troubleshooting.
 
 Use Node.js 24.24.0 (see `.nvmrc`) and pnpm 12.29.0 (see `package.json`). With that Node version active, install pnpm if needed using `npm install --global pnpm@12.29.0`.
 
@@ -63,7 +63,7 @@ Keep Compose running for integration and browser tests. Each suite creates and r
 
 ## Documentation
 
-- [Local setup and command reference](docs/SETUP.md)
+- [Local setup](docs/SETUP.md)
 - [Agent rules](AGENTS.md)
 - [How deeg works](docs/PRODUCT.md)
 - [Architecture](docs/ARCHITECTURE.md)
