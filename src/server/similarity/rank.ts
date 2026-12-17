@@ -5,12 +5,22 @@ import { compare, explain, prepare, type Profile } from "./score";
 export const cutoff = 33;
 
 type Prior = Profile & {
-  albumId: string; title: string; scannedAt: string | null; savedAt: string | null;
+  albumId: string;
+  title: string;
+  scannedAt: string | null;
+  savedAt: string | null;
 };
 
-export function rank(current: Profile & { albumId: string }, candidates: Prior[]) {
+export function rank(
+  current: Profile & { albumId: string },
+  candidates: Prior[],
+) {
   const target = prepare(current);
-  const best: { item: Prior; match: ReturnType<typeof compare>; recent: string }[] = [];
+  const best: {
+    item: Prior;
+    match: ReturnType<typeof compare>;
+    recent: string;
+  }[] = [];
   for (const item of candidates) {
     if (item.albumId === current.albumId) continue;
     const match = compare(target, prepare(item));
@@ -18,12 +28,23 @@ export function rank(current: Profile & { albumId: string }, candidates: Prior[]
     // The repository returns one row per album and fixed-precision UTC timestamps.
     const recent = [item.savedAt ?? "", item.scannedAt ?? ""].sort()[1];
     best.push({ item, match, recent });
-    best.sort((a, b) => b.match.score - a.match.score ||
-      (a.recent < b.recent ? 1 : a.recent > b.recent ? -1 : a.item.albumId.localeCompare(b.item.albumId, "en")));
+    best.sort((a, b) => {
+      const byScore = b.match.score - a.match.score;
+      if (byScore) return byScore;
+      if (a.recent < b.recent) return 1;
+      if (a.recent > b.recent) return -1;
+      return a.item.albumId.localeCompare(b.item.albumId, "en");
+    });
     if (best.length > 3) best.pop();
   }
-  return relatedResponse.parse({ items: best.map(({ item, match }) => ({
-    albumId: item.albumId, title: item.title, artist: item.artist,
-    scannedAt: item.scannedAt, savedAt: item.savedAt, explanation: explain(match),
-  })) });
+  return relatedResponse.parse({
+    items: best.map(({ item, match }) => ({
+      albumId: item.albumId,
+      title: item.title,
+      artist: item.artist,
+      scannedAt: item.scannedAt,
+      savedAt: item.savedAt,
+      explanation: explain(match),
+    })),
+  });
 }

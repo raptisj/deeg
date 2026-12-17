@@ -21,6 +21,12 @@ export function VerifyEmail({
     },
   });
 
+  function verificationLabel() {
+    if (send.isPending) return "Requesting link…";
+    if (send.isSuccess) return "Request another link";
+    return "Send verification email";
+  }
+
   if (!canSend) {
     return null;
   }
@@ -28,20 +34,16 @@ export function VerifyEmail({
   return (
     <section className="space-y-2 rounded-xl border p-4 text-sm">
       <h3 className="font-semibold">To do: Verify your email</h3>
-      <p>
-        Confirm this address belongs to you.
-      </p>
+      <p>Confirm this address belongs to you.</p>
       <>
-        <Button variant="link" size="auto"
+        <Button
+          variant="link"
+          size="auto"
           className="font-semibold underline-offset-4"
           disabled={send.isPending}
           onClick={() => send.mutate()}
         >
-          {send.isPending
-            ? "Requesting link…"
-            : send.isSuccess
-              ? "Request another link"
-              : "Send verification email"}
+          {verificationLabel()}
         </Button>
         {send.isSuccess && (
           <p role="status">

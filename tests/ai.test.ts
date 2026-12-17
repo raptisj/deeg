@@ -45,10 +45,13 @@ for (const name of provider.options) {
   const isOpenAI = name === "openai";
   const client = () => createProvider(name, "fixture", "test-only", 2000);
   function output(text: string, refused = false) {
-    return Response.json(isOpenAI ? {
-      status: "completed", usage: { input_tokens: 7, output_tokens: 2 },
-      output: [{ type: "message", content: [{ type: refused ? "refusal" : "output_text", text }] }],
-    } : {
+    if (isOpenAI) {
+      return Response.json({
+        status: "completed", usage: { input_tokens: 7, output_tokens: 2 },
+        output: [{ type: "message", content: [{ type: refused ? "refusal" : "output_text", text }] }],
+      });
+    }
+    return Response.json({
       candidates: [{ finishReason: refused ? "SAFETY" : "STOP", content: { parts: [{ text }] } }],
       usageMetadata: { promptTokenCount: 7, candidatesTokenCount: 2 },
     });

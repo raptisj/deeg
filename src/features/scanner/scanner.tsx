@@ -2,7 +2,11 @@
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { ApiError, jsonBody, request } from "@/lib/api";
 import { invalidateLibrary } from "@/lib/queries";
@@ -22,8 +26,7 @@ import { choices, scanView, type ScanChoice, type ScanView } from "@/lib/scans";
 import type { Candidate } from "@/lib/metadata";
 import { compress } from "./compress";
 
-const primary =
-  "inline-flex items-center justify-center gap-2";
+const primary = "inline-flex items-center justify-center gap-2";
 type Props = { limits: { edge: number; bytes: number } | null };
 type Photo = { blob: Blob; key: string };
 
@@ -222,12 +225,14 @@ export function Scanner({ limits }: Props) {
   }
 
   const busy = !!progress || searchResults.isFetching;
-  const searchError =
-    searchResults.error instanceof ApiError
-      ? searchResults.error.message
-      : searchResults.isError
-        ? "Search failed."
-        : "";
+
+  function searchErrorMessage() {
+    if (searchResults.error instanceof ApiError)
+      return searchResults.error.message;
+    if (searchResults.isError) return "Search failed.";
+    return "";
+  }
+
   const waiting =
     scan?.status === "identifying" || scan?.status === "verifying";
   const results = searchResults.data?.candidates ?? scan?.candidates ?? [];
@@ -246,7 +251,8 @@ export function Scanner({ limits }: Props) {
       <Button className={primary}>Search</Button>
     </form>
   );
-  const hostedLimit = isHostedLimit(scan?.error?.code) ||
+  const hostedLimit =
+    isHostedLimit(scan?.error?.code) ||
     (mutation.error instanceof ApiError && isHostedLimit(mutation.error.code));
   const needsSettings = [
     "AI_KEY_REQUIRED",
@@ -288,7 +294,8 @@ export function Scanner({ limits }: Props) {
               <Camera aria-hidden size={19} />
               Take photo
             </Button>
-            <Button variant="outline"
+            <Button
+              variant="outline"
               type="button"
               className="inline-flex items-center gap-2 border-current"
               disabled={busy}
@@ -302,18 +309,29 @@ export function Scanner({ limits }: Props) {
       )}
       {preview && !scan && (
         <>
-          <Image unoptimized src={preview} alt="Selected cover" width={112} height={112}
-            className="mx-auto size-28 rounded-lg bg-card object-contain shadow-md md:mx-0" />
-          <ScanOptions busy={busy} onScan={(choice) => submit("scan", undefined, choice)} />
+          <Image
+            unoptimized
+            src={preview}
+            alt="Selected cover"
+            width={112}
+            height={112}
+            className="mx-auto size-28 rounded-lg bg-card object-contain shadow-md md:mx-0"
+          />
+          <ScanOptions
+            busy={busy}
+            onScan={(choice) => submit("scan", undefined, choice)}
+          />
         </>
       )}
       {scan?.recognitionProvider && (
-        <p className="text-sm font-medium">Cover analysis by {providerNames[scan.recognitionProvider]}</p>
+        <p className="text-sm font-medium">
+          Cover analysis by {providerNames[scan.recognitionProvider]}
+        </p>
       )}
       <p role="status" aria-live="polite">
         {searchResults.isFetching
           ? "Searching MusicBrainz…"
-          : progress || notice || searchError || scan?.error?.message}
+          : progress || notice || searchErrorMessage() || scan?.error?.message}
       </p>
       {hostedLimit && <PersonalKeyLink />}
       {needsSettings && (
@@ -372,7 +390,9 @@ export function Scanner({ limits }: Props) {
             <p>No confirmed match. Try searching by artist and title.</p>
           )}
           {results.map((item) => (
-            <Button variant="plain" size="auto"
+            <Button
+              variant="plain"
+              size="auto"
               key={item.musicbrainzId}
               className="block w-full rounded-lg bg-card p-3 text-left break-words hover:underline"
               onClick={() => submit("confirm", item)}
@@ -386,7 +406,10 @@ export function Scanner({ limits }: Props) {
               <CollapsibleTrigger>
                 None of these? Search manually.
               </CollapsibleTrigger>
-              <CollapsibleContent forceMount className="data-[state=closed]:hidden">
+              <CollapsibleContent
+                forceMount
+                className="data-[state=closed]:hidden"
+              >
                 {searchForm}
               </CollapsibleContent>
             </Collapsible>
@@ -394,7 +417,13 @@ export function Scanner({ limits }: Props) {
         </fieldset>
       )}
       {(preview || scan || busy) && (
-        <Button variant="link" size="auto" type="button" className="block py-2" onClick={reset}>
+        <Button
+          variant="link"
+          size="auto"
+          type="button"
+          className="block py-2"
+          onClick={reset}
+        >
           {scan?.verified ? "Scan another cover" : "Discard cover"}
         </Button>
       )}

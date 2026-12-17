@@ -13,7 +13,7 @@ import Link from "next/link";
 import { ArrowUpRight, Disc3, Search } from "lucide-react";
 import { removeEntry } from "@/lib/api";
 import { libraryQuery, invalidateLibrary } from "@/lib/queries";
-import type { Collection } from "@/lib/discovery";
+import type { Collection, DiscoveryPage } from "@/lib/discovery";
 
 const button = "hover:bg-white disabled:opacity-50";
 
@@ -60,7 +60,9 @@ export function Library({
             Search
           </Button>
           {query && (
-            <Button variant="outline" size="sm"
+            <Button
+              variant="outline"
+              size="sm"
               className={button}
               type="button"
               onClick={() => {
@@ -107,12 +109,67 @@ function Results({
   const items = list.isRefetchError
     ? undefined
     : list.data?.pages.flatMap((page) => page.items);
-  const error = deletion.isError
-    ? "Couldn’t remove this entry. Try again."
-    : list.isError
-      ? "Couldn’t load your list. Try again."
-      : "";
 
+  function errorMessage() {
+    if (deletion.isError) return "Couldn’t remove this entry. Try again.";
+    if (list.isError) return "Couldn’t load your list. Try again.";
+    return "";
+  }
+
+  function emptyMessage() {
+    if (query) return "No matches. Try another artist or album.";
+    if (history) return "Your confirmed scans will appear here.";
+    return "Bookmark an album from its details page to save it here.";
+  }
+
+  function renderRemoval(item: DiscoveryPage["items"][number]) {
+    if (recent) return null;
+    if (history && confirm === item.id) {
+      return (
+        <div className="space-y-2">
+          <p className="text-sm">
+            Delete this scan? Bookmarks will stay saved.
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            className={button}
+            onClick={() => setConfirm(null)}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            className={button + " ml-2 text-red-800"}
+            onClick={() => deletion.mutate(item.id)}
+          >
+            Confirm delete
+          </Button>
+        </div>
+      );
+    }
+    return (
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={busy}
+        className={button}
+        aria-label={
+          (history ? "Delete scan of " : "Remove bookmark for ") + item.title
+        }
+        onClick={() =>
+          history ? setConfirm(item.id) : deletion.mutate(item.id)
+        }
+      >
+        {history ? "Delete scan" : "Remove bookmark"}
+      </Button>
+    );
+  }
+
+  const error = errorMessage();
   return (
     <div className="space-y-4" aria-busy={busy}>
       {items?.length === 0 && !list.hasNextPage && (
@@ -120,11 +177,7 @@ function Results({
           role="status"
           className="rounded-2xl border border-dashed bg-card p-8 text-center text-muted-foreground"
         >
-          {query
-            ? "No matches. Try another artist or album."
-            : history
-              ? "Your confirmed scans will appear here."
-              : "Bookmark an album from its details page to save it here."}
+          {emptyMessage()}
         </p>
       )}
       {!!items?.length && (
@@ -167,42 +220,7 @@ function Results({
                   />
                 )}
               </Link>
-              {!recent &&
-                (history && confirm === item.id ? (
-                  <div className="space-y-2">
-                    <p className="text-sm">
-                      Delete this scan? Bookmarks will stay saved.
-                    </p>
-                    <Button variant="outline" size="sm"
-                      disabled={busy}
-                      className={button}
-                      onClick={() => setConfirm(null)}
-                    >
-                      Cancel
-                    </Button>
-                    <Button variant="outline" size="sm"
-                      disabled={busy}
-                      className={button + " ml-2 text-red-800"}
-                      onClick={() => deletion.mutate(item.id)}
-                    >
-                      Confirm delete
-                    </Button>
-                  </div>
-                ) : (
-                  <Button variant="outline" size="sm"
-                    disabled={busy}
-                    className={button}
-                    aria-label={
-                      (history ? "Delete scan of " : "Remove bookmark for ") +
-                      item.title
-                    }
-                    onClick={() =>
-                      history ? setConfirm(item.id) : deletion.mutate(item.id)
-                    }
-                  >
-                    {history ? "Delete scan" : "Remove bookmark"}
-                  </Button>
-                ))}
+              {renderRemoval(item)}
             </li>
           ))}
         </ul>
@@ -210,7 +228,9 @@ function Results({
       {error && <p role="alert">{error}</p>}
       {busy && <p role="status">Updating…</p>}
       {!busy && (list.isError || (list.hasNextPage && !recent)) && (
-        <Button variant="outline" size="sm"
+        <Button
+          variant="outline"
+          size="sm"
           className={button}
           onClick={() =>
             list.isError && !list.isFetchNextPageError

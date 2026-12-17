@@ -20,16 +20,33 @@ export class ScanError extends Error {
   constructor(readonly code: keyof typeof errors) {
     super(errors[code][1]);
   }
-  get status() { return errors[this.code][0]; }
-  get retryable() { return ["TIMEOUT", "RATE_LIMIT", "UNAVAILABLE"].includes(this.code); }
+  get status() {
+    return errors[this.code][0];
+  }
+  get retryable() {
+    return ["TIMEOUT", "RATE_LIMIT", "UNAVAILABLE"].includes(this.code);
+  }
+}
+
+function errorCode(error: ScanError | AIError | MetadataError) {
+  if (error instanceof AIError) return "AI_" + error.code;
+  if (error instanceof MetadataError) return "METADATA_" + error.code;
+  return error.code;
 }
 
 export function failure(error: unknown) {
-  const safe = error instanceof ScanError || error instanceof AIError || error instanceof MetadataError
-    ? error : new ScanError("UNAVAILABLE");
-  const prefix = safe instanceof AIError ? "AI_" : safe instanceof MetadataError ? "METADATA_" : "";
+  const safe =
+    error instanceof ScanError ||
+    error instanceof AIError ||
+    error instanceof MetadataError
+      ? error
+      : new ScanError("UNAVAILABLE");
   return {
     status: safe.status,
-    error: { code: prefix + safe.code, message: safe.message, retryable: safe.retryable },
+    error: {
+      code: errorCode(safe),
+      message: safe.message,
+      retryable: safe.retryable,
+    },
   };
 }
