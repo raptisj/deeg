@@ -15,7 +15,7 @@ export function VerifyEmail({
     mutationFn: async () => {
       const result = await authClient.sendVerificationEmail({
         email,
-        callbackURL: "/settings",
+        callbackURL: "/profile",
       });
       if (result.error) throw new Error("Verification request failed");
     },

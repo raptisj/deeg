@@ -1,5 +1,5 @@
 import { SettingsLink } from "@/components/settings-link";
-import { AccountCard } from "../settings/account-card";
+import { AccountCard } from "./account-card";
 
 export const metadata = { title: "Profile" };
 
@@ -10,7 +10,7 @@ export default function Profile() {
         <h1>Profile</h1>
         <SettingsLink className="hidden md:inline-flex" />
       </div>
-      <AccountCard showSignOut />
+      <AccountCard />
     </>
   );
 }

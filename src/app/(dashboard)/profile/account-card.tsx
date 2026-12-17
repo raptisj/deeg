@@ -4,7 +4,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { VerifyEmail } from "./verify-email";
 import { SignOut } from "./sign-out";
 
-export async function AccountCard({ showSignOut = false }: { showSignOut?: boolean }) {
+export async function AccountCard() {
   const user = await requireUser();
   return (
     <Card className="mt-6">
@@ -23,7 +23,7 @@ export async function AccountCard({ showSignOut = false }: { showSignOut?: boole
         ) : (
           <VerifyEmail email={user.email} canSend={!!process.env.RESEND_API_KEY} />
         )}
-        {showSignOut && <SignOut />}
+        <SignOut />
       </CardContent>
     </Card>
   );

@@ -3,7 +3,6 @@ import { aiService } from "@/server/services/ai";
 import { readAIConfig } from "@/server/ai/config";
 import { getDb } from "@/db";
 import { requireUser } from "@/server/session";
-import { AccountCard } from "./account-card";
 
 export const metadata = { title: "Settings" };
 
@@ -14,7 +13,6 @@ export default async function Settings() {
   return (
     <>
       <h1>Settings</h1>
-      <AccountCard />
       <AISettings providers={providers} settings={settings} usage={usage} />
     </>
   );

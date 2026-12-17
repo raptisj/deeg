@@ -100,12 +100,13 @@ test("local password login keeps the email unverified until the owner follows a 
   expect((await local.api.getSession({ headers }))?.user.emailVerified).toBe(false);
   expect(inbox.has(email)).toBe(false);
   const requestLink = (address: string) => local.api.sendVerificationEmail({
-    headers, body: { email: address, callbackURL: "/settings" }, asResponse: true,
+    headers, body: { email: address, callbackURL: "/profile" }, asResponse: true,
   });
   expect((await requestLink("other@example.com")).status).toBe(400);
   expect((await requestLink(email)).ok).toBe(true);
   const verify = await local.handler(new Request(inbox.get(email)!, { headers }));
   expect(verify.status).toBe(302);
+  expect(new URL(verify.headers.get("location")!, origin).pathname).toBe("/profile");
   expect((await local.api.getSession({ headers }))?.user.emailVerified).toBe(true);
 });
 
