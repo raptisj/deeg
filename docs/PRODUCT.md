@@ -17,7 +17,7 @@
 
 - Check the artist, title and release year when available. Search for the album on Spotify, YouTube or Bandcamp.
 - Opening a scanned album automatically requests missing sound insights from your default provider. Charges may apply. If the request fails, you can retry without losing the album.
-- Edit the description, context and musical tags privately. Compare your edits with the original AI interpretation or restore it.
+- Edit the description, context and musical tags privately. Under **About the sound**, choose **Restore original insights** and confirm to discard your edits and return to the original AI interpretation.
 - **Related discoveries** shows up to three albums from your history and bookmarks, with the tags they share. Open any match to explore it.
 
 ## History and bookmarks

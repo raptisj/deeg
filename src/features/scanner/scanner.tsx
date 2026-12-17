@@ -28,7 +28,10 @@ import type { Candidate } from "@/lib/metadata";
 import { compress } from "./compress";
 
 const primary = "inline-flex items-center justify-center gap-2";
-type Props = { children: React.ReactNode; limits: { edge: number; bytes: number } | null };
+type Props = {
+  children: React.ReactNode;
+  limits: { edge: number; bytes: number } | null;
+};
 type Photo = { blob: Blob; key: string };
 
 export function Scanner({ children, limits }: Props) {
@@ -342,11 +345,6 @@ export function Scanner({ children, limits }: Props) {
             onScan={(choice) => submit("scan", undefined, choice)}
           />
         </>
-      )}
-      {scan?.recognitionProvider && (
-        <p className="text-sm font-medium">
-          Cover analysis by {providerNames[scan.recognitionProvider]}
-        </p>
       )}
       <p role="status" aria-live="polite">
         {searchResults.isFetching

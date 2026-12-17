@@ -238,7 +238,9 @@ test.describe("verified account", () => {
     await picker.press("Enter");
     await expect(menu).toBeVisible();
     await page.keyboard.press("Home");
-    await expect(menu.getByRole("option", { name: "OpenAI · Hosted" })).toBeFocused();
+    await expect(
+      menu.getByRole("option", { name: "OpenAI · Hosted" }),
+    ).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(picker).toHaveText("OpenAI · Hosted");
     await expect(current).toContainText("Google Gemini · Hosted");
@@ -313,9 +315,7 @@ test.describe("verified account", () => {
         name: "Use your own API key in Settings",
       });
       await page.getByLabel("Gallery image").setInputFiles(file);
-      await expect(
-        page.getByText("0 scans left today"),
-      ).toBeVisible();
+      await expect(page.getByText("0 scans left today")).toBeVisible();
       await expect(scan).toBeDisabled();
       if (showByok)
         await expect(key).toHaveAttribute("href", "/settings#personal-keys");
@@ -336,11 +336,15 @@ test.describe("verified account", () => {
       usage.hostedAvailable = true;
       usage.resetAt = new Date(Date.now() + 3000).toISOString();
       await page.getByLabel("Gallery image").setInputFiles(file);
-      await expect(page.getByText("2 scans left today", { exact: true })).toBeVisible();
+      await expect(
+        page.getByText("2 scans left today", { exact: true }),
+      ).toBeVisible();
       await expect(scan).toBeEnabled();
       usage.used = 0;
       usage.resetAt = new Date(Date.now() + 86400000).toISOString();
-      await expect(page.getByText("10 scans left today", { exact: true })).toBeVisible({
+      await expect(
+        page.getByText("10 scans left today", { exact: true }),
+      ).toBeVisible({
         timeout: 8000,
       });
       await page.route("**/api/scans", (route) =>
@@ -481,7 +485,9 @@ test.describe("verified account", () => {
       }),
     );
     await page.getByLabel("Gallery image").setInputFiles(file);
-    await expect(page.getByRole("button", { name: "Scan cover" })).toBeEnabled();
+    await expect(
+      page.getByRole("button", { name: "Scan cover" }),
+    ).toBeEnabled();
     await expect(page.getByRole("radio")).toHaveCount(0);
     const started = page.waitForResponse((response) =>
       response.url().endsWith("/api/scans"),
@@ -529,7 +535,9 @@ test.describe("verified account", () => {
     await page.getByRole("button", { name: "Search", exact: true }).click();
     await page.getByRole("button", { name: /Test.*Example/ }).click();
     await expect(page.getByText("Scan saved")).toBeVisible();
-    await expect(page.locator('[data-slot="toast"]')).toHaveText("Scan added to History.");
+    await expect(page.locator('[data-slot="toast"]')).toHaveText(
+      "Scan added to History.",
+    );
     await expect(
       page.getByRole("link", { name: "View album" }),
     ).toHaveAttribute("href", /^\/albums\/[a-f0-9-]+$/);
@@ -554,14 +562,21 @@ test.describe("verified account", () => {
       });
     });
     await page.getByLabel("Gallery image").setInputFiles(file);
-    await expect(page.getByText("1 scan left today", { exact: true })).toBeVisible();
+    await expect(
+      page.getByText("1 scan left today", { exact: true }),
+    ).toBeVisible();
     await expect(page.getByRole("radio")).toHaveCount(0);
-    await expect(page.getByText(/behind the cover|Photograph a vinyl|AI provider for this|Scanning sends|Resets at midnight|Hosted ·/i)).toHaveCount(0);
+    await expect(
+      page.getByText(
+        /behind the cover|Photograph a vinyl|AI provider for this|Scanning sends|Resets at midnight|Hosted ·/i,
+      ),
+    ).toHaveCount(0);
     await page.getByRole("button", { name: "Scan cover" }).click();
-    await expect(page.getByText("Cover analysis by OpenAI")).toBeVisible();
     await page.getByRole("button", { name: "Scan another cover" }).click();
     await page.getByLabel("Gallery image").setInputFiles(file);
-    await expect(page.getByRole("button", { name: "Scan cover" })).toBeEnabled();
+    await expect(
+      page.getByRole("button", { name: "Scan cover" }),
+    ).toBeEnabled();
     const suggestion = {
       ...item,
       musicbrainzId: randomUUID(),
@@ -605,18 +620,32 @@ test.describe("verified account", () => {
       ["unclear", "couldn’t see the cover clearly"],
       ["unrecognized", "couldn’t identify this album"],
     ]) {
-      await page.route("**/api/scans", (route) =>
-        route.fulfill({
-          json: { ...result, status: "needs_confirmation", coverIssue, error: null, retry: null },
-        }), { times: 1 });
+      await page.route(
+        "**/api/scans",
+        (route) =>
+          route.fulfill({
+            json: {
+              ...result,
+              status: "needs_confirmation",
+              coverIssue,
+              error: null,
+              retry: null,
+            },
+          }),
+        { times: 1 },
+      );
       await page.getByLabel("Gallery image").setInputFiles(file);
       await page.getByRole("button", { name: "Scan cover" }).click();
       await expect(page.getByText(message)).toBeVisible();
-      await expect(searchField).toHaveCount(coverIssue === "not_a_cover" ? 0 : 1);
+      await expect(searchField).toHaveCount(
+        coverIssue === "not_a_cover" ? 0 : 1,
+      );
       const chooser = page.waitForEvent("filechooser");
       await page.getByRole("button", { name: "Retake photo" }).click();
       await (await chooser).setFiles(file);
-      await expect(page.getByRole("button", { name: "Scan cover" })).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Scan cover" }),
+      ).toBeVisible();
       await page.getByRole("button", { name: "Discard cover" }).click();
     }
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);
@@ -1060,11 +1089,15 @@ test.describe("verified account", () => {
       await page
         .getByRole("textbox", { name: "Context", exact: true })
         .fill("Personal context");
-      const removeSoul = page.getByRole("button", { name: "Remove soul from Genres" });
+      const removeSoul = page.getByRole("button", {
+        name: "Remove soul from Genres",
+      });
       await expect(removeSoul.locator("svg")).toBeVisible();
-      const capitalization = await removeSoul.locator("span").evaluate(
-        (label) => getComputedStyle(label, "::first-letter").textTransform,
-      );
+      const capitalization = await removeSoul
+        .locator("span")
+        .evaluate(
+          (label) => getComputedStyle(label, "::first-letter").textTransform,
+        );
       expect(capitalization).toBe("uppercase");
       await removeSoul.click();
       await expect(removeSoul).toHaveCount(0);
@@ -1089,9 +1122,11 @@ test.describe("verified account", () => {
         ),
       ).toBe(true);
       await page.getByRole("button", { name: "Save changes" }).click();
-      await expect(page.locator('[data-slot="toast"]')).toHaveText("Changes saved.");
+      await expect(page.locator('[data-slot="toast"]')).toHaveText(
+        "Changes saved.",
+      );
       await expect(
-        page.getByRole("heading", { name: "Your interpretation" }),
+        page.getByRole("heading", { name: "About the sound" }),
       ).toBeVisible();
       await expect(connections).toContainText("No close matches yet");
       await page.reload();
@@ -1114,11 +1149,18 @@ test.describe("verified account", () => {
       ]) {
         await expect(page.getByText(text, { exact: true })).toBeVisible();
       }
-      await page.getByText("View original AI interpretation").click();
       await expect(
-        page.getByText("A <strong>bright</strong> sound."),
-      ).toBeVisible();
-      const restore = page.getByRole("button", { name: "Restore original" });
+        page.getByText("Edited by you from the original AI interpretation."),
+      ).toHaveCount(0);
+      await expect(
+        page.getByText("View original AI interpretation"),
+      ).toHaveCount(0);
+      const original = page.getByText("A <strong>bright</strong> sound.");
+      await expect(original).toHaveCount(0);
+      const restore = page.getByRole("button", {
+        name: "Restore original insights",
+        exact: true,
+      });
       await restore.click();
       const confirmation = page.getByRole("alertdialog", {
         name: "Restore the original AI interpretation?",
@@ -1132,8 +1174,12 @@ test.describe("verified account", () => {
       await expect(
         page.getByRole("heading", { name: "About the sound" }),
       ).toBeVisible();
+      await expect(original).toBeVisible();
+      await expect(restore).toHaveCount(0);
       await expect(page.getByText("Personal context")).toHaveCount(0);
-      await expect(page.locator('[data-slot="toast"]')).toHaveText("Original insights restored.");
+      await expect(page.locator('[data-slot="toast"]')).toHaveText(
+        "Original insights restored.",
+      );
       await expect(connections.getByRole("link")).toBeVisible();
       await connections.getByRole("link").click();
       await expect(

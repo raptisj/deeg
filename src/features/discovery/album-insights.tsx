@@ -3,11 +3,6 @@
 import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
 import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
-import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -238,46 +233,40 @@ export function AlbumInsights({
       <>
         <InsightDisplay data={data} />
         {data.original && (
-          <Collapsible className="space-y-4 border-t pt-3">
-            <CollapsibleTrigger className="font-medium">
-              View original AI interpretation
-            </CollapsibleTrigger>
-            <CollapsibleContent className="space-y-4">
-              <InsightDisplay data={data.original} />
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
-                  <Button
-                    variant="link"
-                    size="auto"
-                    disabled={edit.isPending}
-                    className="py-2"
-                  >
-                    Restore original
-                  </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogTitle className="text-xl font-bold">
-                    Restore the original AI interpretation?
-                  </AlertDialogTitle>
-                  <AlertDialogDescription>
-                    Your personal changes will be removed.
-                  </AlertDialogDescription>
-                  <div className="flex flex-wrap justify-end gap-2">
-                    <AlertDialogCancel asChild>
-                      <Button variant="outline" size="sm">
-                        Cancel
-                      </Button>
-                    </AlertDialogCancel>
-                    <AlertDialogAction asChild>
-                      <Button size="sm" onClick={() => edit.mutate(null)}>
-                        Restore original
-                      </Button>
-                    </AlertDialogAction>
-                  </div>
-                </AlertDialogContent>
-              </AlertDialog>
-            </CollapsibleContent>
-          </Collapsible>
+          <div className="border-t pt-3">
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button
+                  variant="link"
+                  size="auto"
+                  disabled={edit.isPending}
+                  className="py-2"
+                >
+                  Restore original insights
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogTitle className="text-xl font-bold">
+                  Restore the original AI interpretation?
+                </AlertDialogTitle>
+                <AlertDialogDescription>
+                  Your personal changes will be removed.
+                </AlertDialogDescription>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <AlertDialogCancel asChild>
+                    <Button variant="outline" size="sm">
+                      Cancel
+                    </Button>
+                  </AlertDialogCancel>
+                  <AlertDialogAction asChild>
+                    <Button size="sm" onClick={() => edit.mutate(null)}>
+                      Restore original
+                    </Button>
+                  </AlertDialogAction>
+                </div>
+              </AlertDialogContent>
+            </AlertDialog>
+          </div>
         )}
       </>
     );
@@ -291,7 +280,7 @@ export function AlbumInsights({
             <span title="AI interpretation">
               <AudioLines className="text-accent" aria-hidden />
             </span>
-            {data?.original ? "Your interpretation" : "About the sound"}
+            About the sound
           </h2>
           {data && (
             <div
@@ -314,11 +303,6 @@ export function AlbumInsights({
           </p>
         )}
       </div>
-      {data?.original && (
-        <p className="text-sm text-muted-foreground">
-          Edited by you from the original AI interpretation.
-        </p>
-      )}
       {renderInsights()}
     </section>
   );
