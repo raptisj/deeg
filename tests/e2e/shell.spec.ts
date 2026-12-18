@@ -1049,6 +1049,7 @@ test.describe("verified account", () => {
       const art = page.getByRole("img", { name: "Day & Night album cover" });
       if (process.env.COVER_ART_ENABLED === "true") {
         await expect(art).toHaveAttribute("src", cover);
+        await expect(art).toHaveAttribute("loading", "eager");
         await expect(art).toHaveAttribute("referrerpolicy", "no-referrer");
         await expect(art).toHaveJSProperty("naturalWidth", 50);
         await expect(

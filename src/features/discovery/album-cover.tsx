@@ -11,7 +11,7 @@ export function AlbumCover({ url, title }: { url: string | null; title: string }
       {url && !failed ? (
         <a href="https://coverartarchive.org/" target="_blank" rel="noopener noreferrer"
           className="relative block rounded-lg focus-visible:outline-offset-[-4px]" title="Cover Art Archive">
-          <Image unoptimized src={url} alt={title + " album cover"} width={500} height={500}
+          <Image unoptimized loading="eager" src={url} alt={title + " album cover"} width={500} height={500}
             referrerPolicy="no-referrer" onError={() => setFailed(true)}
             className="aspect-square w-full rounded-lg object-contain" />
           <span className="absolute right-2 bottom-2 rounded-full bg-black/65 p-1.5 text-white">
