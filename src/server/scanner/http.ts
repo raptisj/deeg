@@ -1,4 +1,6 @@
 import "server-only";
+import { after } from "next/server";
+import { albumArtwork } from "../services/artwork";
 import { randomUUID } from "node:crypto";
 import { getAppSession } from "../../lib/auth";
 import { getDb } from "../../db";
@@ -43,7 +45,9 @@ export async function scanRoute(request: Request, action: "start" | "read" | "co
     const owner = session.user;
     const db = getDb();
     const config = readAIConfig(process.env);
-    const service = scanService(db, owner, aiService(db, owner, config), getMetadata());
+    const service = scanService(db, owner, aiService(db, owner, config), getMetadata(), (group) => {
+      after(async () => { await albumArtwork(db, group); });
+    });
     if (action === "read") return Response.json(view(await service.read(uuid(rawId))), { headers });
     const limits = scanLimits(process.env);
     if (!limits) throw new ScanError("DISABLED");

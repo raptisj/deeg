@@ -6,6 +6,7 @@ export const saveBookmark = z.strictObject({ albumId: z.uuid() });
 export const savedBookmark = saveBookmark.extend({ id: z.uuid(), savedAt: z.iso.datetime() });
 export const discoveryItem = z.strictObject({
   id: z.uuid(), albumId: z.uuid(), title: text, artist: text,
+  artworkUrl: z.templateLiteral(["https://coverartarchive.org/release-group/", z.uuid(), "/front-500"]).nullable(),
   firstReleaseDate: date.nullable(), timestamp: z.iso.datetime(),
 });
 export const discoveryPage = z.strictObject({

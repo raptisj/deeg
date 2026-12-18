@@ -100,11 +100,39 @@ test("distinct sessions sync history and bookmarks while another account stays i
     expect((await foreign.request.post(api, { headers, data })).status()).toBe(404);
     for (const path of [mark, scan]) expect((await foreign.request.delete(path, { headers })).status()).toBe(404);
     for (const path of [api, "/api/scans"]) expect(await (await foreign.request.get(path)).json()).toEqual({ items: [], nextCursor: null });
+    const cover = "https://coverartarchive.org/release-group/" + group + "/front-500";
+    await pool.query(`update albums set artwork_url=$2, artwork_source='cover-art-archive',
+      artwork_status='available', artwork_checked_at=now() where id=$1`, [albumId, cover]);
+    for (const device of [page, second]) {
+      await device.route(cover, route => route.fulfill({
+        contentType: "image/svg+xml",
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="50" height="50"/>',
+      }));
+    }
     await second.evaluate(() => window.dispatchEvent(new Event("focus")));
     await expect(second.getByRole("link", { name: /Night Sky/ })).toHaveCount(1);
 
     await page.goto("/history");
     await expect(page.getByText("Scanned just now")).toBeVisible();
+    for (const device of [page, second]) {
+      const row = device.getByRole("link", { name: /Night Sky/ });
+      if (process.env.COVER_ART_ENABLED === "true") {
+        const image = row.locator("img");
+        await expect(image).toHaveAttribute("src", cover);
+        await expect(image).toHaveAttribute("referrerpolicy", "no-referrer");
+        await expect(image).toHaveJSProperty("naturalWidth", 50);
+        await expect(image).toHaveCSS("width", "48px");
+      } else {
+        await expect(row.locator("svg")).toBeVisible();
+      }
+    }
+    if (process.env.COVER_ART_ENABLED === "true") {
+      const failed = page.waitForResponse(cover);
+      await page.route(cover, route => route.fulfill({ status: 404 }));
+      await page.reload();
+      expect((await failed).status()).toBe(404);
+      await expect(page.getByRole("link", { name: /Night Sky/ }).locator("svg")).toBeVisible();
+    }
     await page.getByLabel("Artist or album").fill("missing");
     await page.getByRole("button", { name: "Search" }).click();
     await expect(page.getByText(/No matches/)).toBeVisible();
@@ -137,7 +165,7 @@ test("distinct sessions sync history and bookmarks while another account stays i
     await test.step("library skeletons distinguish new results, pagination and background refresh", async () => {
       const item = {
         id: randomUUID(), albumId: randomUUID(), title: "Night Sky", artist: "Blue Moon",
-        firstReleaseDate: null, timestamp: new Date().toISOString(),
+        firstReleaseDate: null, artworkUrl: null, timestamp: new Date().toISOString(),
       };
       const skeletons = page.locator('main li[aria-hidden="true"]');
       const album = page.getByRole("link", { name: /Night Sky/ });

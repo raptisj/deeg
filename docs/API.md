@@ -30,7 +30,7 @@ Use internal album UUIDs for `:id`. Only search accepts query parameters.
 
 ## History and bookmarks
 
-- `GET /scans` and `GET /bookmarks` accept `q`, `limit` (1–100, default 20) and `cursor`. Pass `nextCursor` unchanged with the same search until null.
+- `GET /scans` and `GET /bookmarks` accept `q`, `limit` (1–100, default 20) and `cursor`. Pass `nextCursor` unchanged with the same search until null. Each item includes `artworkUrl`, which is null when artwork is disabled or unavailable.
 - `POST /bookmarks` accepts `{albumId}`. A new bookmark returns 201, an existing one 200.
 - `DELETE /scans/:id` and `DELETE /bookmarks/:id` take the corresponding record ID, not the album ID.
 

@@ -17,6 +17,9 @@ export function discoveryRepository(db: NodePgDatabase, owner: { id: string }) {
       const timestamp = sql<string>`to_char(${time} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
       const rows = await db.select({
         id: table.id, albumId: albums.id, title: albums.title, artist: albums.artistCredit,
+        artworkUrl: process.env.COVER_ART_ENABLED === "true"
+          ? sql<string | null>`case when ${albums.artworkStatus} = 'available' then ${albums.artworkUrl} end`
+          : sql<null>`null`,
         firstReleaseDate: albums.firstReleaseDate, timestamp,
       }).from(table).innerJoin(albums, eq(table.albumId, albums.id)).where(and(
         scope[collection], history ? eq(scans.status, "completed") : undefined,

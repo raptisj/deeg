@@ -24,6 +24,7 @@
 ## History and bookmarks
 
 - Search either list by artist or album. Both are private and sync across your devices.
+- When artwork is enabled, both lists show available album covers. A record icon appears if a cover is unavailable or fails to load.
 - **History** records each confirmed scan, including repeats. Deleting a scan keeps the bookmark and does not restore your allowance.
 - **Bookmarks** saves each album once. Removing a bookmark keeps your scans. A bookmark alone lets you revisit existing insights. Scan again to generate new ones.
 

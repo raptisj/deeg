@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import { expect, test } from "vitest";
-import { aiUsage, albumInsights, scans, userSettings } from "../../src/db/schema/app";
+import { expect, test, vi } from "vitest";
+import { aiUsage, albumInsights, albums, scans, userSettings } from "../../src/db/schema/app";
 import { user } from "../../src/db/schema/auth";
 import { parseDiscoveryQuery } from "../../src/lib/discovery";
 import { readAIConfig } from "../../src/server/ai/config";
@@ -29,6 +29,30 @@ export function discoveryScenarios(db: NodePgDatabase) {
     }
     return { owner, album, repo, service, scan };
   }
+
+  test("both lists only expose available artwork while enabled", async () => {
+    const { repo, album, scan } = await fixture();
+    await scan();
+    await repo.save(album.id);
+    const url = "https://coverartarchive.org/release-group/" + album.musicbrainzId + "/front-500";
+    async function check(expected: string | null) {
+      for (const kind of ["scans", "bookmarks"] as const) {
+        expect((await repo.list(kind, { limit: 1 })).items[0].artworkUrl).toBe(expected);
+      }
+    }
+    try {
+      vi.stubEnv("COVER_ART_ENABLED", "true");
+      await check(null);
+      await db.update(albums).set({
+        artworkStatus: "available", artworkUrl: url, artworkCheckedAt: new Date(), artworkSource: "cover-art-archive",
+      }).where(eq(albums.id, album.id));
+      await check(url);
+      vi.stubEnv("COVER_ART_ENABLED", "false");
+      await check(null);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 
   test("history keeps repeat events and uses stable cursors, literal search and completed rows only", async () => {
     const { repo, album, scan } = await fixture();

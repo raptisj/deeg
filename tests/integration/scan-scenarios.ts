@@ -26,8 +26,9 @@ export function scanScenarios(db: NodePgDatabase) {
     const search = vi.fn().mockResolvedValue([match]);
     const lookup = vi.fn().mockResolvedValue(match);
     const metadata = metadataService(metadataRepository(db), { search, lookup }, 0);
-    const service = scanService(db, owner, { execute }, metadata);
-    return { service, execute, search, lookup, match, owner, metadata };
+    const onCompleted = vi.fn();
+    const service = scanService(db, owner, { execute }, metadata, onCompleted);
+    return { onCompleted, service, execute, search, lookup, match, owner, metadata };
   }
 
   test("a real BYOK reservation records identification exactly once with no enrichment", async () => {
@@ -89,7 +90,7 @@ export function scanScenarios(db: NodePgDatabase) {
   });
 
   test("clear recognition requires verification, persists one completed scan and supports repeat scans", async () => {
-    const { service, execute, lookup, match } = await setup();
+    const { service, execute, lookup, match, onCompleted } = await setup();
     const key = randomUUID();
     const attempts = await Promise.all([service.start(key, image(), deadline()), service.start(key, image(), deadline())]);
     expect(attempts[0].row.id).toBe(attempts[1].row.id);
@@ -97,6 +98,7 @@ export function scanScenarios(db: NodePgDatabase) {
     expect(lookup).toHaveBeenCalledWith(match.musicbrainzId);
     const completed = await service.read(attempts[0].row.id);
     expect(view(completed)).toMatchObject({ status: "completed", verified: match, candidates: [] });
+    expect(onCompleted.mock.calls).toEqual([[match.musicbrainzId]]);
     const [stored] = await db.select().from(scans).where(eq(scans.id, completed.id));
     expect(stored.scannedAt).toBeInstanceOf(Date);
     expect(Object.keys(stored.candidates as object).sort()).toEqual(["hints", "matches", "revision", "selected"]);
@@ -107,7 +109,7 @@ export function scanScenarios(db: NodePgDatabase) {
   });
 
   test("uncertain or conflicting suggestions require a real selection and enforce owner isolation", async () => {
-    const { service, execute, match, lookup } = await setup();
+    const { service, execute, match, lookup, onCompleted } = await setup();
     execute.mockResolvedValueOnce({ data: { coverIssue: null, candidates: [{ ...hint, confidence: "low" }] } });
     const { row } = await service.start(randomUUID(), image(), deadline());
     expect(row.status).toBe("needs_confirmation");
@@ -118,9 +120,11 @@ export function scanScenarios(db: NodePgDatabase) {
     await expect(other.confirm(row.id, choice, deadline())).rejects.toMatchObject({ status: 404 });
     await expect(other.retry(row.id, row.revision, deadline(), image())).rejects.toMatchObject({ status: 404 });
     await expect(service.confirm(row.id, { musicbrainzId: randomUUID() }, deadline())).rejects.toMatchObject({ status: 400 });
+    expect(onCompleted).not.toHaveBeenCalled();
     const confirmed = await service.confirm(row.id, choice, deadline());
     expect(confirmed.status).toBe("completed");
     expect(await service.confirm(row.id, choice, deadline())).toEqual(confirmed);
+    expect(onCompleted.mock.calls).toEqual([[match.musicbrainzId]]);
     await expect(service.confirm(row.id, { musicbrainzId: randomUUID() }, deadline())).rejects.toMatchObject({ status: 409 });
     expect(lookup).toHaveBeenCalledTimes(1);
   });

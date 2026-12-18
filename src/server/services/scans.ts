@@ -32,7 +32,10 @@ async function bounded<T>(deadline: number, run: () => Promise<T>) {
   }
 }
 
-export function scanService(db: NodePgDatabase, owner: { id: string }, ai: AI, metadata: Metadata) {
+export function scanService(
+  db: NodePgDatabase, owner: { id: string }, ai: AI, metadata: Metadata,
+  onCompleted?: (group: string) => void,
+) {
   const repo = scanRepository(db, owner);
   function failed(row: Attempt, cause: unknown) {
     return repo.move(row, "failed", {
@@ -47,16 +50,21 @@ export function scanService(db: NodePgDatabase, owner: { id: string }, ai: AI, m
 
   async function verify(row: Attempt, deadline: number) {
     const selected = row.selected!;
+    let albumId: string;
+    let facts: Candidate;
     try {
       const album = await bounded(deadline, () => metadata.verify(selected));
-      const facts = candidate.parse({
+      albumId = album.id;
+      facts = candidate.parse({
         musicbrainzId: album.musicbrainzId, artist: album.artist,
         title: album.title, firstReleaseDate: album.firstReleaseDate,
       });
-      return repo.move(row, "completed", { selected: facts }, album.id);
     } catch (error) {
       return failed(row, error);
     }
+    const completed = await repo.move(row, "completed", { selected: facts }, albumId);
+    onCompleted?.(facts.musicbrainzId);
+    return completed;
   }
 
   async function search(row: Attempt, deadline: number) {

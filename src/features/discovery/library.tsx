@@ -10,6 +10,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, Disc3, Search } from "lucide-react";
 import { removeEntry } from "@/lib/api";
@@ -21,6 +22,26 @@ const button = "hover:bg-white disabled:opacity-50";
 
 const row = "flex flex-wrap items-center justify-between gap-3 p-4 sm:px-6";
 const album = "flex min-w-0 flex-[1_1_16rem] items-center gap-3";
+
+function AlbumThumbnail({ url }: { url: string | null }) {
+  const [failed, setFailed] = useState(false);
+  if (!url || failed) {
+    return <Disc3 aria-hidden className="size-10 shrink-0 rounded-full bg-accent p-2" />;
+  }
+  return (
+    <Image
+      unoptimized
+      src={url}
+      alt=""
+      width={48}
+      height={48}
+      loading="lazy"
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+      className="size-12 shrink-0 rounded-lg object-cover"
+    />
+  );
+}
 
 function AlbumSkeletons({ recent }: { recent: boolean }) {
   return [144, 192, 120].map((width) => (
@@ -221,10 +242,7 @@ function Results({
                 href={"/albums/" + item.albumId}
                 className={"group " + album}
               >
-                <Disc3
-                  aria-hidden
-                  className="size-10 shrink-0 rounded-full bg-accent p-2"
-                />
+                <AlbumThumbnail key={item.artworkUrl} url={recent ? null : item.artworkUrl} />
                 <div className="min-w-0 wrap-anywhere">
                   <h3 className="text-lg font-bold group-hover:underline">
                     {item.title}
