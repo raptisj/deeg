@@ -2,7 +2,7 @@
 
 import { useEffect, useTransition } from "react";
 import { Dialog } from "radix-ui";
-import { Check, Heart, Plus } from "lucide-react";
+import { Check, ChevronDown, Ellipsis, Heart, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/components/ui/toast";
@@ -17,14 +17,16 @@ const choices = {
 };
 
 export function LibraryButton({
-  albumId, libraryItemId, title, status, inList = false,
+  albumId, libraryItemId, title, status, view,
 }: {
   albumId: string;
   libraryItemId: string | null;
   title: string;
   status: LibraryStatus | null;
-  inList?: boolean;
+  view?: "all" | LibraryStatus;
 }) {
+  const inList = view !== undefined;
+  const more = view === "have";
   const router = useRouter();
   const [refreshing, startTransition] = useTransition();
   const toast = useToast();
@@ -36,6 +38,10 @@ export function LibraryButton({
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
   }, [router, inList]);
+
+  function undoMove() {
+    change.mutate("want");
+  }
 
   const change = useMutation({
     mutationFn: async (next: LibraryStatus | null) => {
@@ -50,26 +56,55 @@ export function LibraryButton({
     },
     onError: () => toast("Couldn’t update your library.", "error"),
     onSuccess: (saved) => {
-      toast(saved ? "Saved to " + choices[saved].label + "." : "Removed from Library.");
+      if (view === "want" && saved === "have") {
+        toast("Moved to Have.", "success", {
+          label: "Undo", altText: "Move " + title + " back to Want", onClick: undoMove,
+        });
+      } else {
+        toast(saved ? "Saved to " + choices[saved].label + "." : "Removed from Library.");
+      }
       if (!inList) startTransition(() => router.refresh());
+      // The notification can outlive the row if the album is opened before Undo.
+      else if (location.pathname === "/albums/" + albumId) router.refresh();
       return invalidateLibrary(client, "library");
     },
   });
   const pending = change.isPending || refreshing;
   const { label, icon: Icon } = status ? choices[status] : { label: "Add", icon: Plus };
 
+  if (view === "want") {
+    return (
+      <LoadingButton
+        variant="outline"
+        size="sm"
+        loading={pending}
+        aria-label={"I have this · " + title}
+        className="min-h-11 shrink-0 px-3 hover:bg-accent/20"
+        onClick={() => change.mutate("have")}
+      >
+        <Check aria-hidden size={16} />
+        I have this
+      </LoadingButton>
+    );
+  }
+
   return (
     <Dialog.Root>
       <Dialog.Trigger asChild>
         <LoadingButton
-          variant={inList ? "outline" : "plain"}
-          size={inList ? "sm" : "icon"}
+          variant={inList && !more ? "outline" : "plain"}
+          size={inList && !more ? "sm" : "icon"}
           loading={pending}
-          aria-label={status ? label + " · Change library status for " + title : "Add to Library"}
+          aria-label={more ? "More options for " + title : status ? label + " · Change library status for " + title : "Add to Library"}
           className="w-auto justify-self-end rounded-full px-3 font-semibold hover:bg-black/5 disabled:opacity-60"
         >
-          <Icon aria-hidden size={inList ? 17 : 22} />
-          <span className={status ? "" : "hidden md:inline"}>{label}</span>
+          {more ? <Ellipsis aria-hidden size={20} /> : (
+            <>
+              <Icon aria-hidden size={inList ? 17 : 22} />
+              <span className={status ? "" : "hidden md:inline"}>{label}</span>
+              {view === "all" && <ChevronDown aria-hidden size={14} />}
+            </>
+          )}
         </LoadingButton>
       </Dialog.Trigger>
       <Dialog.Portal>

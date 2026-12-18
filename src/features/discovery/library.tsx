@@ -206,7 +206,7 @@ function Results({
   function renderAction(item: DiscoveryPage["items"][number]) {
     if (recent) return null;
     if (!history) {
-      return <LibraryButton inList albumId={item.albumId} libraryItemId={item.id}
+      return <LibraryButton view={status ?? "all"} albumId={item.albumId} libraryItemId={item.id}
         title={item.title} status={item.status ?? null} />;
     }
     const removing = deletion.isPending && deletion.variables === item.id;

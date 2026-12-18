@@ -31,7 +31,8 @@
 - **History** records each confirmed scan, including repeats. Deleting a scan leaves your library unchanged and does not restore your allowance.
 - On an album, tap **+** and choose **Want** to save it for later or **Have** if you own it. When you scan the album again, its current status appears on the album page.
 - **Library** opens on **All**. Choose **Want** or **Have** to narrow the list. Search applies within the selected filter. Previous bookmarks appear under **Want**.
-- Tap an album’s status in Library or on its details page to change it or choose **Remove from Library**. Each album has one status. Changing it keeps the original save date. Removing it keeps your scans.
+- In **Want**, tap **I have this** to move an album directly to **Have**. Choose **Undo** in the notification to move it back.
+- In **Have**, tap **…** for more options. In **All** or on the album page, tap the current status to change it or choose **Remove from Library**. Each album has one status. Changing it keeps the original save date. Removing it keeps your scans.
 - If an album remains only in Library, you can revisit existing insights. Scan again to generate new ones.
 
 You can add deeg to your home screen. Scanning and access to your library require an internet connection.

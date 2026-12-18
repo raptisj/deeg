@@ -4,7 +4,8 @@ import { CircleAlert, CircleCheck, X } from "lucide-react";
 import { Toast } from "radix-ui";
 import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
 
-type Notify = (message: string, tone?: "success" | "error") => void;
+type ToastAction = { label: string; altText: string; onClick: () => void };
+type Notify = (message: string, tone?: "success" | "error", action?: ToastAction) => void;
 const ToastContext = createContext<Notify | null>(null);
 
 export function useToast() {
@@ -14,17 +15,17 @@ export function useToast() {
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [notice, setNotice] = useState<{ id: number; message: string; error: boolean }>();
-  const notify = useCallback<Notify>((message, tone) => {
+  const [notice, setNotice] = useState<{ id: number; message: string; error: boolean; action?: ToastAction }>();
+  const notify = useCallback<Notify>((message, tone, action) => {
     // Replace stale feedback and restart the timer even for repeated actions.
-    setNotice(previous => ({ id: (previous?.id ?? 0) + 1, message, error: tone === "error" }));
+    setNotice(previous => ({ id: (previous?.id ?? 0) + 1, message, action, error: tone === "error" }));
   }, []);
 
   return (
     <ToastContext.Provider value={notify}>
       {children}
       {notice && (
-        <Toast.Provider duration={4000}>
+        <Toast.Provider duration={notice.action ? 8000 : 4000}>
           <Toast.Root
             key={notice.id}
             data-slot="toast"
@@ -36,6 +37,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               <CircleCheck aria-hidden className="size-5 shrink-0 text-accent" />
             )}
             <Toast.Title className="flex-1 text-sm font-semibold">{notice.message}</Toast.Title>
+            {notice.action && (
+              <Toast.Action
+                altText={notice.action.altText}
+                onClick={notice.action.onClick}
+                className="min-h-11 px-2 text-sm font-bold underline underline-offset-4 focus-visible:outline-accent"
+              >
+                {notice.action.label}
+              </Toast.Action>
+            )}
             <Toast.Close
               aria-label="Dismiss notification"
               className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-white/10 focus-visible:outline-accent"
