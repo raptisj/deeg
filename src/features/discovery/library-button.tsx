@@ -108,8 +108,8 @@ export function LibraryButton({
         </LoadingButton>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
-        <Dialog.Content className="fixed inset-x-0 bottom-0 z-50 grid max-h-[90dvh] gap-3 overflow-auto rounded-t-2xl bg-card p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-xl md:inset-auto md:top-1/2 md:left-1/2 md:w-96 md:-translate-1/2 md:rounded-2xl">
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50 motion-safe:animate-[library-fade_180ms_ease-out]" />
+        <Dialog.Content className="fixed inset-x-0 bottom-0 z-50 grid max-h-[90dvh] gap-3 overflow-auto rounded-t-2xl bg-card p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-xl motion-safe:animate-[library-slide-up_240ms_cubic-bezier(0.22,1,0.36,1)] md:motion-safe:animate-[library-dialog-in_180ms_ease-out] md:inset-auto md:top-1/2 md:left-1/2 md:w-96 md:-translate-1/2 md:rounded-2xl">
           <div>
             <Dialog.Title className="text-xl font-bold">{status ? "Edit Library" : "Add to Library"}</Dialog.Title>
             <Dialog.Description className="wrap-anywhere text-muted-foreground">{title}</Dialog.Description>

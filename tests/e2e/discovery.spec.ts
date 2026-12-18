@@ -71,7 +71,16 @@ test("distinct sessions sync history and library while another account stays iso
       await route.continue();
     }, { times: 1 });
     const addButton = page.getByRole("button", { name: "Add to Library" });
+    const drawer = page.getByRole("dialog");
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await addButton.click();
+    await expect(drawer).toHaveCSS("animation-name", "none");
+    await page.keyboard.press("Escape");
+    await expect(drawer).toHaveCount(0);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await addButton.click();
+    await expect(drawer).toHaveCSS("animation-name",
+      page.viewportSize()!.width < 768 ? "library-slide-up" : "library-dialog-in");
     await page.getByRole("button", { name: /Want Save for later/ }).click();
     await expect(addButton).toHaveAttribute("aria-busy", "true");
     await expect(addButton.locator("svg.animate-spin")).toBeVisible();

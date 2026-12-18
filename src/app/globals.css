@@ -25,3 +25,15 @@
     conic-gradient(from 25deg, transparent, #ffffff35, transparent 25% 50%, #ffffff35, transparent 75%),
     repeating-radial-gradient(#171715 0 2px, #33332f 3px 4px);
 }
+
+@keyframes library-fade {
+  from { opacity: 0; }
+}
+
+@keyframes library-slide-up {
+  from { transform: translateY(100%); }
+}
+
+@keyframes library-dialog-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+}
