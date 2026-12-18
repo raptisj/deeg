@@ -1,53 +1,74 @@
 # deeg
 
-A mobile-first, open-source music discovery PWA. Photograph an unfamiliar vinyl or CD cover, identify the album, understand its sound, save it for later and connect it to previous discoveries.
+**Private music discovery for vinyl and CD listeners.**
 
-Discover supports camera and gallery scanning. Choose a default AI provider in Settings. The app identifies the cover with the selected AI provider, checks the release group with MusicBrainz and saves a verified scan. Ambiguous results require confirmation. Manual search and retries are available. Open **View album** for verified facts and Spotify, YouTube and Bandcamp searches. Opening a scanned album automatically requests **About the sound** from your default AI provider when a matching interpretation is missing. Usage charges may apply. Results are private to your account. History keeps each confirmed scan. Bookmark albums independently and search both lists by artist or title across signed-in devices. Album details show up to three related discoveries from your own history and bookmarks, with shared tags and a scan or save date. The production build includes an installable web app and a public offline page. Scanning and account data require a connection.
+deeg is an open-source web app that identifies albums from their covers. Photograph a record in a shop, bookmark it for later, and see what it has in common with albums you’ve discovered before.
 
-## MVP
+[Product guide](docs/PRODUCT.md) · [Local development](#local-development) · [Documentation](#documentation)
 
-Cover recognition, verified album metadata, AI album insights, Spotify/YouTube/Bandcamp links, scan history, bookmarks and related discoveries.
+## From cover to discovery
+
+1. **Identify an album.** Take a photo or select an image from your gallery. Your chosen AI provider suggests the artist and title. deeg checks the match against MusicBrainz and saves clear matches automatically. If the result is uncertain, choose a suggestion or search by artist or title.
+2. **Explore the music.** Review the artist, album title and release year when available. **About the sound** offers an AI interpretation based on album metadata. You can edit the description and musical tags privately, restore the original interpretation, or search for the album on Spotify, YouTube or Bandcamp.
+3. **Save albums for later.** **History** records each confirmed scan, including repeat visits. **Bookmarks** keeps one entry per album. Search either list by artist or title across your signed-in devices. Removing an entry from one list leaves the other intact.
+4. **Find connections.** **Related discoveries** highlights up to three albums from your own history and bookmarks. Shared tags explain each match, from a common genre to similar instrumentation.
+
+You can install deeg on your home screen. Scanning and access to your library require an internet connection.
+
+## Privacy and AI usage
+
+Your history, bookmarks and edits are private to your account. Before sending a cover to your selected provider, deeg removes image metadata. The app does not retain the photo. MusicBrainz receives only text and release identifiers.
+
+Choose OpenAI or Google Gemini in **Settings**. Opening a scanned album automatically requests an interpretation if one is missing for the selected provider. **Scans and interpretations may incur charges.** If a personal API key fails, deeg stops the request without switching to hosted billing.
+
+See [Security and privacy](docs/SECURITY.md) and [AI usage and billing](docs/AI.md#billing) for details.
 
 ## Local development
 
-See the [setup guide](docs/SETUP.md) for database checks, live scanning and troubleshooting.
+You can run deeg locally with Node.js 24.24.0, pnpm 12.29.0 and Docker Compose. The repository pins Node.js in [`.nvmrc`](.nvmrc) and pnpm in [`package.json`](package.json). If needed, install pnpm with `npm install --global pnpm@12.29.0`.
 
-Use Node.js 24.24.0 (see `.nvmrc`) and pnpm 12.29.0 (see `package.json`). With that Node version active, install pnpm if needed using `npm install --global pnpm@12.29.0`.
+### Prepare the environment
 
-Start Docker Desktop or a local Docker engine with Compose, then run these commands from the repository root.
+Start Docker and run these commands from the repository root.
 
 ```sh
 pnpm install --frozen-lockfile
 node scripts/local-env.mjs
 docker compose --env-file .env.local up -d --wait db
+```
+
+The setup script adds missing database, authentication and encryption settings to the Git-ignored `.env.local` file. It preserves existing entries, including blank values. Keep the database password stable for the lifetime of the volume and protect the authentication and encryption secrets.
+
+Before migrating, [check the database target](docs/SETUP.md#check-the-database-target). The local Compose database should be `deeg` at `127.0.0.1:5433`.
+
+### Sign-in methods
+
+Configure at least one method in `.env.local` before starting the app. Use [`.env.example`](.env.example) as a reference.
+
+- **Local password testing** — Set `LOCAL_SKIP_EMAIL_VERIFICATION=true` and leave `REQUIRE_EMAIL_VERIFICATION` unset. This [development option](docs/SETUP.md#local-password-testing) requires local authentication and database hosts. Password resets still require Resend.
+- **Google** — Create a web OAuth client with origin `http://localhost:3000` and redirect URI `http://localhost:3000/api/auth/callback/google`. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+- **Verified email and password** — Set `RESEND_API_KEY` to a sending key and `RESEND_FROM` to a bare email address on a verified domain. Follow the verification link before signing in.
+
+The application origin must match `BETTER_AUTH_URL` exactly, including the port, with no trailing slash. Use HTTPS outside local development.
+
+### Start the application
+
+```sh
 pnpm db:migrate
 pnpm dev
 ```
 
-Open [Sign in](http://localhost:3000/sign-in). Configure at least one sign-in method below and restart Next.js before logging in. Without a sign-in method, the page displays a setup notice and the dashboard stays locked.
-
-The local setup script appends missing values for `POSTGRES_PASSWORD`, `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and `AI_CREDENTIALS_ENCRYPTION_KEY` to ignored `.env.local`. It preserves existing entries, including blanks. Start with the script on a fresh checkout. If you already have a file, check for empty values and confirm the migration target is local before migrating. Use the same database password for the lifetime of the volume. Keep the auth secret stable and private. Next.js sets `NODE_ENV` automatically.
-
-### Sign-in methods
-
-- For [local password testing](docs/SETUP.md#local-password-testing), set `LOCAL_SKIP_EMAIL_VERIFICATION=true` in `.env.local` and restart `pnpm dev`. This works without mail credentials.
-- For Google, create a web OAuth client with origin `http://localhost:3000` and redirect URI `http://localhost:3000/api/auth/callback/google`. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
-- For verified email and password, set `RESEND_API_KEY` and `RESEND_FROM` to a sending key and a bare email address on a verified domain. Follow the emailed verification link before signing in. Signing in with a correct password on an unverified account requests a fresh link. A successful password reset revokes existing sessions.
-
-See [provider setup](docs/deployment.md) and [.env.example](.env.example). Keep secret values server-side. The origin must match `BETTER_AUTH_URL` exactly, including the port, without a trailing slash. Use HTTPS outside local development.
+Open [Sign in](http://localhost:3000/sign-in). For live scans, configure [an AI provider and MusicBrainz](docs/SETUP.md#ai-providers). Restart the development server after changing `.env.local`.
 
 ### Local PostgreSQL
 
-PostgreSQL 18.7 listens on `127.0.0.1:5433` with database and user `deeg`. Check connectivity or stop the service with the following commands. Stopping preserves the named volume.
+Compose runs PostgreSQL 18.7 with the database and user `deeg`. Run `pnpm db:psql` to connect and `\q` to exit. To stop the database and preserve its volume, run `docker compose --env-file .env.local stop db`.
 
-```sh
-docker compose --env-file .env.local exec -T db psql -U deeg -d deeg -c 'SELECT 1'
-docker compose --env-file .env.local stop db
-```
-
-Migrations are checked in. For schema changes see [migration guide](docs/guides/database-migrations.md#local-workflow).
+For schema changes, follow the [migration guide](docs/guides/database-migrations.md#local-workflow).
 
 ### Checks
+
+Keep the database running for integration and browser tests. Each suite creates and removes its own local database. Automated tests require no live provider credentials.
 
 ```sh
 pnpm lint
@@ -59,24 +80,17 @@ pnpm exec playwright install --only-shell chromium
 pnpm test:e2e
 ```
 
-Keep Compose running for integration and browser tests. Each suite creates and removes its own local test database using the Compose password. Provider credentials are unnecessary. Playwright starts the production build on `127.0.0.1:3100`. Rebuild after application changes. Tests use desktop and mobile Chromium viewports.
+Playwright runs the production build at `127.0.0.1:3100` using desktop and mobile Chromium viewports. Rebuild after application changes.
 
 ## Documentation
 
-- [Local setup](docs/SETUP.md)
-- [Agent rules](AGENTS.md)
-- [How deeg works](docs/PRODUCT.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [Database](docs/DATABASE.md)
-- [Read-only production queries with `pnpm db:prod:psql`](docs/guides/production-queries.md)
-- [API](docs/API.md)
-- [Metadata and licensing](docs/METADATA.md)
-- [AI and similarity](docs/AI.md)
-- [Security](docs/SECURITY.md)
-- [Deployment](docs/deployment.md)
-- [Production readiness and release checklist](docs/PROD.md)
-- [Testing](docs/TESTING.md)
+| Area                | Guides                                                                                                                                   |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Product             | [User guide](docs/PRODUCT.md) · [AI and related discoveries](docs/AI.md) · [Metadata and licensing](docs/METADATA.md)                    |
+| Development         | [Setup and troubleshooting](docs/SETUP.md) · [Testing](docs/TESTING.md) · [Agent instructions](AGENTS.md)                                |
+| Technical reference | [Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Database](docs/DATABASE.md) · [Security](docs/SECURITY.md)                  |
+| Operations          | [Deployment](docs/deployment.md) · [Release checklist](docs/PROD.md) · [Read-only production queries](docs/guides/production-queries.md) |
 
 ## License
 
-[GNU AGPL-3.0](LICENSE). Third-party metadata and artwork have independent licenses; the software license does not grant rights to them.
+deeg is licensed under the [GNU Affero General Public License v3.0](LICENSE). Third-party metadata and artwork remain subject to their respective licenses.
