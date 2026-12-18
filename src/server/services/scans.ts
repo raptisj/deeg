@@ -39,7 +39,7 @@ export function scanService(
   const repo = scanRepository(db, owner);
   function failed(row: Attempt, cause: unknown) {
     return repo.move(row, "failed", {
-      hints: row.hints, matches: row.matches, selected: row.selected, failure: failure(cause),
+      hints: row.hints, matches: row.matches, selected: row.selected, failure: failure(cause, row.choice?.provider),
     });
   }
 

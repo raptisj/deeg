@@ -10,6 +10,12 @@ export class ApiError extends Error {
   }
 }
 
+export class UnexpectedResponse extends Error {
+  constructor(readonly status: number) {
+    super("Unexpected API response");
+  }
+}
+
 const failure = z.object({ error: problem });
 
 // Only validated data and safe API errors reach the query client.
@@ -29,7 +35,7 @@ export async function request<T>(
   const body: unknown = response.status === 204
     ? undefined
     : await response.json().catch(() => {
-        throw new Error("Unexpected API response");
+        throw new UnexpectedResponse(response.status);
       });
   if (response.ok || acceptFailureData) {
     const result = schema.safeParse(body);
@@ -37,7 +43,7 @@ export async function request<T>(
   }
   const error = failure.safeParse(body).data?.error;
   if (!response.ok && error) throw new ApiError(error.code, error.message);
-  throw new Error("Unexpected API response");
+  throw new UnexpectedResponse(response.status);
 }
 
 export function jsonBody(data: object, key?: string): RequestInit {

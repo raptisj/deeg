@@ -1,7 +1,21 @@
 import sharp from "sharp";
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { testAuth } from "../test-auth";
+
+function hasDraft(page: Page) {
+  return page.evaluate(() => new Promise<boolean>((resolve, reject) => {
+    const open = indexedDB.open("deeg-scanner");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const count = db.transaction("covers").objectStore("covers").count();
+      count.onsuccess = () => resolve(count.result > 0);
+      count.onerror = () => reject(count.error);
+      db.close();
+    };
+  }));
+}
 
 test("visitors can discover deeg and reach sign-in", async ({ page }) => {
   await page.goto("/");
@@ -378,6 +392,139 @@ test.describe("verified account", () => {
       ).toHaveCount(0);
       await expect(page.getByLabel("Search by artist or album")).toBeVisible();
     });
+
+    await test.step("a camera photo survives interrupted requests and recognition retries", async () => {
+      await page.unroute("**/api/scans");
+      await page.route("**/api/settings", route => route.fulfill({
+        json: { preferredProvider: "gemini", billingMode: "hosted" },
+      }));
+      const attempt = {
+        id: randomUUID(), revision: randomUUID(), candidates: [],
+        albumId: null, verified: null,
+      };
+      const keys: string[] = [];
+      await page.route("**/api/scans", route => {
+        keys.push(route.request().headers()["idempotency-key"]);
+        if (keys.length === 1) return route.abort("connectionreset");
+        if (keys.length === 2) return route.fulfill({ status: 504, body: "Gateway timeout" });
+        return route.fulfill({
+          status: 503,
+          json: {
+            ...attempt, status: "failed", retry: "image",
+            error: {
+              code: "AI_UNAVAILABLE", retryable: true,
+              message: "Cover recognition with Gemini is temporarily unavailable. Try again later.",
+            },
+          },
+        });
+      });
+      await page.route("**/api/scans/*/retry", route => {
+        expect(route.request().headers()["idempotency-key"]).toBe(attempt.revision);
+        expect(route.request().headers()["content-type"]).toContain("multipart/form-data");
+        return route.fulfill({
+          json: { ...attempt, status: "needs_confirmation", retry: null, error: null },
+        });
+      });
+      await page.goto("/discover");
+      const buffer = await sharp({
+        create: { width: 48, height: 48, channels: 3, background: "blue" },
+      }).png().toBuffer();
+      await page.getByLabel("Camera image").setInputFiles({
+        name: "cover.png", mimeType: "image/png", buffer,
+      });
+      const preview = page.getByAltText("Selected cover");
+      const banner = page.getByRole("region", { name: "Unfinished scan" });
+      const resume = banner.getByRole("button", { name: "Try again" });
+      const thumbnail = banner.getByAltText("Saved cover");
+      const saved = page.getByText(/Saved on this device until/);
+      await expect(saved).toBeVisible();
+      await page.reload();
+      await expect(thumbnail).toBeVisible();
+      expect(keys).toHaveLength(0);
+      await page.getByRole("button", { name: "Scan cover" }).click();
+      await expect(page.getByText(/Couldn’t reach Deeg/)).toBeVisible();
+      await page.reload();
+      await expect(resume).toBeVisible();
+      await expect(preview).toHaveCount(0);
+      const picker = page.getByRole("button", { name: "Take photo" });
+      await expect(picker).toBeEnabled();
+      await expect(page.getByRole("button", { name: "Choose image" })).toBeEnabled();
+      const bounds = await banner.boundingBox();
+      expect(bounds!.y + bounds!.height).toBeLessThan((await picker.boundingBox())!.y);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      expect(keys).toHaveLength(1);
+      const retry = page.getByRole("button", { name: "Retry scan" });
+      await resume.click();
+      await expect(page.getByText(/request timed out/)).toBeVisible();
+      await expect(banner).toHaveCount(0);
+      await expect(preview).toBeVisible();
+      await retry.click();
+      await expect(page.getByText(/Gemini is temporarily unavailable/)).toBeVisible();
+      await expect(saved).toBeVisible();
+      await page.reload();
+      await expect(banner.getByText(/may incur charges/)).toBeVisible();
+      const src = await thumbnail.getAttribute("src");
+      expect(keys[0]).toBeTruthy();
+      expect(keys).toEqual([keys[0], keys[0], keys[0]]);
+      await resume.click();
+      await expect(page.getByLabel("Search by artist or album")).toBeVisible();
+      await expect(preview).toHaveCount(0);
+      await expect.poll(() => page.evaluate(async url =>
+        fetch(url).then(() => true, () => false), src!)).toBe(false);
+      await expect.poll(() => hasDraft(page)).toBe(false);
+
+      const file = { name: "cover.png", mimeType: "image/png", buffer };
+      await page.reload();
+      await page.getByLabel("Gallery image").setInputFiles(file);
+      await expect(saved).toBeVisible();
+      await page.reload();
+      await banner.getByRole("button", { name: "Discard" }).click();
+      await expect(banner).toHaveCount(0);
+      await expect(picker).toBeEnabled();
+      await expect.poll(() => hasDraft(page)).toBe(false);
+
+      const other = await page.context().newPage();
+      await other.goto("/discover");
+      await other.getByLabel("Gallery image").setInputFiles(file);
+      await expect(other.getByText(/Saved on this device until/)).toBeVisible();
+      await other.close();
+      await page.reload();
+      await expect(thumbnail).toBeVisible();
+      // Simulate a previous account's draft in the same browser profile.
+      await page.evaluate(() => new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open("deeg-scanner");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const tx = db.transaction("covers", "readwrite");
+          const store = tx.objectStore("covers");
+          const read = store.get("pending");
+          read.onsuccess = () => store.put({ ...read.result, owner: "other-account" }, "pending");
+          tx.oncomplete = () => resolve();
+          tx.onabort = () => reject(tx.error);
+          db.close();
+        };
+      }));
+      await page.reload();
+      await expect.poll(() => hasDraft(page)).toBe(false);
+      await expect(banner).toHaveCount(0);
+
+      await page.getByLabel("Gallery image").setInputFiles(file);
+      await expect(saved).toBeVisible();
+      await page.clock.setFixedTime(new Date(Date.now() + 25 * 60 * 60 * 1000));
+      await page.reload();
+      await expect.poll(() => hasDraft(page)).toBe(false);
+      await expect(banner).toHaveCount(0);
+      await page.addInitScript(() => {
+        Object.defineProperty(window, "indexedDB", { value: undefined });
+      });
+      await page.reload();
+      await page.getByLabel("Camera image").setInputFiles(file);
+      await expect(page.getByText(/Couldn’t save this photo on your device/)).toBeVisible();
+      await expect(preview).toBeVisible();
+      await expect(page.getByRole("button", { name: "Scan cover" })).toBeEnabled();
+      expect(keys).toHaveLength(3);
+    });
   });
 
   test("signed-in visitors can open Discover from the landing page and primary navigation fits the screen", async ({
@@ -732,6 +879,13 @@ test.describe("verified account", () => {
     ).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(page.getByText("View history")).toBeFocused();
+    const buffer = await sharp({
+      create: { width: 48, height: 48, channels: 3, background: "blue" },
+    }).png().toBuffer();
+    await page.getByLabel("Gallery image").setInputFiles({
+      name: "cover.png", mimeType: "image/png", buffer,
+    });
+    await expect.poll(() => hasDraft(page)).toBe(true);
     await page.getByRole("link", { name: "Profile" }).press("Enter");
     const email = page.getByText(/@example\.com/);
     await expect(email).toBeVisible();
@@ -753,6 +907,7 @@ test.describe("verified account", () => {
     await page.getByRole("link", { name: "Profile" }).press("Enter");
     await page.getByRole("button", { name: "Sign out" }).press("Enter");
     await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+    expect(await hasDraft(page)).toBe(false);
     await page.goto("/settings");
     await expect(page).toHaveURL(/\/sign-in$/);
   });

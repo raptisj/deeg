@@ -17,7 +17,7 @@ You can install deeg on your home screen. Scanning and access to your library re
 
 ## Privacy and AI usage
 
-Your history, bookmarks and edits are private to your account. Before sending a cover to your selected provider, deeg removes image metadata. The app does not retain the photo. MusicBrainz receives only text and release identifiers.
+Your history, bookmarks and edits are private to your account. Before sending a cover to your selected provider, deeg removes image metadata. The server does not retain the photo. Your browser can restore one unfinished cover for up to 24 hours. MusicBrainz receives only text and release identifiers.
 
 Choose OpenAI or Google Gemini in **Settings**. Opening a scanned album automatically requests an interpretation if one is missing for the selected provider. **Scans and interpretations may incur charges.** If a personal API key fails, deeg stops the request without switching to hosted billing.
 

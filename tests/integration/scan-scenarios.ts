@@ -31,6 +31,18 @@ export function scanScenarios(db: NodePgDatabase) {
     return { onCompleted, service, execute, search, lookup, match, owner, metadata };
   }
 
+  test("recognition outages name the selected provider and preserve an image retry", async () => {
+    const { service, execute } = await setup();
+    execute.mockRejectedValueOnce(new AIError("UNAVAILABLE"));
+    const { row } = await service.start(randomUUID(), image(), deadline(), {
+      provider: "gemini", expectedBillingMode: "hosted",
+    });
+    expect(view(row)).toMatchObject({
+      retry: "image",
+      error: { code: "AI_UNAVAILABLE", message: "Cover recognition with Gemini is temporarily unavailable. Try again later." },
+    });
+  });
+
   test("a real BYOK reservation records identification exactly once with no enrichment", async () => {
     const { owner, metadata } = await setup();
     const identifyAlbum = vi.fn().mockResolvedValue({

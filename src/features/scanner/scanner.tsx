@@ -2,6 +2,7 @@
 
 import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
   Collapsible,
@@ -9,7 +10,7 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
-import { ApiError, jsonBody, request } from "@/lib/api";
+import { ApiError, jsonBody, request, UnexpectedResponse } from "@/lib/api";
 import { invalidateLibrary } from "@/lib/queries";
 import Link from "next/link";
 import Image from "next/image";
@@ -25,21 +26,38 @@ import { isHostedLimit, PersonalKeyLink } from "../settings/hosted-usage";
 import { PhotoPicker, ScanOptions } from "./scan-options";
 import { choices, scanView, type ScanChoice, type ScanView } from "@/lib/scans";
 import type { Candidate } from "@/lib/metadata";
+import { clearPhoto, lifetime, restorePhoto, savePhoto, type Photo } from "./draft";
 import { compress } from "./compress";
 
 const primary = "inline-flex items-center justify-center gap-2";
 type Props = {
+  sleeve: React.ReactNode;
+  owner: string;
   children: React.ReactNode;
   limits: { edge: number; bytes: number } | null;
 };
-type Photo = { blob: Blob; key: string };
 
-export function Scanner({ children, limits }: Props) {
+function requestMessage(error: unknown) {
+  if (error instanceof ApiError) return error.message;
+  if (error instanceof UnexpectedResponse) {
+    if (error.status === 504 || error.status === 408)
+      return "The request timed out. Try again.";
+    if (error.status >= 500)
+      return "Deeg is temporarily unavailable. Try again later.";
+    return "Deeg returned an unexpected response. Try again.";
+  }
+  if (!navigator.onLine) return "You’re offline. Reconnect and try again.";
+  return "Couldn’t reach Deeg. Check your connection or try again later.";
+}
+
+export function Scanner({ owner, sleeve, children, limits }: Props) {
   const camera = useRef<HTMLInputElement>(null);
   const gallery = useRef<HTMLInputElement>(null);
   const photo = useRef<Photo | null>(null);
   const controller = useRef<AbortController | null>(null);
-  const [scan, setScan] = useState<ScanView | null>(null);
+  const [attempt, setScan] = useState<ScanView | null>(null);
+  const [restored, setRestored] = useState<"new" | "retry" | null>(null);
+  const scan = restored ? null : attempt;
   const [progress, setProgress] = useState("");
   const [notice, setNotice] = useState("");
   const toast = useToast();
@@ -57,45 +75,100 @@ export function Scanner({ children, limits }: Props) {
         { signal },
       ),
   });
-  const [preview, setPreview] = useState("");
+  const [savedUntil, setSavedUntil] = useState<number | null>(null);
+  const maxBytes = limits?.bytes;
+  const [photoUrl, setPreview] = useState("");
+  const preview = restored ? "" : photoUrl;
   useEffect(() => {
-    if (!preview) return;
-    const release = () => URL.revokeObjectURL(preview);
+    if (!photoUrl) return;
+    const release = () => URL.revokeObjectURL(photoUrl);
     window.addEventListener("pagehide", release);
     return () => {
       window.removeEventListener("pagehide", release);
       release();
     };
-  }, [preview]);
+  }, [photoUrl]);
 
   useEffect(() => {
+    let active = true;
+    if (maxBytes) {
+      void restorePhoto(owner, maxBytes).then(stored => {
+        if (!active || !stored || controller.current || photo.current) return;
+        photo.current = stored;
+        setPreview(URL.createObjectURL(stored.blob));
+        setSavedUntil(stored.expires);
+        setScan(stored.scan ?? null);
+        setRestored(stored.choice || stored.scan ? "retry" : "new");
+      }).catch(() => {
+        // Storage may be disabled. Selection still works in memory.
+      });
+    }
     function discard() {
+      active = false;
       controller.current?.abort();
       photo.current = null;
     }
     function onReturn(event: PageTransitionEvent) {
-      if (event.persisted) {
-        setPreview("");
-        setProgress("");
-        setScan(null);
-        setQuery("");
-        setNotice("");
-      }
+      if (event.persisted) window.location.reload();
     }
+    const channel = "BroadcastChannel" in window ? new BroadcastChannel("deeg-sign-out") : null;
+    if (channel) channel.onmessage = () => {
+      discard();
+      window.location.replace("/sign-in");
+    };
     window.addEventListener("pageshow", onReturn);
     window.addEventListener("pagehide", discard);
     return () => {
+      channel?.close();
       window.removeEventListener("pageshow", onReturn);
       window.removeEventListener("pagehide", discard);
       discard();
     };
-  }, []);
+  }, [owner, maxBytes]);
+
+  useEffect(() => {
+    const current = photo.current;
+    if (!photoUrl || !current) return;
+    function expire() {
+      if (!current || photo.current?.key !== current.key || Date.now() < current.expires) return;
+      controller.current?.abort();
+      setProgress("");
+      setQuery("");
+      void clearPhoto(current.key);
+      photo.current = null;
+      setPreview("");
+      setSavedUntil(null);
+      setRestored(null);
+      setScan(null);
+      setNotice("The saved cover expired. Choose a photo to scan.");
+    }
+    const timer = window.setTimeout(expire, Math.max(0, current.expires - Date.now()));
+    document.addEventListener("visibilitychange", expire);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", expire);
+    };
+  }, [photoUrl]);
+
+  function releasePhoto() {
+    setRestored(null);
+    const key = photo.current?.key;
+    photo.current = null;
+    setSavedUntil(null);
+    setPreview("");
+    if (key) void clearPhoto(key);
+  }
+
+  async function remember(current: Photo, initial = false) {
+    photo.current = current;
+    const saved = await savePhoto(current, initial);
+    if (photo.current === current) setSavedUntil(saved ? current.expires : null);
+  }
 
   function reset() {
     controller.current?.abort();
     mutation.reset();
-    photo.current = null;
-    setPreview("");
+    releasePhoto();
     setScan(null);
     setQuery("");
     setNotice("");
@@ -114,12 +187,7 @@ export function Scanner({ children, limits }: Props) {
     try {
       await operation(active.signal);
     } catch (error) {
-      if (!active.signal.aborted)
-        setNotice(
-          error instanceof ApiError
-            ? error.message
-            : "Connection interrupted. Check your connection and try again.",
-        );
+      if (!active.signal.aborted) setNotice(requestMessage(error));
     } finally {
       if (!active.signal.aborted) setProgress("");
     }
@@ -134,8 +202,8 @@ export function Scanner({ children, limits }: Props) {
       try {
         const blob = await compress(file, limits.edge, limits.bytes);
         if (signal.aborted) return;
-        photo.current = { blob, key: crypto.randomUUID() };
-        setPreview(URL.createObjectURL(blob));
+        await remember({ owner, blob, key: crypto.randomUUID(), expires: Date.now() + lifetime }, true);
+        if (!signal.aborted) setPreview(URL.createObjectURL(blob));
       } catch {
         if (!signal.aborted)
           setNotice(
@@ -152,11 +220,8 @@ export function Scanner({ children, limits }: Props) {
     signal: AbortSignal;
   };
   const mutation = useMutation({
-    onError: (_, { signal }) => {
-      if (!signal.aborted) toast("Couldn’t complete scan.", "error");
-    },
     mutationFn: ({ action, selected, choice, signal }: Write) => {
-      const path = action === "scan" ? "" : `/${scan?.id}/${action}`;
+      const path = action === "scan" ? "" : `/${attempt?.id}/${action}`;
       const options: RequestInit = { method: "POST", signal };
       if (action === "confirm") {
         Object.assign(
@@ -172,8 +237,8 @@ export function Scanner({ children, limits }: Props) {
           headers.set("X-Scan-Provider", choice.provider);
           headers.set("X-Expected-Billing-Mode", choice.expectedBillingMode);
         }
-        if (action === "scan" || scan?.retry === "image") {
-          // The file stays in a transient ref, never in the mutation variables.
+        if (action === "scan" || attempt?.retry === "image") {
+          // Keep the file out of mutation variables.
           if (!photo.current)
             throw new ApiError("INVALID_IMAGE", "Select the cover again.");
           const form = new FormData();
@@ -181,8 +246,8 @@ export function Scanner({ children, limits }: Props) {
           options.body = form;
           headers.set("Idempotency-Key", photo.current.key);
         }
-        if (action === "retry" && scan)
-          headers.set("Idempotency-Key", scan.revision);
+        if (action === "retry" && attempt)
+          headers.set("Idempotency-Key", attempt.revision);
         options.headers = headers;
       }
       // A failed operation may still return a validated, recoverable scan.
@@ -195,34 +260,41 @@ export function Scanner({ children, limits }: Props) {
     selected?: Candidate,
     choice?: ScanChoice,
   ) {
+    setRestored(null);
     await run(
       action === "confirm" ? "Verifying with MusicBrainz…" : "Checking cover…",
       async (signal) => {
+        const current = photo.current;
+        if (current && current.expires <= Date.now()) {
+          releasePhoto();
+          setScan(null);
+          setNotice("The saved cover expired. Choose a photo to scan.");
+          return;
+        }
+        if (action === "scan" && current && !current.choice) {
+          await remember({ ...current, choice });
+          if (signal.aborted) return;
+        }
         const result =
           action === "check"
             ? await client.fetchQuery({
-                queryKey: ["scan", scan?.id],
+                queryKey: ["scan", attempt?.id],
                 queryFn: () =>
-                  request("/api/scans/" + scan?.id, scanView, { signal }, true),
+                  request("/api/scans/" + attempt?.id, scanView, { signal }, true),
               })
-            : await mutation.mutateAsync({ action, selected, choice, signal });
+            : await mutation.mutateAsync({ action, selected, choice: current?.choice ?? choice, signal });
         if (signal.aborted) return;
         setScan(result);
-        setPreview("");
         if (result.status === "completed") {
           toast("Scan added to History.");
           void invalidateLibrary(client, "scans");
-        } else if (result.status === "failed") {
-          toast("Couldn’t complete scan.", "error");
         }
         setQuery("");
-        if (
-          result.verified ||
-          result.status === "needs_confirmation" ||
-          result.retry === "metadata"
-        ) {
-          photo.current = null;
-        }
+        const keepPhoto =
+          result.status === "identifying" ||
+          (result.retry === "image" && !isHostedLimit(result.error?.code));
+        if (!keepPhoto) releasePhoto();
+        else if (photo.current) await remember({ ...photo.current, scan: result });
       },
     );
   }
@@ -239,9 +311,7 @@ export function Scanner({ children, limits }: Props) {
   const busy = !!progress || searchResults.isFetching;
 
   function searchErrorMessage() {
-    if (searchResults.error instanceof ApiError)
-      return searchResults.error.message;
-    if (searchResults.isError) return "Search failed.";
+    if (searchResults.isError) return requestMessage(searchResults.error);
     return "";
   }
 
@@ -274,6 +344,9 @@ export function Scanner({ children, limits }: Props) {
     "AI_INVALID_KEY",
     "AI_SETTINGS_CHANGED",
   ].includes(scan?.error?.code ?? "");
+  const expiry = savedUntil && new Date(savedUntil).toLocaleString(undefined, {
+    dateStyle: "short", timeStyle: "short",
+  });
   const controls = (
     <div className="mt-6 max-w-lg space-y-4">
       {!limits ? (
@@ -330,27 +403,35 @@ export function Scanner({ children, limits }: Props) {
           </PhotoPicker>
         )
       )}
+      {preview && (
+        <Image
+          unoptimized
+          src={preview}
+          alt="Selected cover"
+          width={112}
+          height={112}
+          className="mx-auto size-28 rounded-lg bg-card object-contain shadow-md md:mx-0"
+        />
+      )}
       {preview && !scan && (
-        <>
-          <Image
-            unoptimized
-            src={preview}
-            alt="Selected cover"
-            width={112}
-            height={112}
-            className="mx-auto size-28 rounded-lg bg-card object-contain shadow-md md:mx-0"
-          />
-          <ScanOptions
-            busy={busy}
-            onScan={(choice) => submit("scan", undefined, choice)}
-          />
-        </>
+        <ScanOptions
+          retry={!!notice}
+          busy={busy}
+          onScan={(choice) => submit("scan", undefined, choice)}
+        />
       )}
       <p role="status" aria-live="polite">
         {searchResults.isFetching
           ? "Searching MusicBrainz…"
           : progress || notice || searchErrorMessage() || scan?.error?.message}
       </p>
+      {preview && !busy && (
+        <p className="text-sm">
+          {expiry
+            ? <>Saved on this device until {expiry}. You can reopen Discover to continue.</>
+            : "Couldn’t save this photo on your device. Keep this page open to retry."}
+        </p>
+      )}
       {hostedLimit && <PersonalKeyLink />}
       {needsSettings && (
         <Link className="block underline" href="/settings">
@@ -406,7 +487,7 @@ export function Scanner({ children, limits }: Props) {
             <p>Choose the matching album to verify and save it.</p>
           ) : query && searchResults.isSuccess ? (
             <p>No matches. Try another artist or album.</p>
-          ) : !issue && !query ? (
+          ) : !issue && !query && !scan.error ? (
             <p>No confirmed match. Try searching by artist or album.</p>
           ) : null}
           {results.map((item) => (
@@ -452,8 +533,46 @@ export function Scanner({ children, limits }: Props) {
 
   return (
     <>
-      {!preview && children}
-      {controls}
+      {restored && (
+        <Card role="region" aria-label="Unfinished scan" className="mt-6 py-4">
+          <CardContent className="flex flex-wrap items-center gap-4 px-4 sm:px-6">
+            <Image
+              unoptimized
+              src={photoUrl}
+              alt="Saved cover"
+              width={64}
+              height={64}
+              className="size-16 rounded-lg bg-muted object-contain"
+            />
+            <div className="min-w-36 flex-1">
+              <h2 className="text-base font-bold">Unfinished scan</h2>
+              <p className="text-sm text-muted-foreground">Saved on this device until {expiry}.</p>
+              {attempt?.retry === "image" && (
+                <p className="text-sm">Retrying recognition may incur charges.</p>
+              )}
+            </div>
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+              {restored === "new" ? (
+                <ScanOptions busy={busy} retry={false} onScan={choice => submit("scan", undefined, choice)} />
+              ) : (
+                <Button onClick={() => submit(attempt?.status === "identifying" ? "check" : attempt ? "retry" : "scan")}>
+                  {attempt?.status === "identifying" ? "Check scan status" : "Try again"}
+                </Button>
+              )}
+              <Button variant="link" onClick={reset}>Discard</Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+      <Card className="mt-6 overflow-hidden border-0 bg-accent py-5 md:py-12">
+        <CardContent className="flex flex-col items-center justify-between gap-3 text-center md:flex-row md:gap-6 md:px-14 md:text-left">
+          <div className="min-w-0 w-full">
+            {!preview && children}
+            {controls}
+          </div>
+          {sleeve}
+        </CardContent>
+      </Card>
     </>
   );
 }

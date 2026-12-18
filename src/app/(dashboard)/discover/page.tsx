@@ -4,7 +4,6 @@ import { scanLimits } from "@/server/scanner/limits";
 import { Library } from "@/features/discovery/library";
 import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
-import { Card, CardContent } from "@/components/ui/card";
 
 export const metadata = { title: "Discover" };
 
@@ -25,24 +24,21 @@ function Sleeve() {
 }
 
 export default async function Discover() {
-  await requireUser();
+  const owner = await requireUser();
   const limits = scanLimits(process.env);
   return (
     <>
       <h1>Discover</h1>
-      <Card className="mt-6 overflow-hidden border-0 bg-accent py-5 md:py-12">
-        <CardContent className="flex flex-col items-center justify-between gap-3 text-center md:flex-row md:gap-6 md:px-14 md:text-left">
-          <div className="min-w-0 w-full">
-            <Scanner limits={limits ? { edge: limits.edge, bytes: limits.bytes } : null}>
-              <h2 className="mx-auto max-w-sm text-2xl font-bold tracking-tight md:mx-0 md:text-3xl lg:text-5xl">
-                What’s behind the cover?
-              </h2>
-              <p className="mx-auto mt-2 max-w-xs md:mx-0 md:mt-4">Photograph a vinyl or CD cover, or choose an image from your gallery.</p>
-            </Scanner>
-          </div>
-          <Sleeve />
-        </CardContent>
-      </Card>
+      <Scanner
+        owner={owner.id}
+        sleeve={<Sleeve />}
+        limits={limits ? { edge: limits.edge, bytes: limits.bytes } : null}
+      >
+        <h2 className="mx-auto max-w-sm text-2xl font-bold tracking-tight md:mx-0 md:text-3xl lg:text-5xl">
+          What’s behind the cover?
+        </h2>
+        <p className="mx-auto mt-2 max-w-xs md:mx-0 md:mt-4">Photograph a vinyl or CD cover, or choose an image from your gallery.</p>
+      </Scanner>
       <div className="mt-9 mb-4 flex items-center justify-between">
         <h2 className="text-xl font-bold">Recent scans</h2>
         <Link href="/history" className="flex items-center gap-1 py-2 text-sm font-medium hover:underline">

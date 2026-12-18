@@ -49,10 +49,11 @@ export function PhotoPicker({ children }: { children: ReactNode }) {
 
 type Props = {
   busy: boolean;
+  retry: boolean;
   onScan: (choice: ScanChoice) => void;
 };
 
-export function ScanOptions({ busy, onScan }: Props) {
+export function ScanOptions({ busy, retry, onScan }: Props) {
   const options = useScanOptions();
   if (options.isPending) return <p role="status">Checking AI settings…</p>;
   if (options.isError) return (
@@ -90,7 +91,7 @@ export function ScanOptions({ busy, onScan }: Props) {
       <Button
         disabled={busy || blocked}
         onClick={() => onScan({ provider: preferredProvider, expectedBillingMode: billingMode })}>
-        Scan cover
+        {retry ? "Retry scan" : "Scan cover"}
       </Button>
     </>
   );
