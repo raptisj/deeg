@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq, ne, or, isNotNull, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { fromVerifiedRow } from "./metadata";
-import { albums, bookmarks, scans, albumInsights as table } from "../../db/schema/app";
+import { albums, libraryItems, scans, albumInsights as table } from "../../db/schema/app";
 import { insights, interpretation, suggestions, type InsightContent, type Interpretation } from "../../lib/insights";
 import { ownedBy } from "./ownership";
 
@@ -44,7 +44,7 @@ export async function tagSuggestions(db: NodePgDatabase, owner: { id: string }) 
       select it.tag_id from insight_tags it join album_insights i on i.id = it.insight_id
       where i.user_id = ${owner.id} and (
         exists (select 1 from scans s where s.user_id=i.user_id and s.album_id=i.album_id and s.status='completed')
-        or exists (select 1 from bookmarks b where b.user_id=i.user_id and b.album_id=i.album_id)
+        or exists (select 1 from library_items b where b.user_id=i.user_id and b.album_id=i.album_id)
       )
     ) visible on visible.tag_id=t.id
     order by t.category, t.name limit 1000
@@ -60,7 +60,7 @@ export function insightRepository(db: NodePgDatabase, owner: { id: string }) {
   }
   return {
     async priorAlbums(currentId: string, version: Version) {
-      // Aggregate repeat scans before joining to the unique bookmark and insight rows.
+      // Aggregate repeat scans before joining to the unique library and insight rows.
       const history = db.select({
         albumId: scans.albumId,
         latest: sql`max(${scans.scannedAt})`.as("latest_scan"),
@@ -69,12 +69,12 @@ export function insightRepository(db: NodePgDatabase, owner: { id: string }) {
       const rows = await db.select({
         album: albums, insight: table, canonical,
         scannedAt: sql<string | null>`to_char(${history.latest} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
-        savedAt: sql<string | null>`to_char(${bookmarks.savedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+        savedAt: sql<string | null>`to_char(${libraryItems.savedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
       }).from(table).innerJoin(albums, eq(table.albumId, albums.id))
         .leftJoin(history, eq(history.albumId, albums.id))
-        .leftJoin(bookmarks, and(scope.bookmarks, eq(bookmarks.albumId, albums.id)))
+        .leftJoin(libraryItems, and(scope.library, eq(libraryItems.albumId, albums.id)))
         .where(and(active(version), ne(table.albumId, currentId),
-          or(isNotNull(history.albumId), isNotNull(bookmarks.id))));
+          or(isNotNull(history.albumId), isNotNull(libraryItems.id))));
       return rows.flatMap((row) => {
         const insights = decode(row.insight, row.canonical);
         const facts = fromVerifiedRow(row.album);

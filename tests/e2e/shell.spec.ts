@@ -99,7 +99,7 @@ test("anonymous users cannot access any dashboard page", async ({ page }) => {
   for (const path of [
     "/history",
     "/discover",
-    "/bookmarks",
+    "/library",
     "/profile",
     "/settings",
     "/albums/example",
@@ -807,7 +807,7 @@ test.describe("verified account", () => {
     }
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);
     await expect(nav.getByRole("link")).toHaveCount(4);
-    for (const name of ["History", "Bookmarks", "Profile", "Discover"]) {
+    for (const name of ["History", "Library", "Profile", "Discover"]) {
       const link = nav.getByRole("link", { name });
       await expect(link).toBeInViewport({ ratio: 1 });
       await link.click();
@@ -1030,15 +1030,15 @@ test.describe("verified account", () => {
         page.getByRole("heading", { name: "Day & Night" }),
       ).toBeVisible();
       const back = page.getByRole("link", { name: "Back to Discover" });
-      const bookmark = page.getByRole("button", { name: "Bookmark album" });
+      const addButton = page.getByRole("button", { name: "Add to Library" });
       await expect(back).toHaveAttribute("href", "/discover");
-      await expect(bookmark).toBeInViewport();
+      await expect(addButton).toBeInViewport();
       const desktop = page.viewportSize()!.width >= 768;
-      await expect(bookmark.getByText("Bookmark")).toBeVisible({
+      await expect(addButton.getByText("Add")).toBeVisible({
         visible: desktop,
       });
       expect((await back.boundingBox())!.y).toBeCloseTo(
-        (await bookmark.boundingBox())!.y,
+        (await addButton.boundingBox())!.y,
       );
       const nav = page.getByRole("navigation", { name: "Primary" });
       await expect(nav.getByRole("link", { name: "Profile" })).toBeInViewport();
@@ -1133,7 +1133,7 @@ test.describe("verified account", () => {
         ],
       );
       await pool.query(
-        "insert into bookmarks (user_id,album_id) values ($1,$2)",
+        "insert into library_items (user_id,album_id) values ($1,$2)",
         [owner, prior],
       );
       await pool.query(

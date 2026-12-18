@@ -36,7 +36,7 @@ export function discoveryScenarios(db: NodePgDatabase) {
     await repo.save(album.id);
     const url = "https://coverartarchive.org/release-group/" + album.musicbrainzId + "/front-500";
     async function check(expected: string | null) {
-      for (const kind of ["scans", "bookmarks"] as const) {
+      for (const kind of ["scans", "library"] as const) {
         expect((await repo.list(kind, { limit: 1 })).items[0].artworkUrl).toBe(expected);
       }
     }
@@ -70,7 +70,7 @@ export function discoveryScenarios(db: NodePgDatabase) {
     expect((await repo.list("scans", { limit: 20, q: "e_ho" })).items).toHaveLength(0);
   });
 
-  test("bookmarks deduplicate concurrent saves, preserve microseconds and paginate independently", async () => {
+  test("library items deduplicate concurrent saves, preserve microseconds and paginate independently", async () => {
     const { repo, album, scan, service } = await fixture();
     const other = await fixture();
     await scan();
@@ -79,18 +79,26 @@ export function discoveryScenarios(db: NodePgDatabase) {
     expect(results.filter((item) => item.created)).toHaveLength(1);
     expect(new Set(results.map((item) => item.row.id)).size).toBe(1);
     const second = await repo.save(other.album.id);
-    await db.execute(sql`update bookmarks set saved_at = '2026-01-01 01:01:01.123456+00' where id = ${second.row.id}`);
-    await db.execute(sql`update bookmarks set saved_at = '2026-01-01 01:01:01.123455+00' where id = ${results[0].row.id}`);
-    const first = await repo.list("bookmarks", { limit: 1, q: "echo" });
+    await db.execute(sql`update library_items set saved_at = '2026-01-01 01:01:01.123456+00' where id = ${second.row.id}`);
+    await db.execute(sql`update library_items set saved_at = '2026-01-01 01:01:01.123455+00' where id = ${results[0].row.id}`);
+    const first = await repo.list("library", { limit: 1, q: "echo" });
     expect(first.items[0].id).toBe(second.row.id);
-    const page = await repo.list("bookmarks", parseDiscoveryQuery(new URLSearchParams({ cursor: first.nextCursor! }))!);
+    const page = await repo.list("library", parseDiscoveryQuery(new URLSearchParams({ cursor: first.nextCursor! }))!);
     expect(page.items.map((item) => item.albumId)).toEqual([album.id]);
-    await repo.removeBookmark(second.row.id);
+    const updated = await repo.updateStatus(second.row.id, "have");
+    expect(updated.updatedAt.getTime()).toBeGreaterThanOrEqual(second.row.updatedAt.getTime());
+    expect((await service.read(other.album.id))?.libraryStatus).toBe("have");
+    expect((await repo.save(other.album.id, "want")).row.status).toBe("have");
+    const have = await repo.list("library", { limit: 1, status: "have", q: "echo" });
+    expect(have).toEqual({ items: [{ ...first.items[0], status: "have" }], nextCursor: null });
+    const want = await repo.list("library", { limit: 1, status: "want" });
+    expect(want.items.map(item => item.albumId)).toEqual([album.id]);
+    await repo.removeLibraryItem(second.row.id);
     expect((await repo.list("scans", { limit: 20 })).items).toHaveLength(2);
-    expect(await service.read(other.album.id)).toMatchObject({ hasScan: true, bookmarkId: null });
+    expect(await service.read(other.album.id)).toMatchObject({ hasScan: true, libraryItemId: null });
   });
 
-  test("another account cannot follow IDs, bookmark a private scan or remove records", async () => {
+  test("another account cannot follow IDs, save a private scan or remove records", async () => {
     const a = await fixture();
     const b = await fixture();
     const id = await a.scan();
@@ -99,8 +107,9 @@ export function discoveryScenarios(db: NodePgDatabase) {
     expect(await b.service.read(a.album.id)).toBeNull();
     await expect(b.repo.save(a.album.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
     await expect(b.repo.removeScan(id)).rejects.toMatchObject({ code: "NOT_FOUND" });
-    await expect(b.repo.removeBookmark(saved.row.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
-    for (const kind of ["bookmarks", "scans"] as const) {
+    await expect(b.repo.updateStatus(saved.row.id, "have")).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(b.repo.removeLibraryItem(saved.row.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    for (const kind of ["library", "scans"] as const) {
       expect((await b.repo.list(kind, { limit: 20 })).items).toEqual([]);
       expect((await a.repo.list(kind, { limit: 20 })).items).toHaveLength(1);
     }
@@ -115,11 +124,11 @@ export function discoveryScenarios(db: NodePgDatabase) {
       provider: "openai", model: "test-model", promptVersion: "enrich_v1" });
     await repo.removeScan(id);
     expect(await service.read(album.id)).toMatchObject({
-      hasScan: false, bookmarkId: saved.row.id, links: album.links, insights: { summary: "Quiet" },
+      hasScan: false, libraryItemId: saved.row.id, links: album.links, insights: { summary: "Quiet" },
     });
     expect((await repo.save(album.id)).created).toBe(false);
     await expect(service.generate(album.id, randomUUID())).rejects.toMatchObject({ code: "SCAN_REQUIRED" });
-    await repo.removeBookmark(saved.row.id);
+    await repo.removeLibraryItem(saved.row.id);
     expect(await service.read(album.id)).toBeNull();
     await expect(repo.save(album.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
   });

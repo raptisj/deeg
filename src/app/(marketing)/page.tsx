@@ -23,7 +23,7 @@ const steps = [
     title: "Discover",
     text: "Explore the genre and mood.",
   },
-  { sketch: SaveSketch, title: "Save", text: "Bookmark albums for later." },
+  { sketch: SaveSketch, title: "Save", text: "Mark albums you want or already have." },
 ];
 
 export default async function Home() {

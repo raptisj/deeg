@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "vitest";
-import { parseDiscoveryQuery, saveBookmark } from "../src/lib/discovery";
+import { parseDiscoveryQuery, saveLibraryItem } from "../src/lib/discovery";
 
 test("discovery parameters preserve precise timestamps and normalize terms", () => {
   const id = randomUUID();
@@ -11,9 +11,9 @@ test("discovery parameters preserve precise timestamps and normalize terms", () 
 });
 
 test("discovery rejects unknown, ambiguous and malformed inputs", () => {
-  for (const input of ["q=a&q=b", "userId=mine", "q=+", "q=%00", "limit=101", "limit=0", "limit=-1",
+  for (const input of ["status=all", "status=want&status=have", "q=a&q=b", "userId=mine", "q=+", "q=%00", "limit=101", "limit=0", "limit=-1",
     "limit=1.5", "cursor=x", "cursor=2026-01-02T00:00:00.000000Z~bad", "q=" + "a".repeat(201)]) {
     expect(parseDiscoveryQuery(new URLSearchParams(input))).toBeUndefined();
   }
-  expect(saveBookmark.safeParse({ albumId: randomUUID(), userId: "other" }).success).toBe(false);
+  expect(saveLibraryItem.safeParse({ albumId: randomUUID(), status: "have", userId: "other" }).success).toBe(false);
 });

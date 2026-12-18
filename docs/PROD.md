@@ -23,7 +23,7 @@ Record the commit, owner, date, decision and sanitized evidence for each check. 
 | Correct identification at least 90% | Pending |
 | Median scan under 5 s and p95 under 15 s, warm and cold separately | Pending |
 | Related suggestions relevant in human review at least 80% | Pending |
-| Scans bookmarked 25%, listening-link engagement 30%, seven-day return 30% | Pending |
+| Scans saved to Library 25%, listening-link engagement 30%, seven-day return 30% | Pending |
 
 ## Release and recovery
 

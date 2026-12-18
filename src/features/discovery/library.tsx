@@ -15,7 +15,8 @@ import Link from "next/link";
 import { ArrowUpRight, Disc3, Search } from "lucide-react";
 import { removeEntry } from "@/lib/api";
 import { libraryQuery, invalidateLibrary } from "@/lib/queries";
-import type { Collection, DiscoveryPage } from "@/lib/discovery";
+import type { Collection, DiscoveryPage, LibraryStatus } from "@/lib/discovery";
+import { LibraryButton } from "./library-button";
 import { formatLibraryTime, useLibraryClock } from "./library-time";
 
 const button = "hover:bg-white disabled:opacity-50";
@@ -66,12 +67,29 @@ export function Library({
   collection: Collection;
   recent?: boolean;
 }) {
+  const [status, setStatus] = useState<LibraryStatus>();
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
   const client = useQueryClient();
 
   return (
     <>
+      {collection === "library" && (
+        <div role="group" aria-label="Filter library" className="mt-5 inline-flex gap-1 rounded-full border bg-card p-1">
+          {([undefined, "want", "have"] as const).map((value) => (
+            <Button
+              key={value ?? "all"}
+              size="sm"
+              variant={status === value ? "default" : "plain"}
+              aria-pressed={status === value}
+              className="rounded-full px-5 font-semibold hover:underline"
+              onClick={() => setStatus(value)}
+            >
+              {value === "want" ? "Want" : value === "have" ? "Have" : "All"}
+            </Button>
+          ))}
+        </div>
+      )}
       {!recent && (
         <form
           role="search"
@@ -81,7 +99,7 @@ export function Library({
             const term = search.trim();
             if (term === query)
               void client.invalidateQueries({
-                queryKey: libraryQuery(collection, query, recent).queryKey,
+                queryKey: libraryQuery(collection, query, recent, status).queryKey,
               });
             else setQuery(term);
           }}
@@ -118,7 +136,8 @@ export function Library({
         </form>
       )}
       <Results
-        key={query}
+        key={(status ?? "all") + ":" + query}
+        status={status}
         collection={collection}
         recent={recent}
         query={query}
@@ -128,6 +147,7 @@ export function Library({
 }
 
 function Results({
+  status,
   collection,
   recent,
   query,
@@ -135,18 +155,19 @@ function Results({
   collection: Collection;
   recent: boolean;
   query: string;
+  status?: LibraryStatus;
 }) {
   const history = collection === "scans";
   const now = useLibraryClock();
   const [confirm, setConfirm] = useState<string | null>(null);
   const client = useQueryClient();
-  const list = useInfiniteQuery(libraryQuery(collection, query, recent));
+  const list = useInfiniteQuery(libraryQuery(collection, query, recent, status));
   const toast = useToast();
   const deletion = useMutation({
     mutationFn: (id: string) => removeEntry(`/api/${collection}/${id}`),
-    onError: () => toast(history ? "Couldn’t delete scan." : "Couldn’t remove bookmark.", "error"),
+    onError: () => toast("Couldn’t delete scan.", "error"),
     onSuccess: () => {
-      toast(history ? "Scan deleted." : "Bookmark removed.");
+      toast("Scan deleted.");
       setConfirm(null);
       return invalidateLibrary(client, collection);
     },
@@ -166,17 +187,23 @@ function Results({
   function emptyMessage() {
     if (query) return "No matches. Try another artist or album.";
     if (history) return "Your confirmed scans will appear here.";
-    return "Bookmark an album from its details page to save it here.";
+    if (status === "want") return "Albums you mark as Want will appear here.";
+    if (status === "have") return "Albums you mark as Have will appear here.";
+    return "Add an album from its details page to save it here.";
   }
 
-  function renderRemoval(item: DiscoveryPage["items"][number]) {
+  function renderAction(item: DiscoveryPage["items"][number]) {
     if (recent) return null;
+    if (!history) {
+      return <LibraryButton inList albumId={item.albumId} libraryItemId={item.id}
+        title={item.title} status={item.status ?? null} />;
+    }
     const removing = deletion.isPending && deletion.variables === item.id;
-    if (history && confirm === item.id) {
+    if (confirm === item.id) {
       return (
         <div className="space-y-2">
           <p className="text-sm">
-            Delete this scan? Bookmarks will stay saved.
+            Delete this scan? Your library won’t change.
           </p>
           <Button
             variant="outline"
@@ -207,14 +234,10 @@ function Results({
         size="sm"
         disabled={busy}
         className={button}
-        aria-label={
-          (history ? "Delete scan of " : "Remove bookmark for ") + item.title
-        }
-        onClick={() =>
-          history ? setConfirm(item.id) : deletion.mutate(item.id)
-        }
+        aria-label={"Delete scan of " + item.title}
+        onClick={() => setConfirm(item.id)}
       >
-        {history ? "Delete scan" : "Remove bookmark"}
+        Delete scan
       </LoadingButton>
     );
   }
@@ -240,7 +263,7 @@ function Results({
             >
               <Link
                 href={"/albums/" + item.albumId}
-                className={"group " + album}
+                className={"group " + album + (history ? "" : " basis-0")}
               >
                 <AlbumThumbnail key={item.artworkUrl} url={item.artworkUrl} />
                 <div className="min-w-0 wrap-anywhere">
@@ -268,7 +291,7 @@ function Results({
                   />
                 )}
               </Link>
-              {renderRemoval(item)}
+              {renderAction(item)}
             </li>
           ))}
           {showSkeletons && <AlbumSkeletons recent={recent} />}

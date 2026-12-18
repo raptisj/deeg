@@ -10,7 +10,7 @@ See the [application schema](../src/db/schema/app.ts) for columns, constraints a
 ## Private library
 
 - `scans` allows repeat visits to an album. An account and idempotency key identify one submission. Each transition checks the previous status and revision so concurrent retries cannot both advance the scan.
-- `bookmarks` allows one entry per account and album. History and bookmark cursors preserve microsecond timestamps and use record IDs to break ties.
+- `library_items` allows one entry per account and album. Status is `want` or `have`. Migration 0007 preserves existing IDs and save dates, defaults previous bookmarks to `want` and keeps a writable `bookmarks` view for the previous server during rollout. It initializes `updated_at` at migration time for existing rows. History and library cursors preserve microsecond timestamps and use record IDs to break ties.
 - `album_insights` stores one interpretation per account, album, provider, model and prompt version. Legacy rows without an owner remain inaccessible.
 - Personal edits preserve the original interpretation. Revision checks reject stale edits. A database trigger updates `insight_tags` for both versions. Restoring the original clears personal edits and their tag assignments.
 

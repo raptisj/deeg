@@ -2,7 +2,7 @@
 
 **Private music discovery for vinyl and CD listeners.**
 
-deeg is an open-source web app that identifies albums from their covers. Photograph a record in a shop, bookmark it for later, and see what it has in common with albums you’ve discovered before.
+deeg is an open-source web app that identifies albums from their covers. Photograph a record in a shop, save it to your library, and see what it has in common with albums you’ve discovered before.
 
 [Product guide](docs/PRODUCT.md) · [Local development](#local-development) · [Documentation](#documentation)
 
@@ -10,14 +10,14 @@ deeg is an open-source web app that identifies albums from their covers. Photogr
 
 1. **Identify an album.** Take a photo or select an image from your gallery. Your chosen AI provider suggests the artist and title. deeg checks the match against MusicBrainz and saves clear matches automatically. If the result is uncertain, choose a suggestion or search by artist or title.
 2. **Explore the music.** Review the artist, album title and release year when available. **About the sound** offers an AI interpretation based on album metadata. You can edit the description and musical tags privately, restore the original interpretation, or search for the album on Spotify, YouTube or Bandcamp.
-3. **Save albums for later.** **History** records each confirmed scan, including repeat visits. **Bookmarks** keeps one entry per album. Search either list by artist or title across your signed-in devices. Removing an entry from one list leaves the other intact.
-4. **Find connections.** **Related discoveries** highlights up to three albums from your own history and bookmarks. Shared tags explain each match, from a common genre to similar instrumentation.
+3. **Build your library.** **History** records each confirmed scan, including repeat visits. **Library** lets you mark each album as **Want** or **Have** and filter by either status. Search either list by artist or title across your signed-in devices. Removing an entry from one list leaves the other intact.
+4. **Find connections.** **Related discoveries** highlights up to three albums from your own history and library. Shared tags explain each match, from a common genre to similar instrumentation.
 
 You can install deeg on your home screen. Scanning and access to your library require an internet connection.
 
 ## Privacy and AI usage
 
-Your history, bookmarks and edits are private to your account. Before sending a cover to your selected provider, deeg removes image metadata. The server does not retain the photo. Your browser can restore one unfinished cover for up to 24 hours. MusicBrainz receives only text and release identifiers.
+Your history, library and edits are private to your account. Before sending a cover to your selected provider, deeg removes image metadata. The server does not retain the photo. Your browser can restore one unfinished cover for up to 24 hours. MusicBrainz receives only text and release identifiers.
 
 Choose OpenAI or Google Gemini in **Settings**. Opening a scanned album automatically requests an interpretation if one is missing for the selected provider. **Scans and interpretations may incur charges.** If a personal API key fails, deeg stops the request without switching to hosted billing.
 

@@ -104,14 +104,17 @@ export const scans = pgTable("scans", {
   check("completed_scan", sql`${t.status} <> 'completed' or ${t.scannedAt} is not null`),
 ]);
 
-export const bookmarks = pgTable("bookmarks", {
+export const libraryStatus = pgEnum("library_status", ["want", "have"]);
+export const libraryItems = pgTable("library_items", {
+  status: libraryStatus().default("want").notNull(),
+  updatedAt: updated(),
   id: id(),
   userId: owner(),
   albumId: uuid("album_id").notNull().references(() => albums.id),
   savedAt: time("saved_at").notNull().defaultNow(),
 }, (t) => [
   unique().on(t.userId, t.albumId),
-  index("bookmark_history").on(t.userId, t.savedAt, t.id),
+  index("library_history").on(t.userId, t.savedAt, t.id),
 ]);
 
 export const aiCredentials = pgTable("ai_credentials", {

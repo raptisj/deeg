@@ -20,13 +20,16 @@
 - Check the artist, title and release year when available. Search for the album on Spotify, YouTube or Bandcamp.
 - Opening a scanned album automatically requests missing sound insights from your default provider. Charges may apply. If the request fails, you can retry without losing the album.
 - Edit the description, context and musical tags privately. Under **About the sound**, choose **Restore original insights** and confirm to discard your edits and return to the original AI interpretation.
-- **Related discoveries** shows up to three albums from your history and bookmarks, with the tags they share. Open any match to explore it.
+- **Related discoveries** shows up to three albums from your history and library, with the tags they share. Open any match to explore it.
 
-## History and bookmarks
+## History and Library
 
 - Search either list by artist or album. Both are private and sync across your devices.
 - When artwork is enabled, both lists show available album covers. A record icon appears if a cover is unavailable or fails to load.
-- **History** records each confirmed scan, including repeats. Deleting a scan keeps the bookmark and does not restore your allowance.
-- **Bookmarks** saves each album once. Removing a bookmark keeps your scans. A bookmark alone lets you revisit existing insights. Scan again to generate new ones.
+- **History** records each confirmed scan, including repeats. Deleting a scan leaves your library unchanged and does not restore your allowance.
+- On an album, tap **+** and choose **Want** to save it for later or **Have** if you own it. When you scan the album again, its current status appears on the album page.
+- **Library** opens on **All**. Choose **Want** or **Have** to narrow the list. Search applies within the selected filter. Previous bookmarks appear under **Want**.
+- Tap an album’s status in Library or on its details page to change it or choose **Remove from Library**. Each album has one status. Changing it keeps the original save date. Removing it keeps your scans.
+- If an album remains only in Library, you can revisit existing insights. Scan again to generate new ones.
 
 You can add deeg to your home screen. Scanning and access to your library require an internet connection.

@@ -21,7 +21,7 @@ test("infinite lists keep search, collection and recent results separate and use
   expect(data.pageParams).toEqual([null, "a+b"]);
   expect(fetch.mock.calls[1][0]).toBe("/api/scans?q=A+%26+B&cursor=a%2Bb");
   expect(fetch.mock.calls[0][1]).toMatchObject({ cache: "no-store", mode: "same-origin", signal: expect.any(AbortSignal) });
-  for (const other of [libraryQuery("bookmarks", "A & B", false), libraryQuery("scans", "A & B", true),
+  for (const other of [libraryQuery("library", "A & B", false), libraryQuery("scans", "A & B", true),
     libraryQuery("scans", "other", false)]) {
     expect(client.getQueryData(other.queryKey)).toBeUndefined();
   }
@@ -32,7 +32,7 @@ test("infinite lists keep search, collection and recent results separate and use
 test("writes invalidate all affected list variants and related albums only", async () => {
   const client = createQueryClient();
   const keys = [libraryQuery("scans", "", true).queryKey, libraryQuery("scans", "term", false).queryKey,
-    relatedQuery(randomUUID()).queryKey, libraryQuery("bookmarks", "", false).queryKey];
+    relatedQuery(randomUUID()).queryKey, libraryQuery("library", "", false).queryKey];
   for (const key of keys) client.setQueryData([...key], []);
   await invalidateLibrary(client, "scans");
   expect(keys.map((key) => client.getQueryState(key)?.isInvalidated)).toEqual([true, true, true, false]);
@@ -91,7 +91,7 @@ test("deletion accepts a missing record but preserves authorization errors", asy
   }, { status });
   vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response(null, { status: 204 }))
     .mockResolvedValueOnce(failure(404, "NOT_FOUND")).mockResolvedValueOnce(failure(401, "UNAUTHORIZED")));
-  await expect(removeEntry("/api/bookmarks/one")).resolves.toBeUndefined();
-  await expect(removeEntry("/api/bookmarks/two")).resolves.toBeUndefined();
-  await expect(removeEntry("/api/bookmarks/three")).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  await expect(removeEntry("/api/library/one")).resolves.toBeUndefined();
+  await expect(removeEntry("/api/library/two")).resolves.toBeUndefined();
+  await expect(removeEntry("/api/library/three")).rejects.toMatchObject({ code: "UNAUTHORIZED" });
 });

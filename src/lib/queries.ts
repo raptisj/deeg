@@ -4,7 +4,7 @@ import {
   queryOptions,
 } from "@tanstack/react-query";
 import { request } from "./api";
-import { discoveryPage, type Collection } from "./discovery";
+import { discoveryPage, type Collection, type LibraryStatus } from "./discovery";
 import { relatedResponse } from "./related";
 
 export function createQueryClient() {
@@ -26,12 +26,14 @@ export function libraryQuery(
   collection: Collection,
   query: string,
   recent: boolean,
+  status?: LibraryStatus,
 ) {
   return infiniteQueryOptions({
-    queryKey: ["library", collection, query, recent],
+    queryKey: ["library", collection, query, recent, status],
     initialPageParam: null as string | null,
     queryFn: ({ pageParam, signal }) => {
       const params = new URLSearchParams();
+      if (status) params.set("status", status);
       if (query) params.set("q", query);
       if (recent) params.set("limit", "3");
       if (pageParam) params.set("cursor", pageParam);

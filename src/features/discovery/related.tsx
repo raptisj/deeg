@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import { ArrowUpRight, Bookmark, History } from "lucide-react";
+import { ArrowUpRight, Library, History } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { relatedQuery } from "@/lib/queries";
 import { formatLibraryTime, useLibraryClock } from "./library-time";
@@ -26,7 +26,7 @@ export function Related({
       return (
         <p>
           Connections appear when this album and others in your history or
-          bookmarks have insights.
+          library have insights.
         </p>
       );
     }
@@ -45,11 +45,11 @@ export function Related({
         </p>
       );
     }
-    if (!results) return <p>Checking your history and bookmarks…</p>;
+    if (!results) return <p>Checking your history and library…</p>;
     if (!results.items.length) {
       return (
         <p>
-          No close matches yet among your scanned or bookmarked albums with
+          No close matches yet among your scanned or saved albums with
           insights.
         </p>
       );
@@ -59,7 +59,7 @@ export function Related({
       <ul className="grid gap-4 md:grid-cols-3">
         {results.items.map((item) => {
           const date = item.savedAt ?? item.scannedAt!;
-          const Icon = item.savedAt ? Bookmark : History;
+          const Icon = item.savedAt ? Library : History;
           return (
             <li key={item.albumId} className="min-w-0">
               <Link

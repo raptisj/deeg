@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { expect, test, vi } from "vitest";
-import { aiUsage, albumInsights, albums, bookmarks, scans, userSettings } from "../../src/db/schema/app";
+import { aiUsage, albumInsights, albums, libraryItems, scans, userSettings } from "../../src/db/schema/app";
 import { user } from "../../src/db/schema/auth";
 import { readAIConfig } from "../../src/server/ai/config";
 import { metadataRepository } from "../../src/server/repositories/metadata";
@@ -84,7 +84,7 @@ export function relatedScenarios(db: NodePgDatabase) {
     expect(a.factory).not.toHaveBeenCalled();
   });
 
-  test("combines owned scans and bookmarks, uses latest activity and respects removal", async () => {
+  test("combines owned scans and library items, uses latest activity and respects removal", async () => {
     const { owner, service, repo, factory, create, scan, enrich } = await fixture();
     const target = await create("Target");
     await scan(target);
@@ -103,7 +103,7 @@ export function relatedScenarios(db: NodePgDatabase) {
     await repo.removeScan(latest);
     await repo.removeScan(first);
     expect((await service.related(target)).items).toMatchObject([{ albumId: prior, scannedAt: null }]);
-    await repo.removeBookmark(mark.row.id);
+    await repo.removeLibraryItem(mark.row.id);
     expect(await service.related(target)).toEqual({ items: [] });
     expect(factory).not.toHaveBeenCalled();
     expect(await db.select().from(aiUsage).where(eq(aiUsage.userId, owner.id))).toHaveLength(0);
@@ -138,10 +138,10 @@ export function relatedScenarios(db: NodePgDatabase) {
     expect(await a.service.related(target)).toEqual({ items: [] });
   });
 
-  test("bookmark-only target finds older scans beyond the first history page", async () => {
+  test("library-only target finds older scans beyond the first history page", async () => {
     const { owner, service, create, scan, enrich } = await fixture();
     const target = await create("Saved");
-    await db.insert(bookmarks).values({ userId: owner.id, albumId: target });
+    await db.insert(libraryItems).values({ userId: owner.id, albumId: target });
     await enrich(target);
     const best = await create("Oldest");
     await scan(best, 1999);

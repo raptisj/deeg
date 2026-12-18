@@ -14,7 +14,7 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { eq } from "drizzle-orm";
 import journal from "../../drizzle/meta/_journal.json";
 import { session, user } from "../../src/db/schema/auth";
-import { scans, aiCredentials, userSettings, bookmarks, albums, aiUsage } from "../../src/db/schema/app";
+import { scans, aiCredentials, userSettings, libraryItems, albums, aiUsage } from "../../src/db/schema/app";
 import { ownedBy } from "../../src/server/repositories/ownership";
 import { createAuth } from "../../src/server/create-auth";
 import { readAuthEnvironment } from "../../src/server/env";
@@ -23,6 +23,7 @@ import { testAuth } from "../test-auth";
 const { auth, pool, register, inbox } = testAuth();
 const db = drizzle(pool);
 const origin = "http://127.0.0.1:3100";
+const legacyId = randomUUID();
 const password = randomUUID();
 
 beforeAll(async () => {
@@ -46,6 +47,8 @@ beforeAll(async () => {
       insert into album_insights (album_id, summary, provider, model, prompt_version)
       select id, 'Legacy insight', 'openai', 'test-model', 'enrich_v1' from legacy
     `);
+    await pool.query(`insert into bookmarks (id, user_id, album_id, saved_at)
+      select $1, 'fixture', id, '2026-01-01T00:00:00Z' from albums`, [legacyId]);
     const beforeTags = journal.entries.slice(0, 6);
     writeFileSync(join(dir, "meta/_journal.json"), JSON.stringify({ ...journal, entries: beforeTags }));
     for (const { tag } of beforeTags.slice(3)) copyFileSync("drizzle/" + tag + ".sql", join(dir, tag + ".sql"));
@@ -63,6 +66,11 @@ afterAll(() => pool.end());
 test("upgrade and repeat migration preserve identity and produce fifteen tables", async () => {
   const tables = await pool.query("select tablename from pg_tables where schemaname='public'");
   expect(tables.rows).toHaveLength(15);
+  const [item] = await db.select().from(libraryItems).where(eq(libraryItems.id, legacyId));
+  expect(item).toMatchObject({ userId: "fixture", status: "want", savedAt: new Date("2026-01-01T00:00:00Z") });
+  const duplicate = await pool.query(`insert into bookmarks (user_id,album_id)
+    values ('fixture',$1) on conflict do nothing returning id`, [item.albumId]);
+  expect(duplicate.rowCount).toBe(0);
   const migrated = await pool.query(`select i.genres, t.name from album_insights i
     join insight_tags it on it.insight_id=i.id join tags t on t.id=it.tag_id where i.user_id='fixture'`);
   expect(migrated.rows).toEqual([{ genres: ["Shoe gaze", "shoegaze"], name: "shoegaze" }]);
@@ -154,7 +162,7 @@ test("two verified sessions cannot read or delete each other's records by guessi
     fetchedAt: new Date(), metadata: {}, provenance: {},
   }).returning();
   const [scan] = await db.insert(scans).values({ userId, status: "pending", idempotencyKey: "one" }).returning();
-  const [mark] = await db.insert(bookmarks).values({ userId, albumId: album.id }).returning();
+  const [mark] = await db.insert(libraryItems).values({ userId, albumId: album.id }).returning();
   const [key] = await db.insert(aiCredentials).values({
     userId, provider: "openai", ciphertext: "fixture", nonce: "fixture", authTag: "fixture", keyVersion: 1,
   }).returning({ id: aiCredentials.id });
@@ -162,7 +170,7 @@ test("two verified sessions cannot read or delete each other's records by guessi
   expect(await db.select().from(userSettings).where(ownedBy(b).settings)).toHaveLength(0);
   expect(await db.delete(userSettings).where(ownedBy(b).settings).returning()).toHaveLength(0);
   expect(await db.select().from(userSettings).where(ownedBy(a).settings)).toHaveLength(1);
-  for (const [table, row] of [[scans, scan], [bookmarks, mark], [aiCredentials, key]] as const) {
+  for (const [table, row] of [[scans, scan], [libraryItems, mark], [aiCredentials, key]] as const) {
     expect(await db.select({ id: table.id }).from(table).where(ownedBy(b).record(table, row.id))).toHaveLength(0);
     expect((await db.delete(table).where(ownedBy(b).record(table, row.id))).rowCount).toBe(0);
     expect(await db.select({ id: table.id }).from(table).where(ownedBy(a).record(table, row.id))).toHaveLength(1);
@@ -171,9 +179,9 @@ test("two verified sessions cannot read or delete each other's records by guessi
     model: "fixture", operation: "identify", billingMode: "byok", status: "failed" } as const;
   await expect(db.insert(aiUsage).values({ ...usage, userId: b.id })).rejects.toMatchObject({ cause: { code: "23503" } });
   await expect(db.insert(aiUsage).values({ ...usage, inputTokens: -1 })).rejects.toMatchObject({ cause: { code: "23514" } });
-  await expect(db.insert(bookmarks).values({ userId, albumId: album.id })).rejects.toMatchObject({ cause: { code: "23505" } });
+  await expect(db.insert(libraryItems).values({ userId, albumId: album.id })).rejects.toMatchObject({ cause: { code: "23505" } });
   await db.delete(scans).where(ownedBy(a).record(scans, scan.id));
-  expect(await db.select().from(bookmarks).where(ownedBy(a).record(bookmarks, mark.id))).toHaveLength(1);
+  expect(await db.select().from(libraryItems).where(ownedBy(a).record(libraryItems, mark.id))).toHaveLength(1);
 });
 
 test("sign-in throttling cannot be bypassed by changing forwarding headers", async () => {

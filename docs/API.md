@@ -22,17 +22,19 @@ Use internal album UUIDs for `:id`. Only search accepts query parameters.
 | Request | Contract |
 | --- | --- |
 | `GET /albums/search` | Supply `q` or both `artist` and `title` (1–200 characters each). Returns [MusicBrainz candidates](../src/lib/metadata.ts). |
-| `GET /albums/:id` | Read verified facts, listening links, saved insights, `bookmarkId` and `hasScan`. |
-| `POST /albums/:id/insights` | Send `{}` with `Idempotency-Key: automatic` initially. Use a fresh UUID for a deliberate retry. Bookmark-only access returns 409 `SCAN_REQUIRED`. |
+| `GET /albums/:id` | Read verified facts, listening links, saved insights, `libraryItemId`, `libraryStatus` and `hasScan`. |
+| `POST /albums/:id/insights` | Send `{}` with `Idempotency-Key: automatic` initially. Use a fresh UUID for a deliberate retry. Library-only access returns 409 `SCAN_REQUIRED`. |
 | `PATCH /albums/:id/insights` | Send `{revision, personal}` with the [complete edit](../src/lib/insights.ts) or `personal: null` to restore. Stale revisions return 409. |
 | `GET /albums/:id/related` | Returns `{items}` with categorized `sharedTags`, matching `decade` or null, `sameCredit` and activity dates. |
 | `GET /tags` | Returns tag suggestions by category. |
 
-## History and bookmarks
+## History and library
 
-- `GET /scans` and `GET /bookmarks` accept `q`, `limit` (1–100, default 20) and `cursor`. Pass `nextCursor` unchanged with the same search until null. Each item includes `artworkUrl`, which is null when artwork is disabled or unavailable.
-- `POST /bookmarks` accepts `{albumId}`. A new bookmark returns 201, an existing one 200.
-- `DELETE /scans/:id` and `DELETE /bookmarks/:id` take the corresponding record ID, not the album ID.
+- `GET /scans` and `GET /library` accept `q`, `limit` (1–100, default 20) and `cursor`. Pass `nextCursor` unchanged with the same search and filter until null. Each item includes `artworkUrl`, which is null when artwork is disabled or unavailable.
+- `GET /library` also accepts an optional `status` of `want` or `have`. Omit it for all items. Each library item includes its status.
+- `POST /library` accepts `{albumId, status}`. A new entry returns 201. Repeated saves return the existing entry unchanged with 200.
+- `PATCH /library/:id` accepts `{status}` for the library entry ID. Both writes return `{id, albumId, status, savedAt, updatedAt}`.
+- `DELETE /scans/:id` and `DELETE /library/:id` take the corresponding record ID, not the album ID.
 
 ## Provider settings
 

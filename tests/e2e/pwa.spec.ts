@@ -34,7 +34,7 @@ test("offline navigation shows a public shell, API calls fail and reconnect rest
   await context.setOffline(true);
   try {
     await expect(page.getByText(/You’re offline. Reconnect/)).toBeVisible();
-    for (const path of ["/discover", "/history", "/settings", "/profile", "/bookmarks"]) {
+    for (const path of ["/discover", "/history", "/settings", "/profile", "/library"]) {
       const response = await page.goto(path);
       expect(response?.fromServiceWorker()).toBe(true);
       await expect(page.getByRole("heading", { name: "You’re offline" })).toBeVisible();

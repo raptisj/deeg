@@ -78,7 +78,8 @@ export function SaveSketch() {
       </g>
       <g transform="translate(75 29) rotate(4 37 37)">
         <Sleeve />
-        <path d="M47 0q1-5 6-5h11q4 0 4 5l-1 31-10-8-10 8Z" fill="var(--color-accent)" />
+        <circle cx="60" cy="8" r="13" fill="var(--color-accent)" />
+        <path d="M53 8h14M60 1v14" />
       </g>
       <path d="m150 16 6-9m2 17 10-4m-9 13 9 2" />
     </Sketch>

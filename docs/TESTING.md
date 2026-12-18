@@ -10,8 +10,8 @@ Follow the [local checks](../README.md#checks). Use disposable local databases a
 | Database | Fresh install, upgrade with existing records and repeated migrations |
 | Scanning | Invalid images, ambiguous matches, manual selection, retries and provider outages |
 | Billing | Tampered keys, concurrent reservations, daily limits and duplicate requests without duplicate charges |
-| Albums | Incomplete metadata, insight reuse, private edits, restoring originals and bookmark-only access |
-| Library | Repeat scans, unique bookmarks, search, pagination, independent deletion and refresh across sessions |
+| Albums | Incomplete metadata, insight reuse, private edits, restoring originals and library-only access |
+| Library | Repeat scans, unique entries, Want and Have filters, status changes, search, pagination, independent deletion and refresh across sessions |
 | Browser | Keyboard navigation, mobile and desktop layouts, offline recovery and private cache isolation |
 
 ## Additional checks

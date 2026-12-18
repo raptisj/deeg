@@ -7,7 +7,7 @@ import { getDb } from "@/db";
 import { requireUser } from "@/server/session";
 import { albumService } from "@/server/services/albums";
 import { readAIConfig } from "@/server/ai/config";
-import { BookmarkButton } from "@/features/discovery/bookmark-button";
+import { LibraryButton } from "@/features/discovery/library-button";
 import { Related } from "@/features/discovery/related";
 import { AlbumInsights } from "@/features/discovery/album-insights";
 
@@ -87,7 +87,7 @@ export default async function AlbumDetails({
           <ArrowLeft aria-hidden />
         </Link>
         <span className="text-xl font-bold md:invisible">Discover</span>
-        <BookmarkButton albumId={album.id} bookmarkId={album.bookmarkId} />
+        <LibraryButton albumId={album.id} libraryItemId={album.libraryItemId} status={album.libraryStatus} title={album.title} />
       </div>
       <div className="grid items-start gap-6 md:grid-cols-[36%_minmax(0,1fr)] md:grid-rows-[auto_1fr] md:gap-x-10 lg:gap-x-14">
         {process.env.COVER_ART_ENABLED === "true" ? (

@@ -19,6 +19,6 @@
 
 ## Similarity
 
-- Compare saved insights from the account’s history and bookmarks, using personal edits when available. No provider call is needed.
+- Compare saved insights from the account’s history and library, using personal edits when available. No provider call is needed.
 - Multiply each category’s weight by the fraction of distinct tags shared across both albums. Genres and subgenres together carry 30 points, moods 25, musical characteristics 20 and instrumentation 10. Add 10 for a matching release decade and 5 for matching artist credits.
 - Require overlap in at least two tag categories and a [provisional minimum of 33 points](TESTING.md#related-discoveries). Show up to three distinct matches, excluding the current album. Rank by score, then most recent scan or save, then album ID. Explain each match using shared evidence.

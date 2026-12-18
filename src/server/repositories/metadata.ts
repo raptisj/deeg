@@ -2,7 +2,7 @@ import "server-only";
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { ownedBy } from "./ownership";
-import { albums, albumLinks, bookmarks, scans } from "../../db/schema/app";
+import { albums, albumLinks, libraryItems, scans } from "../../db/schema/app";
 import { candidate, type Candidate } from "../metadata/contracts";
 import { listeningLinks } from "../metadata/links";
 
@@ -23,14 +23,14 @@ function album(row: typeof albums.$inferSelect) {
 
 export async function confirmedAlbum(db: NodePgDatabase, owner: { id: string }, albumId: string) {
   const scope = ownedBy(owner);
-  const [record] = await db.select({ scanId: scans.id, bookmarkId: bookmarks.id, row: albums }).from(albums)
+  const [record] = await db.select({ scanId: scans.id, libraryItemId: libraryItems.id, libraryStatus: libraryItems.status, row: albums }).from(albums)
     .leftJoin(scans, and(eq(scans.albumId, albums.id), scope.scans, eq(scans.status, "completed")))
-    .leftJoin(bookmarks, and(eq(bookmarks.albumId, albums.id), scope.bookmarks))
-    .where(and(eq(albums.id, albumId), sql`(${scans.id} is not null or ${bookmarks.id} is not null)`))
+    .leftJoin(libraryItems, and(eq(libraryItems.albumId, albums.id), scope.library))
+    .where(and(eq(albums.id, albumId), sql`(${scans.id} is not null or ${libraryItems.id} is not null)`))
     .orderBy(desc(scans.scannedAt), desc(scans.id)).limit(1);
   if (!record) return null;
   const verified = fromVerifiedRow(record.row);
-  return verified && { scanId: record.scanId, bookmarkId: record.bookmarkId, album: verified };
+  return verified && { scanId: record.scanId, libraryItemId: record.libraryItemId, libraryStatus: record.libraryStatus, album: verified };
 }
 
 export function fromVerifiedRow(row: typeof albums.$inferSelect) {
