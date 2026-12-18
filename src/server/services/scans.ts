@@ -35,16 +35,32 @@ async function bounded<T>(deadline: number, run: () => Promise<T>) {
 export function scanService(
   db: NodePgDatabase, owner: { id: string }, ai: AI, metadata: Metadata,
   onCompleted?: (group: string) => void,
+  requestId: string = randomUUID(),
 ) {
   const repo = scanRepository(db, owner);
-  function failed(row: Attempt, cause: unknown) {
+  type Stage = "recognition" | "musicbrainz_search" | "verification" | "recovery";
+  function diagnostic(row: Attempt, stage: Stage, errorCode?: string) {
+    // Only log categories and counts. Scan state includes private album details.
+    console.info(JSON.stringify({
+      event: "scan_stage", requestId, stage,
+      provider: row.recognitionProvider ?? row.choice?.provider ?? null,
+      outcome: errorCode ? "failed" : row.coverIssue ?? "succeeded",
+      candidateCount: row.hints.length,
+      matchCount: stage === "musicbrainz_search" ? row.matches.length : undefined,
+      errorCode,
+    }));
+  }
+
+  function failed(row: Attempt, cause: unknown, stage: Stage) {
+    const problem = failure(cause, row.choice?.provider);
+    diagnostic(row, stage, problem.error.code);
     return repo.move(row, "failed", {
-      hints: row.hints, matches: row.matches, selected: row.selected, failure: failure(cause, row.choice?.provider),
+      hints: row.hints, matches: row.matches, selected: row.selected, failure: problem,
     });
   }
 
   async function recover(row: Attempt) {
-    if (row.deadline && row.deadline <= Date.now()) return failed(row, new ScanError("TIMEOUT"));
+    if (row.deadline && row.deadline <= Date.now()) return failed(row, new ScanError("TIMEOUT"), "recovery");
     return row;
   }
 
@@ -60,9 +76,10 @@ export function scanService(
         title: album.title, firstReleaseDate: album.firstReleaseDate,
       });
     } catch (error) {
-      return failed(row, error);
+      return failed(row, error, "verification");
     }
     const completed = await repo.move(row, "completed", { selected: facts }, albumId);
+    diagnostic(row, "verification");
     onCompleted?.(facts.musicbrainzId);
     return completed;
   }
@@ -75,9 +92,10 @@ export function scanService(
         for (const item of results) found.set(item.musicbrainzId, item);
       }
     } catch (error) {
-      return failed({ ...row, matches: [...found.values()] }, error);
+      return failed({ ...row, matches: [...found.values()] }, error, "musicbrainz_search");
     }
     const matches = [...found.values()];
+    diagnostic({ ...row, matches }, "musicbrainz_search");
     const hint = row.hints[0];
     const only = matches[0];
     if (row.hints.length === 1 && matches.length === 1 && hint.confidence === "high" &&
@@ -103,10 +121,11 @@ export function scanService(
       hints = output.data.candidates;
       recognitionProvider = result.provider;
     } catch (error) {
-      return failed(row, error);
+      return failed(row, error, "recognition");
     } finally {
       image.bytes.fill(0);
     }
+    diagnostic({ ...row, hints, recognitionProvider, coverIssue: issue }, "recognition");
     if (issue) return repo.move(row, "needs_confirmation", { recognitionProvider, coverIssue: issue });
     return search(await repo.move(row, "verifying", { hints, deadline, recognitionProvider }), deadline);
   }

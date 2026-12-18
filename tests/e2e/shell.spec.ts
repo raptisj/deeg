@@ -472,6 +472,7 @@ test.describe("verified account", () => {
       expect(keys[0]).toBeTruthy();
       expect(keys).toEqual([keys[0], keys[0], keys[0]]);
       await resume.click();
+      await expect(page.getByText(/No confirmed match. Try scanning the back cover/)).toBeVisible();
       await expect(page.getByLabel("Search by artist or album")).toBeVisible();
       await expect(preview).toHaveCount(0);
       await expect.poll(() => page.evaluate(async url =>

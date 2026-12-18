@@ -31,6 +31,40 @@ export function scanScenarios(db: NodePgDatabase) {
     return { onCompleted, service, execute, search, lookup, match, owner, metadata };
   }
 
+  test("scan diagnostics distinguish empty searches, cover issues and failures without private data", async () => {
+    const { service, execute, search } = await setup();
+    const log = vi.spyOn(console, "info").mockImplementation(() => {});
+    try {
+      execute.mockResolvedValueOnce({ provider: "gemini", data: { coverIssue: null, candidates: [hint] } });
+      search.mockResolvedValueOnce([]);
+      const key = randomUUID();
+      await service.start(key, image(), deadline());
+      await service.start(key, image(), deadline());
+      const events = log.mock.calls.map(([line]) => JSON.parse(line));
+      const common = {
+        event: "scan_stage", requestId: expect.any(String), provider: "gemini",
+        candidateCount: 1, outcome: "succeeded",
+      };
+      expect(events).toEqual([
+        { ...common, stage: "recognition" },
+        { ...common, stage: "musicbrainz_search", matchCount: 0 },
+      ]);
+      expect(events[0].requestId).toBe(events[1].requestId);
+
+      log.mockClear();
+      execute.mockResolvedValueOnce({ provider: "gemini", data: { coverIssue: "unrecognized", candidates: [] } });
+      await service.start(randomUUID(), image(), deadline());
+      execute.mockRejectedValueOnce(new AIError("TIMEOUT"));
+      await service.start(randomUUID(), image(), deadline(), { provider: "gemini", expectedBillingMode: "hosted" });
+      expect(log.mock.calls.map(([line]) => JSON.parse(line))).toEqual([
+        { ...common, stage: "recognition", candidateCount: 0, outcome: "unrecognized" },
+        { ...common, stage: "recognition", candidateCount: 0, outcome: "failed", errorCode: "AI_TIMEOUT" },
+      ]);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   test("recognition outages name the selected provider and preserve an image retry", async () => {
     const { service, execute } = await setup();
     execute.mockRejectedValueOnce(new AIError("UNAVAILABLE"));

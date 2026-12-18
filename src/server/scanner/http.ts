@@ -47,7 +47,7 @@ export async function scanRoute(request: Request, action: "start" | "read" | "co
     const config = readAIConfig(process.env);
     const service = scanService(db, owner, aiService(db, owner, config), getMetadata(), (group) => {
       after(async () => { await albumArtwork(db, group); });
-    });
+    }, requestId);
     if (action === "read") return Response.json(view(await service.read(uuid(rawId))), { headers });
     const limits = scanLimits(process.env);
     if (!limits) throw new ScanError("DISABLED");

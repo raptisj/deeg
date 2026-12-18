@@ -488,7 +488,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
           ) : query && searchResults.isSuccess ? (
             <p>No matches. Try another artist or album.</p>
           ) : !issue && !query && !scan.error ? (
-            <p>No confirmed match. Try searching by artist or album.</p>
+            <p>No confirmed match. Try scanning the back cover if it shows the artist, album title or tracklist. You can also search by artist or album.</p>
           ) : null}
           {results.map((item) => (
             <Button
