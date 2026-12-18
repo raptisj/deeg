@@ -1073,7 +1073,7 @@ test.describe("verified account", () => {
       expect(await (await page.request.get(related)).json()).toEqual({
         items: [],
       });
-      await expect(page.getByText(/Connections appear when/)).toBeVisible();
+      await expect(page.getByText(/No close matches yet/)).toBeVisible();
       await expect(page.locator('[data-slot="toast"]')).toHaveCount(0);
       await expect(page.getByText("First release · Unknown")).toBeVisible();
       await expect(
@@ -1370,6 +1370,59 @@ test.describe("verified account", () => {
     } finally {
       await pool.end();
     }
+    await test.step("Library-only albums show sourced credits and connections without insights", async () => {
+      await page.goto("/discover");
+      const { pool } = testAuth();
+      const [current, other] = [randomUUID(), randomUUID()];
+      const people = [randomUUID(), randomUUID()];
+      const workId = randomUUID();
+      const role = "59054b12-01ac-43ee-a618-285fd397e461";
+      const origin = new URL(page.url()).origin;
+      try {
+        const owner = (await (await page.request.get("/api/auth/get-session")).json()).user.id;
+        const path = "/api/albums/" + current + "/credits";
+        expect((await page.request.post(path, { headers: { origin }, data: {} })).status()).toBe(404);
+        expect((await page.request.post(path, { headers: { origin }, data: { userId: owner } })).status()).toBe(400);
+        expect((await page.request.post(path, { headers: { origin: "https://example.invalid" }, data: {} })).status()).toBe(403);
+        for (const id of [current, other]) {
+          const group = randomUUID();
+          const releaseId = randomUUID();
+          const recordingId = randomUUID();
+          const title = id === current ? "First record" : "Second record";
+          const credits = people.map((artistId, i) => ({ artistId, name: i ? "Sam Lee" : "Vic Park",
+            role: "performer", instrument: "bass", instrumentId: randomUUID(), roleId: role }));
+          await pool.query(`insert into albums (id,musicbrainz_release_group_id,title,artist_credit,metadata,provenance,fetched_at)
+            values ($1,$2,$3,'Fixture','{}',$4,now())`, [id, group, title, { source: "musicbrainz", entity: "release-group",
+              url: "https://musicbrainz.org/release-group/" + group }]);
+          await pool.query("insert into library_items (user_id,album_id) values ($1,$2)", [owner, id]);
+          await pool.query(`insert into album_metadata_snapshots
+            (album_id,group_id,release_id,generation,version,status,projection,attempted_at,fetched_at,retry_at)
+            values ($1,$2,$3,$4,1,'complete',$5,now(),now(),now()+interval '1 day')`,
+            [id, group, releaseId, randomUUID(), { title, date: "1980", releaseId, credits: [], compilation: false,
+              artists: [randomUUID()], tracks: [{ disc: 1, position: 1, recordingId, title: "Opening", credits,
+                works: [{ workId, title: "Opening" }] }] }]);
+          await pool.query("insert into album_works (album_id,recording_id,work_id,title) values ($1,$2,$3,'Opening')",
+            [id, recordingId, workId]);
+          for (const c of credits) await pool.query(`insert into album_credits
+            (album_id,scope,source_id,artist_id,name,role_id,position) values ($1,'recording',$2,$3,$4,$5,0)`,
+            [id, recordingId, c.artistId, c.name, role]);
+        }
+        await page.goto("/albums/" + current);
+        await page.getByText("Tracklist and credits (1)").click();
+        const albumCredits = page.getByRole("region", { name: "Album credits" });
+        await expect(albumCredits.getByRole("link")).toHaveCount(1);
+        await expect(albumCredits.getByRole("link")).toHaveAccessibleName(/MusicBrainz reference release/);
+        await expect(albumCredits.getByText("1.1 · Opening")).toBeVisible();
+        await expect(page.getByText("Both include a version of “Opening”.")).toBeVisible();
+        await expect(page.getByText(/Sam Lee · bass/)).toBeVisible();
+        await expect(page.getByText("Sam Lee performs on both releases.")).toBeVisible();
+        await expect(page.getByRole("link", { name: "This album", exact: true })).toHaveAttribute("href", /^https:\/\/musicbrainz.org\/release\//);
+        await page.reload();
+        await expect(page.getByText("Vic Park performs on both releases.")).toBeVisible();
+      } finally {
+        await pool.end();
+      }
+    });
   });
 });
 
@@ -1458,6 +1511,7 @@ test("album reads and enrichment require a verified account", async ({
   const api = "/api/albums/" + randomUUID();
   expect((await request.get(api)).status()).toBe(401);
   expect((await request.get(api + "/related")).status()).toBe(401);
+  expect((await request.post(api + "/credits")).status()).toBe(401);
   expect((await request.post(api + "/insights")).status()).toBe(401);
   expect((await request.patch(api + "/insights")).status()).toBe(401);
   expect((await request.get("/api/tags")).status()).toBe(401);

@@ -1,3 +1,4 @@
+import { creditScenarios } from "./credit-scenarios";
 import { relatedScenarios } from "./related-scenarios";
 import { discoveryScenarios } from "./discovery-scenarios";
 import { albumScenarios } from "./album-scenarios";
@@ -63,9 +64,9 @@ beforeAll(async () => {
 });
 afterAll(() => pool.end());
 
-test("upgrade and repeat migration preserve identity and produce fifteen tables", async () => {
+test("upgrade and repeat migration preserve identity and produce eighteen tables", async () => {
   const tables = await pool.query("select tablename from pg_tables where schemaname='public'");
-  expect(tables.rows).toHaveLength(15);
+  expect(tables.rows).toHaveLength(18);
   const [item] = await db.select().from(libraryItems).where(eq(libraryItems.id, legacyId));
   expect(item).toMatchObject({ userId: "fixture", status: "want", savedAt: new Date("2026-01-01T00:00:00Z") });
   const duplicate = await pool.query(`insert into bookmarks (user_id,album_id)
@@ -210,3 +211,4 @@ scanScenarios(db);
 albumScenarios(db);
 discoveryScenarios(db);
 relatedScenarios(db);
+creditScenarios(db);

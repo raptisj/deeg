@@ -43,3 +43,9 @@ Use internal album UUIDs for `:id`. Only search accepts query parameters.
 - `POST /providers/credentials` accepts `{provider, apiKey}`. Remove a key with `DELETE /providers/credentials/:provider`.
 - `GET /settings` reads preferences. `PATCH /settings` requires both `preferredProvider` (`openai` or `gemini`) and `billingMode` (`hosted` or `byok`).
 - `GET /usage` returns `{limit, used, resetAt, hostedAvailable}`. A null limit means hosted scans are disabled.
+
+## Optional album credit refresh
+
+`POST /albums/:id/credits` accepts an empty JSON object from the same origin. Requires a session and access through a completed scan or Library item. Five refresh requests per account per rolling minute. Returns 404 when fetching is disabled or the album is inaccessible. Returns a private, uncached view with `details`, `stale` and `refresh`. Details are null when display is disabled or no safe reference is available. The response can contain previously saved details after an upstream failure.
+
+Related items can include `connection` with both release IDs, credited people and works. Sound matches still require at least two shared tag categories. Connection-only items have an empty `sharedTags` array and require qualifying evidence. The response contains at most three distinct albums.

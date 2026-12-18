@@ -9,6 +9,9 @@ import { AIError } from "../ai/errors";
 import { enrichmentVersion } from "../ai/providers";
 import { confirmedAlbum } from "../repositories/metadata";
 import { insightRepository } from "../repositories/insights";
+import { creditFlags } from "./credits";
+import { connectionEvidence } from "../repositories/connections";
+import { combine } from "../similarity/connections";
 import { rank } from "../similarity/rank";
 import { aiService } from "./ai";
 
@@ -62,12 +65,13 @@ export function albumService(db: NodePgDatabase, owner: { id: string }, config: 
     async related(id: string) {
       const current = await read(id);
       if (!current) throw new AIError("NOT_FOUND");
-      if (!current.insights) return { items: [] };
-      const candidates = await cache.priorAlbums(current.id, current.insights);
-      return rank({
+      const flags = creditFlags();
+      const sound = current.insights ? rank({
         albumId: current.id, artist: current.artist, firstReleaseDate: current.firstReleaseDate,
         insights: current.insights,
-      }, candidates);
+      }, await cache.priorAlbums(current.id, current.insights)) : { items: [] };
+      if (!flags.display || (!flags.connections && !sound.items.length)) return sound;
+      return combine(sound, id, await connectionEvidence(db, owner, id), flags.connections);
     },
     async generate(id: string, requestId: string) {
       if (!z.uuid().safeParse(id).success || (requestId !== "automatic" && !z.uuid().safeParse(requestId).success)) throw new AIError("INVALID_INPUT");

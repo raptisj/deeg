@@ -1,6 +1,8 @@
 import "server-only";
 import { z } from "zod";
 import { mbid, MetadataError, releaseGroup, searchInput, searchResult, type SearchInput } from "./contracts";
+import { parseRelease, reference } from "./credits";
+import { candidate, text, type Candidate } from "../../lib/metadata";
 import { sharedThrottle } from "./throttle";
 
 const endpoint = "https://musicbrainz.org/ws/2/release-group/";
@@ -43,12 +45,14 @@ async function json(response: Response): Promise<unknown> {
 }
 
 export function musicBrainz(userAgent: string | undefined, throttle = sharedThrottle) {
-  async function get(url: URL) {
+  async function get(url: URL, deadline?: number) {
     if (!musicBrainzAgent.safeParse(userAgent).success) throw new MetadataError("UNAVAILABLE");
     url.searchParams.set("fmt", "json");
     for (let attempt = 0; attempt < 2; attempt++) {
       const result = await throttle.run(async () => {
-        const signal = AbortSignal.timeout(5000);
+        const remaining = deadline === undefined ? 5000 : Math.min(5000, deadline - Date.now());
+        if (remaining <= 0) throw new MetadataError("TIMEOUT");
+        const signal = AbortSignal.timeout(remaining);
         try {
           const response = await fetch(url, {
             headers: { "User-Agent": userAgent!, Accept: "application/json" },
@@ -64,7 +68,7 @@ export function musicBrainz(userAgent: string | undefined, throttle = sharedThro
           if (error instanceof MetadataError) throw error;
           throw new MetadataError(signal.aborted ? "TIMEOUT" : "UNAVAILABLE");
         }
-      });
+      }, deadline !== undefined);
       if (result) return result.body;
     }
     throw new MetadataError("UNAVAILABLE");
@@ -86,9 +90,26 @@ export function musicBrainz(userAgent: string | undefined, throttle = sharedThro
       if (!key) throw new MetadataError("INVALID_INPUT");
       const url = new URL(key, endpoint);
       url.searchParams.set("inc", "artist-credits");
-      const result = releaseGroup.safeParse(await get(url)).data;
+      const raw = await get(url);
+      const result = releaseGroup.safeParse(raw).data;
       if (!result || result.musicbrainzId !== key) throw new MetadataError("INVALID_RESPONSE");
-      return result;
+      const artists = z.object({
+        "artist-credit": z.array(z.object({ name: text, artist: z.object({ id: mbid }) })).min(1).max(100),
+      }).safeParse(raw).data?.["artist-credit"];
+      return artists ? { ...result, artists: artists.map(a => ({ id: a.artist.id, name: a.name })) } : result;
+    },
+    async credits(input: Candidate) {
+      const group = candidate.parse(input);
+      const deadline = Date.now() + 12000;
+      const browse = new URL("../release", endpoint);
+      browse.searchParams.set("release-group", group.musicbrainzId);
+      browse.searchParams.set("limit", "100");
+      browse.searchParams.set("inc", "recordings");
+      const chosen = reference(await get(browse, deadline), group);
+      if (typeof chosen === "string") return chosen;
+      const lookup = new URL("../release/" + chosen.id, endpoint);
+      lookup.searchParams.set("inc", "release-groups artist-credits recordings artist-rels recording-level-rels work-rels");
+      return parseRelease(await get(lookup, deadline), chosen, group.musicbrainzId);
     },
   };
 }

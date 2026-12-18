@@ -24,7 +24,7 @@ function checkIdentity(selected: Candidate, result: Candidate) {
       normalize(selected.title) !== normalize(result.title)) throw new MetadataError("MISMATCH");
 }
 
-export function metadataService(repo: Repository, provider: ReturnType<typeof musicBrainz>, ttlMs: number) {
+export function metadataService(repo: Repository, provider: Pick<ReturnType<typeof musicBrainz>, "lookup" | "search">, ttlMs: number) {
   const searches = new Map<string, { expires: number; results: Candidate[] }>();
   const pendingSearches = new Map<string, Promise<Candidate[]>>();
   const verifications = new Map<string, Promise<Album>>();

@@ -46,16 +46,16 @@ export function metadataRepository(db: NodePgDatabase) {
       const [row] = await db.select().from(albums).where(eq(albums.musicbrainzReleaseGroupId, id));
       return row ? fromVerifiedRow(row) : null;
     },
-    async save(group: Candidate, fetchedAt: Date) {
+    async save(group: Candidate & { artists?: { id: string; name: string }[] }, fetchedAt: Date) {
       const values = {
         title: group.title, artistCredit: group.artist, firstReleaseDate: group.firstReleaseDate,
-        metadata: {}, provenance: provenance(group.musicbrainzId), fetchedAt,
+        metadata: group.artists ? { artists: group.artists } : {}, provenance: provenance(group.musicbrainzId), fetchedAt,
       };
       return db.transaction(async (tx) => {
         const [row] = await tx.insert(albums).values({
           ...values, musicbrainzReleaseGroupId: group.musicbrainzId,
         }).onConflictDoUpdate({
-          target: albums.musicbrainzReleaseGroupId, set: values,
+          target: albums.musicbrainzReleaseGroupId, set: { ...values, metadata: group.artists ? sql`${albums.metadata} || excluded.metadata` : albums.metadata },
           setWhere: sql`${albums.fetchedAt} <= ${fetchedAt.toISOString()}::timestamptz`,
         }).returning();
         if (!row) {

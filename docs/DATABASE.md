@@ -5,6 +5,7 @@ See the [application schema](../src/db/schema/app.ts) for columns, constraints a
 ## Shared catalog
 
 - `albums` stores one record per MusicBrainz release group. Metadata refreshes preserve artwork state. `album_links` allows one link per album and platform.
+- Migration 0008 adds one `album_metadata_snapshots` row per enriched album, with reference IDs, a versioned display projection, generation token and freshness state. `album_credits` and `album_works` store scoped relationships indexed by artist and work. A successful refresh replaces all three atomically. No private membership or personal edits enter these tables.
 - `tags` and `tag_aliases` identify names within each category. Genres and subgenres share a dictionary but retain separate display fields.
 
 ## Private library

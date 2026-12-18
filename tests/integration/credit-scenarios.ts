@@ -1,0 +1,96 @@
+import { randomUUID as id } from "node:crypto";
+import { eq } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { expect, test, vi } from "vitest";
+import { albumCredits, albums, albumWorks, libraryItems, snapshots } from "../../src/db/schema/app";
+import { user } from "../../src/db/schema/auth";
+import { readAIConfig } from "../../src/server/ai/config";
+import { roles } from "../../src/server/metadata/credits";
+import { creditRepository } from "../../src/server/repositories/credits";
+import { metadataRepository } from "../../src/server/repositories/metadata";
+import { albumService } from "../../src/server/services/albums";
+import { refreshCredits } from "../../src/server/services/credits";
+
+function details(workId = id()) {
+  return {
+    title: "Record", date: "1980", releaseId: id(), artists: [id()], compilation: false,
+    credits: [{ artistId: id(), name: "Sam", roleId: roles.release.producer,
+      role: "producer" as const, instrument: null, instrumentId: null }],
+    tracks: [{ title: "Song", recordingId: id(), disc: 1, position: 1, credits: [], works: [{ workId, title: "Work" }] }],
+  };
+}
+
+export function creditScenarios(db: NodePgDatabase) {
+  async function create() {
+    const group = { artist: "Example", musicbrainzId: id(), title: "Record", firstReleaseDate: "1980" };
+    const artists = [{ id: id(), name: "Example" }];
+    const album = await metadataRepository(db).save({ ...group, artists }, new Date());
+    const repo = creditRepository(db, album.id, group.musicbrainzId);
+    const expire = () => db.update(snapshots).set({ retryAt: new Date(0) }).where(eq(snapshots.albumId, album.id));
+    return { group, album, artists, repo, expire };
+  }
+
+  test("newer generations win, re-verification and transient failures preserve the last good release", async () => {
+    const { group, album, artists, repo, expire } = await create();
+    const old = await repo.claim();
+    expect(await repo.claim()).toBeUndefined();
+    await expire();
+    const next = await repo.claim();
+    const record = details();
+    await repo.finish(next.generation, record, 0);
+    await repo.finish(old.generation, details(), 0);
+    await metadataRepository(db).save(group, new Date());
+    const [saved] = await db.select().from(albums).where(eq(albums.id, album.id));
+    expect(saved.metadata).toEqual({ artists });
+    expect(await repo.read()).toEqual({ details: record, stale: false, refresh: false });
+    await expire();
+    await repo.finish((await repo.claim()).generation, "failed", 0);
+    expect(await repo.read()).toEqual({ details: record, stale: true, refresh: false });
+    await expire();
+    await repo.finish((await repo.claim()).generation, "ambiguous", 1);
+    expect((await repo.read()).details).toBeNull();
+    await expire();
+    await repo.finish((await repo.claim()).generation, "failed", 2);
+    expect((await repo.read()).details).toBeNull();
+    await expire();
+    await repo.finish((await repo.claim()).generation, "empty", 3);
+    expect((await repo.read()).details).toBeNull();
+    expect(await db.select().from(albumWorks).where(eq(albumWorks.albumId, album.id))).toHaveLength(0);
+    expect(await db.select().from(albumCredits).where(eq(albumCredits.albumId, album.id))).toHaveLength(0);
+  });
+
+  test("one authorized refresh, independent connections and immediate revocation without AI", async () => {
+    const a = await create(), b = await create();
+    const owner = { id: id() };
+    await db.insert(user).values({ ...owner, name: "Test", email: owner.id + "@example.org" });
+    const factory = vi.fn(() => { throw new Error("No AI"); });
+    const service = albumService(db, owner, readAIConfig(process.env), factory);
+    const workId = id();
+    const load = vi.fn().mockResolvedValueOnce(details(workId)).mockResolvedValueOnce(details(workId));
+    const refresh = () => refreshCredits(db, owner, a.album.id, load);
+    try {
+      vi.stubEnv("MUSICBRAINZ_CREDITS_FETCH", "true");
+      vi.stubEnv("MUSICBRAINZ_CREDITS_DISPLAY", "true");
+      await expect(refresh()).rejects.toMatchObject({ code: "NOT_FOUND" });
+      expect(load).not.toHaveBeenCalled();
+      await db.insert(libraryItems).values([a,b].map(item => ({ userId: owner.id, albumId: item.album.id })));
+      const [x,y] = await Promise.all([refresh(), refresh()]);
+      expect(x.details).toBeTruthy();
+      expect(x).toEqual(y);
+      await refresh();
+      expect(load).toHaveBeenCalledTimes(1);
+      await refreshCredits(db, owner, b.album.id, load);
+      expect(await service.related(a.album.id)).toEqual({ items: [] });
+      vi.stubEnv("MUSICBRAINZ_CONNECTIONS", "true");
+      expect(await service.related(a.album.id)).toMatchObject({ items: [{ albumId: b.album.id, sharedTags: [] }] });
+      const other = { id: id() };
+      await expect(refreshCredits(db, other, a.album.id, load)).rejects.toMatchObject({ code: "NOT_FOUND" });
+      await db.delete(libraryItems).where(eq(libraryItems.albumId, b.album.id));
+      expect(await service.related(a.album.id)).toEqual({ items: [] });
+      expect(load).toHaveBeenCalledTimes(2);
+      expect(factory).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+}

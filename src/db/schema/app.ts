@@ -195,3 +195,46 @@ export const insightTags = pgTable("insight_tags", {
   unique("insight_tag_assignment").on(t.insightId, t.source, t.field, t.tagId),
   check("tag_field", sql`${t.field} in ('genres','subgenres','moods','characteristics','instrumentation')`),
 ]);
+
+export const snapshots = pgTable("album_metadata_snapshots", {
+  albumId: uuid("album_id").primaryKey().references(() => albums.id, { onDelete: "cascade" }),
+  groupId: uuid("group_id").notNull(),
+  releaseId: uuid("release_id"),
+  generation: uuid().notNull(),
+  version: integer().notNull(),
+  status: text().notNull(),
+  projection: jsonb(),
+  attemptedAt: time("attempted_at").notNull(),
+  fetchedAt: time("fetched_at"),
+  retryAt: time("retry_at").notNull(),
+  failures: integer().notNull().default(0),
+}, t => [
+  check("snapshot_status", sql`${t.status} in ('pending','complete','empty','failed','ambiguous')`),
+  check("snapshot_release", sql`(${t.releaseId} is null) = (${t.projection} is null)`),
+]);
+
+const snapshotId = () => uuid("album_id").notNull().references(() => snapshots.albumId, { onDelete: "cascade" });
+export const albumCredits = pgTable("album_credits", {
+  albumId: snapshotId(),
+  scope: text().notNull(),
+  sourceId: uuid("source_id").notNull(),
+  artistId: uuid("artist_id").notNull(),
+  name: text().notNull(),
+  roleId: uuid("role_id").notNull(),
+  instrumentId: uuid("instrument_id"),
+  position: integer().notNull(),
+}, t => [
+  unique("credit_identity").on(t.albumId, t.scope, t.sourceId, t.artistId, t.roleId, t.instrumentId).nullsNotDistinct(),
+  index("credits_by_artist").on(t.artistId, t.roleId, t.albumId),
+  check("credit_scope", sql`${t.scope} in ('release','recording')`),
+]);
+
+export const albumWorks = pgTable("album_works", {
+  albumId: snapshotId(),
+  recordingId: uuid("recording_id").notNull(),
+  workId: uuid("work_id").notNull(),
+  title: text().notNull(),
+}, t => [
+  unique("work_identity").on(t.albumId, t.recordingId, t.workId),
+  index("albums_by_work").on(t.workId, t.albumId),
+]);

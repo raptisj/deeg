@@ -10,19 +10,21 @@ import { formatLibraryTime, useLibraryClock } from "./library-time";
 export function Related({
   albumId,
   hasInsights,
+  connections,
 }: {
   albumId: string;
   hasInsights: boolean;
+  connections: boolean;
 }) {
   const now = useLibraryClock();
   const {
     data: results,
     isError,
     refetch,
-  } = useQuery({ ...relatedQuery(albumId), enabled: hasInsights });
+  } = useQuery({ ...relatedQuery(albumId), enabled: hasInsights || connections });
 
   function renderRelated() {
-    if (!hasInsights) {
+    if (!hasInsights && !connections) {
       return (
         <p>
           Connections appear when this album and others in your history or
@@ -47,6 +49,7 @@ export function Related({
     }
     if (!results) return <p>Checking your history and library…</p>;
     if (!results.items.length) {
+      if (connections) return <p>No close matches yet among your scanned or saved albums.</p>;
       return (
         <p>
           No close matches yet among your scanned or saved albums with
@@ -61,10 +64,10 @@ export function Related({
           const date = item.savedAt ?? item.scannedAt!;
           const Icon = item.savedAt ? Library : History;
           return (
-            <li key={item.albumId} className="min-w-0">
+            <li key={item.albumId} className="flex min-w-0 flex-col">
               <Link
                 href={"/albums/" + item.albumId}
-                className="group flex h-full flex-col rounded-2xl border bg-card p-5 wrap-anywhere hover:border-foreground"
+                className="group flex flex-1 flex-col rounded-2xl border bg-card p-5 wrap-anywhere hover:border-foreground"
               >
                 <div className="flex items-start justify-between gap-2">
                   <h3 className="text-lg font-bold group-hover:underline">
@@ -74,19 +77,29 @@ export function Related({
                 </div>
                 <p>{item.artist}</p>
                 <div className="my-4 space-y-2">
-                  <p className="text-sm font-semibold">Shared tags</p>
-                  <ul aria-label="Shared tags" className="flex flex-wrap gap-x-1.5 gap-y-1">
-                    {item.sharedTags.map(({ category, name }) => (
-                      <li
-                        key={category}
-                        title={category}
-                        className="max-w-full rounded-full bg-accent/20 px-2.5 text-xs font-semibold text-foreground"
-                      >
-                        <span className="sr-only">{category}: </span>
-                        <span className="block first-letter:uppercase">{name}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  {item.connection && (
+                    <div className="space-y-1 text-sm">
+                      {item.connection.people.map(p => <p key={p.artistId}>
+                        {p.name} {p.role === "producer" ? "has production credits" : "performs"} on both releases.
+                      </p>)}
+                      {item.connection.works.map(w => <p key={w.workId}>Both include a version of “{w.title}”.</p>)}
+                    </div>
+                  )}
+                  {item.sharedTags.length > 0 && <>
+                    <p className="text-sm font-semibold">Shared tags</p>
+                    <ul aria-label="Shared tags" className="flex flex-wrap gap-x-1.5 gap-y-1">
+                      {item.sharedTags.map(({ category, name }) => (
+                        <li
+                          key={category}
+                          title={category}
+                          className="max-w-full rounded-full bg-accent/20 px-2.5 text-xs font-semibold text-foreground"
+                        >
+                          <span className="sr-only">{category}: </span>
+                          <span className="block first-letter:uppercase">{name}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </>}
                   {(item.decade || item.sameCredit) && (
                     <p className="text-sm">
                       {item.decade && `Both were first released in the ${item.decade}s. `}
@@ -102,6 +115,13 @@ export function Related({
                   </time>
                 </div>
               </Link>
+              {item.connection && <p className="mt-2 text-sm wrap-anywhere text-muted-foreground">
+                MusicBrainz credits · {" "}
+                <a className="underline" href={"https://musicbrainz.org/release/" + item.connection.currentRelease}
+                  target="_blank" rel="noopener noreferrer">This album</a> · {" "}
+                <a className="underline" href={"https://musicbrainz.org/release/" + item.connection.otherRelease}
+                  target="_blank" rel="noopener noreferrer">{item.title}</a>
+              </p>}
             </li>
           );
         })}

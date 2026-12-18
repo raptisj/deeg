@@ -57,6 +57,13 @@
       "when": 1797599924078,
       "tag": "0007_library_items",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797622381407,
+      "tag": "0008_album_credits",
+      "breakpoints": true
     }
   ]
 }

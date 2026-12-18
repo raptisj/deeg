@@ -21,7 +21,9 @@
 - Check the artist, title and release year when available. Search for the album on Spotify, YouTube or Bandcamp.
 - Opening a scanned album automatically requests missing sound insights from your default provider. Charges may apply. If the request fails, you can retry without losing the album.
 - Edit the description, context and musical tags privately. Under **About the sound**, choose **Restore original insights** and confirm to discard your edits and return to the original AI interpretation.
+- When **Album credits** is available, expand the tracklist to see documented performers and producers. Follow the MusicBrainz link to check the reference edition. Credits can differ between releases.
 - **Related discoveries** shows up to three albums from your history and library, with the tags they share. Open any match to explore it.
+- When musical connections are enabled, **Related discoveries** can also show albums linked by performers, producers or a shared composition, even without sound insights. Follow the credit links to compare both reference releases.
 
 ## History and Library
 

@@ -23,3 +23,5 @@ Follow the [local checks](../README.md#checks). Use disposable local databases a
 ## Related discoveries
 
 Run `pnpm exec vitest run tests/similarity.test.ts` to check the cutoff, missing tags, duplicate matches and tie-breaking. The [synthetic examples](../tests/similarity-examples.ts) cannot establish listener preferences.
+
+The browser harness enables the three credit switches with an empty MusicBrainz User-Agent, preventing external requests. It exercises seeded Library-only credits and related links in both viewports. Integration tests start with the switches off and opt in per scenario. See [credit tests](../tests/credits.test.ts) for edition selection, queue priority, role and work matching, sound parity and deterministic ordering. Synthetic evidence cannot establish real catalogue coverage or recommendation quality.

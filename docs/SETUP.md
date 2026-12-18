@@ -46,3 +46,13 @@ Set `MUSICBRAINZ_USER_AGENT` to the app name, version and a monitored contact, f
 - **Sign-in fails** — Check for incomplete credential pairs. Use the same hostname and port in the browser, `BETTER_AUTH_URL` and Google redirect settings.
 - **Provider unavailable** — Check the model ID, timeout and billing configuration. Personal keys require a valid `AI_CREDENTIALS_ENCRYPTION_KEY`. Preserve the original secret to keep saved keys readable.
 - **Stale offline page** — Test with `pnpm build` then `pnpm start` in a separate browser profile. To reset it, unregister the worker and remove only the test origin’s `deeg-offline-` caches.
+
+## Optional album credits
+
+All three switches default to false. Apply reviewed migration 0008 before enabling them. Restart the server after changing environment values. Confirm hosted MusicBrainz access and configure the existing User-Agent before live fetching.
+
+1. `MUSICBRAINZ_CREDITS_FETCH=true` permits refresh on visible album visits, including Library-only records. No library crawl runs.
+2. `MUSICBRAINZ_CREDITS_DISPLAY=true` shows saved credits and adds evidence to existing sound matches. It works independently of fetching.
+3. `MUSICBRAINZ_CONNECTIONS=true` with display enabled allows additional credit and composition matches without AI insights. Keep this experimental option off until the [evaluation](plans/musicbrainz_enrichment.md#5-acceptance-and-rollout) supports changing membership.
+
+To roll back, disable connections to preserve the original ranking, disable display to hide credits and disable fetching to stop new calls. No data removal is needed.

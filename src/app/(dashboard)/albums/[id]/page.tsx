@@ -1,3 +1,6 @@
+import { AlbumCredits } from "@/features/discovery/album-credits";
+import { creditFlags } from "@/server/services/credits";
+import { creditRepository } from "@/server/repositories/credits";
 import { AlbumBack } from "@/features/discovery/list-navigation";
 import { Suspense } from "react";
 import { AlbumCover } from "@/features/discovery/album-cover";
@@ -77,6 +80,9 @@ export default async function AlbumDetails({
     );
 
   const fallback = <AlbumCover url={null} title={album.title} />;
+  const flags = creditFlags();
+  const credits = flags.display || flags.fetch
+    ? await creditRepository(getDb(), album.id, album.musicbrainzId).read() : null;
   return (
     <article className="mx-auto max-w-md md:max-w-none">
       <div className="-mx-2.5 -mt-4 mb-3 grid grid-cols-[1fr_auto_1fr] items-center md:mb-5">
@@ -170,7 +176,12 @@ export default async function AlbumDetails({
           ))}
         </section>
       </div>
+      {credits && <AlbumCredits key={album.id} albumId={album.id} initial={{
+        details: flags.display ? credits.details : null,
+        stale: credits.stale, refresh: flags.fetch && credits.refresh,
+      }} />}
       <Related
+        connections={flags.connections}
         key={album.id + (album.insights?.revision ?? "")}
         albumId={album.id}
         hasInsights={!!album.insights}
