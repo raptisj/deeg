@@ -294,7 +294,6 @@ test.describe("verified account", () => {
     ).toBe(204);
 
     await test.step("Discover distinguishes daily limits from temporary unavailability and refreshes at reset", async () => {
-      await page.goto("/discover");
       const buffer = await sharp({
         create: { width: 48, height: 48, channels: 3, background: "blue" },
       })
@@ -305,22 +304,34 @@ test.describe("verified account", () => {
         limit: 10,
         used: 10,
         hostedAvailable: true,
-        resetAt: new Date(Date.now() + 3600000).toISOString(),
+        resetAt: new Date(Date.now() + 4000).toISOString(),
       };
       await page.route("**/api/usage", (route) =>
         route.fulfill({ json: usage }),
       );
+      await page.goto("/discover");
       const scan = page.getByRole("button", { name: "Scan cover" });
       const key = page.getByRole("link", {
         name: "Use your own API key in Settings",
       });
-      await page.getByLabel("Gallery image").setInputFiles(file);
-      await expect(page.getByText("0 scans left today")).toBeVisible();
-      await expect(scan).toBeDisabled();
+      const camera = page.getByRole("button", { name: "Take photo" });
+      const gallery = page.getByRole("button", { name: "Choose image" });
+      await expect(page.getByText(/reached your daily scan limit/)).toBeVisible();
+      await expect(page.getByText(/Resets at midnight UTC .*in .*m/)).toBeVisible();
+      await expect(camera).toBeDisabled();
+      await expect(gallery).toBeDisabled();
+      await expect(page.getByLabel("Camera image")).toBeDisabled();
+      await expect(page.getByLabel("Gallery image")).toBeDisabled();
       if (showByok)
         await expect(key).toHaveAttribute("href", "/settings#personal-keys");
       else await expect(key).toHaveCount(0);
-      await page.getByRole("button", { name: "Discard cover" }).click();
+      usage.used = 0;
+      usage.resetAt = new Date(Date.now() + 86400000).toISOString();
+      await expect(page.getByText("10 scans left today")).toBeVisible({ timeout: 8000 });
+      await expect(camera).toBeEnabled();
+      await expect(gallery).toBeEnabled();
+      await expect(page.getByText(/Resets at midnight UTC/)).toHaveCount(0);
+
       usage.used = 8;
       usage.hostedAvailable = false;
       await page.getByLabel("Gallery image").setInputFiles(file);
@@ -332,21 +343,11 @@ test.describe("verified account", () => {
       );
       await expect(scan).toBeDisabled();
       await expect(key).toBeVisible({ visible: showByok });
-      await page.getByRole("button", { name: "Discard cover" }).click();
       usage.hostedAvailable = true;
-      usage.resetAt = new Date(Date.now() + 3000).toISOString();
-      await page.getByLabel("Gallery image").setInputFiles(file);
+      await page.getByRole("button", { name: "Discard cover" }).click();
       await expect(
         page.getByText("2 scans left today", { exact: true }),
       ).toBeVisible();
-      await expect(scan).toBeEnabled();
-      usage.used = 0;
-      usage.resetAt = new Date(Date.now() + 86400000).toISOString();
-      await expect(
-        page.getByText("10 scans left today", { exact: true }),
-      ).toBeVisible({
-        timeout: 8000,
-      });
       await page.route("**/api/scans", (route) =>
         route.fulfill({
           status: 429,
@@ -367,6 +368,9 @@ test.describe("verified account", () => {
           },
         }),
       );
+      await page.getByLabel("Camera image").setInputFiles(file);
+      await expect(scan).toBeEnabled();
+      await expect(page.getByText(/scans left today/)).toHaveCount(0);
       await scan.click();
       await expect(key).toBeVisible({ visible: showByok });
       await expect(
@@ -561,10 +565,11 @@ test.describe("verified account", () => {
         },
       });
     });
+    const remaining = page.getByText("1 scan left today", { exact: true });
+    await expect(remaining).toBeVisible();
     await page.getByLabel("Gallery image").setInputFiles(file);
-    await expect(
-      page.getByText("1 scan left today", { exact: true }),
-    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Scan cover" })).toBeVisible();
+    await expect(remaining).toHaveCount(0);
     await expect(page.getByRole("radio")).toHaveCount(0);
     await expect(
       page.getByText(

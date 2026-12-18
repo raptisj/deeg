@@ -9,6 +9,7 @@
 ## Discover
 
 - Photograph a record or CD cover, or choose an image. Preview it, then discard it or scan it with your default provider.
+- Below the photo buttons, check how many hosted scans you have left. At the daily limit, both buttons are disabled until midnight UTC. A countdown shows when you can scan again.
 - A clear, verified match saves automatically. For ambiguous matches, choose a suggestion or search by artist or album. Deeg keeps no cover photo.
 - If the photo appears unrelated to an album, take another photo or choose a different image. If the cover is unclear or unrecognized, you can also search manually.
 - Open the matched album or revisit your three most recent scans.

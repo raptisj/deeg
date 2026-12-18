@@ -22,7 +22,7 @@ import {
   type FormEvent,
 } from "react";
 import { isHostedLimit, PersonalKeyLink } from "../settings/hosted-usage";
-import { ScanOptions, providerNames } from "./scan-options";
+import { PhotoPicker, ScanOptions } from "./scan-options";
 import { choices, scanView, type ScanChoice, type ScanView } from "@/lib/scans";
 import type { Candidate } from "@/lib/metadata";
 import { compress } from "./compress";
@@ -281,7 +281,7 @@ export function Scanner({ children, limits }: Props) {
       ) : (
         (!scan || retake) &&
         !preview && (
-          <div className="flex flex-wrap justify-center gap-3 md:justify-start">
+          <PhotoPicker>
             {issue && (
               <p className="w-full" role="status">
                 {issue === "not_a_cover"
@@ -320,14 +320,14 @@ export function Scanner({ children, limits }: Props) {
             <Button
               variant="outline"
               type="button"
-              className="inline-flex items-center gap-2 border-current"
+              className="inline-flex items-center gap-2 border-current disabled:opacity-50"
               disabled={busy}
               onClick={() => gallery.current?.click()}
             >
               <ImagePlus aria-hidden size={19} />
               Choose image
             </Button>
-          </div>
+          </PhotoPicker>
         )
       )}
       {preview && !scan && (

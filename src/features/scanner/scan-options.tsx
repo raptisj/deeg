@@ -3,20 +3,14 @@
 import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import { HostedUsage } from "../settings/hosted-usage";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { allowance, preferences, providerStatus } from "@/lib/ai-settings";
 import { request } from "@/lib/api";
 import type { ScanChoice } from "@/lib/scans";
 
-export const providerNames = { openai: "OpenAI", gemini: "Gemini" };
-
-type Props = {
-  busy: boolean;
-  onScan: (choice: ScanChoice) => void;
-};
-
-export function ScanOptions({ busy, onScan }: Props) {
-  const options = useQuery({
+function useScanOptions() {
+  return useQuery({
     queryKey: ["scan-options"],
     queryFn: async ({ signal }) => {
       const [settings, providers, usage] = await Promise.all([
@@ -27,6 +21,39 @@ export function ScanOptions({ busy, onScan }: Props) {
       return { settings, providers, usage };
     },
   });
+}
+
+export function PhotoPicker({ children }: { children: ReactNode }) {
+  const options = useScanOptions();
+  const data = options.data;
+  const hosted = data?.settings.billingMode === "hosted";
+  const exhausted = hosted && data.usage.limit !== null && data.usage.used >= data.usage.limit;
+
+  return (
+    <fieldset
+      className="flex min-w-0 flex-wrap justify-center gap-3 md:justify-start"
+      disabled={exhausted}
+    >
+      {children}
+      {hosted && (
+        <HostedUsage
+          variant="picker"
+          usage={data.usage}
+          refresh={options.refetch}
+          canUseKey={data.providers.some(p => p.byok)}
+        />
+      )}
+    </fieldset>
+  );
+}
+
+type Props = {
+  busy: boolean;
+  onScan: (choice: ScanChoice) => void;
+};
+
+export function ScanOptions({ busy, onScan }: Props) {
+  const options = useScanOptions();
   if (options.isPending) return <p role="status">Checking AI settings…</p>;
   if (options.isError) return (
     <p role="alert">
@@ -53,7 +80,12 @@ export function ScanOptions({ busy, onScan }: Props) {
   return (
     <>
       {billingMode === "hosted" && (
-        <HostedUsage compact usage={usage} refresh={options.refetch} canUseKey={providers.some(p => p.byok)} />
+        <HostedUsage
+          variant="preview"
+          usage={usage}
+          refresh={options.refetch}
+          canUseKey={providers.some(p => p.byok)}
+        />
       )}
       <Button
         disabled={busy || blocked}

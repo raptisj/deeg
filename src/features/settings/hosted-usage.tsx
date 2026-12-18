@@ -66,22 +66,27 @@ function ResetTime({ minutes }: { minutes?: number }) {
 type Props = {
   usage: z.infer<typeof allowance>;
   refresh: () => void;
-  compact?: boolean;
+  variant?: "settings" | "picker" | "preview";
   canUseKey: boolean;
 };
 
-export function HostedUsage({ usage, refresh, compact = false, canUseKey }: Props) {
+export function HostedUsage({ usage, refresh, variant = "settings", canUseKey }: Props) {
+  const compact = variant !== "settings";
+  const preview = variant === "preview";
   const showByok = useShowByok();
   const { limit, used, hostedAvailable, resetAt } = usage;
-  const minutes = useResetMinutes(resetAt, refresh, compact);
+  const exhausted = limit !== null && used >= limit;
+  const minutes = useResetMinutes(resetAt, refresh, compact && !exhausted);
   if (limit === null) return null;
   const left = Math.max(0, limit - used);
   const blocked = left === 0 || !hostedAvailable;
+  if (preview && !blocked) return null;
   const low = used > 0 && left <= 2 && !blocked;
 
   function usageMessage() {
     const remaining = `${left} ${left === 1 ? "scan" : "scans"} left today`;
     if (compact) {
+      if (left === 0) return "You’ve reached your daily scan limit.";
       return left > 0 && !hostedAvailable ? "Scanning is temporarily unavailable." : remaining;
     }
     if (left === 0) return "You’ve reached your daily hosted scan limit.";
@@ -95,7 +100,7 @@ export function HostedUsage({ usage, refresh, compact = false, canUseKey }: Prop
 
   return (
     <div className={compact
-      ? "space-y-2 rounded-xl border bg-background p-4 text-sm"
+      ? "w-full space-y-2 text-center text-xs text-muted-foreground md:text-left"
       : "space-y-2 border-t pt-5 text-sm"
     }>
       {!compact && (
@@ -113,10 +118,10 @@ export function HostedUsage({ usage, refresh, compact = false, canUseKey }: Prop
           />
         </>
       )}
-      <p role="status" className={low ? "font-bold" : "font-medium"}>
+      <p role="status" className={compact ? "tabular-nums" : low ? "font-bold" : "font-medium"}>
         {usageMessage()}
       </p>
-      {!compact && (
+      {(!compact || exhausted) && (
         <p className="text-muted-foreground">
           <ResetTime minutes={minutes} />
         </p>
