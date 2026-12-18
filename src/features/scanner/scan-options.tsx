@@ -31,7 +31,7 @@ export function PhotoPicker({ children }: { children: ReactNode }) {
 
   return (
     <fieldset
-      className="flex min-w-0 flex-wrap justify-center gap-3 md:justify-start"
+      className="flex min-w-0 flex-wrap justify-center gap-3 md:justify-start [&>button]:w-48 [&>button]:justify-center"
       disabled={exhausted}
     >
       {children}

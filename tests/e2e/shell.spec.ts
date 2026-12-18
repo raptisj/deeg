@@ -344,6 +344,11 @@ test.describe("verified account", () => {
       await expect(page.getByText("10 scans left today")).toBeVisible({ timeout: 8000 });
       await expect(camera).toBeEnabled();
       await expect(gallery).toBeEnabled();
+      await expect(camera).toBeVisible();
+      await expect(gallery).toBeVisible();
+      expect(await camera.evaluate(el => el.getBoundingClientRect().width)).toBe(
+        await gallery.evaluate(el => el.getBoundingClientRect().width),
+      );
       await expect(page.getByText(/Resets at midnight UTC/)).toHaveCount(0);
 
       usage.used = 8;
