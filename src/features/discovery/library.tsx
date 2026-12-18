@@ -9,6 +9,9 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
+import { useSearchParams } from "next/navigation";
+import { BackToTop, changeView, useAlbumOrigin, useListPosition } from "./list-navigation";
+import { batchSize, libraryStatus, listPage, listSearch } from "@/lib/discovery";
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -67,9 +70,10 @@ export function Library({
   collection: Collection;
   recent?: boolean;
 }) {
-  const [status, setStatus] = useState<LibraryStatus>();
-  const [query, setQuery] = useState("");
-  const [search, setSearch] = useState("");
+  const params = useSearchParams();
+  const status = collection === "library" ? libraryStatus.safeParse(params.get("status")).data : undefined;
+  const query = recent ? "" : listSearch.parse(params.get("q"));
+  const page = recent ? 1 : listPage.parse(params.get("page"));
   const client = useQueryClient();
 
   return (
@@ -83,7 +87,7 @@ export function Library({
               variant={status === value ? "default" : "plain"}
               aria-pressed={status === value}
               className="rounded-full px-5 font-semibold hover:underline"
-              onClick={() => setStatus(value)}
+              onClick={() => { if (status !== value) changeView(query, value); }}
             >
               {value === "want" ? "Want" : value === "have" ? "Have" : "All"}
             </Button>
@@ -92,16 +96,17 @@ export function Library({
       )}
       {!recent && (
         <form
+          key={query}
           role="search"
           className="my-6 flex flex-wrap gap-2"
           onSubmit={(event) => {
             event.preventDefault();
-            const term = search.trim();
+            const term = listSearch.parse(new FormData(event.currentTarget).get("q"));
             if (term === query)
               void client.invalidateQueries({
-                queryKey: libraryQuery(collection, query, recent, status).queryKey,
+                queryKey: ["library", collection, query, recent, status],
               });
-            else setQuery(term);
+            else changeView(term, status);
           }}
         >
           <Label className="flex min-w-0 flex-1 items-center gap-2 rounded-full border bg-card px-4 py-3">
@@ -109,8 +114,8 @@ export function Library({
             <Input
               type="search"
               maxLength={200}
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              name="q"
+              defaultValue={query}
               placeholder="Artist or album"
               aria-label="Artist or album"
               className="min-w-0 grow"
@@ -125,10 +130,7 @@ export function Library({
               size="sm"
               className={button}
               type="button"
-              onClick={() => {
-                setSearch("");
-                setQuery("");
-              }}
+              onClick={() => changeView("", status)}
             >
               Clear
             </Button>
@@ -137,6 +139,7 @@ export function Library({
       )}
       <Results
         key={(status ?? "all") + ":" + query}
+        page={page}
         status={status}
         collection={collection}
         recent={recent}
@@ -147,6 +150,7 @@ export function Library({
 }
 
 function Results({
+  page,
   status,
   collection,
   recent,
@@ -154,6 +158,7 @@ function Results({
 }: {
   collection: Collection;
   recent: boolean;
+  page: number;
   query: string;
   status?: LibraryStatus;
 }) {
@@ -161,7 +166,10 @@ function Results({
   const now = useLibraryClock();
   const [confirm, setConfirm] = useState<string | null>(null);
   const client = useQueryClient();
-  const list = useInfiniteQuery(libraryQuery(collection, query, recent, status));
+  // Appending updates the URL without replacing the active cursor chain.
+  const [initialPage] = useState(page);
+  const rememberOrigin = useAlbumOrigin();
+  const list = useInfiniteQuery(libraryQuery(collection, query, recent, status, initialPage));
   const toast = useToast();
   const deletion = useMutation({
     mutationFn: (id: string) => removeEntry(`/api/${collection}/${id}`),
@@ -177,6 +185,9 @@ function Results({
   const items = list.isRefetchError
     ? undefined
     : list.data?.pages.flatMap((page) => page.items);
+
+  const total = list.data?.pages[0]?.total;
+  useListPosition(!recent, !!items, Math.max(1, Math.ceil((items?.length ?? 0) / batchSize)));
 
   function errorMessage() {
     if (deletion.isError) return "Couldn’t remove this entry. Try again.";
@@ -263,6 +274,7 @@ function Results({
             >
               <Link
                 href={"/albums/" + item.albumId}
+                onNavigate={recent ? undefined : () => rememberOrigin("/albums/" + item.albumId)}
                 className={"group " + album + (history ? "" : " basis-0")}
               >
                 <AlbumThumbnail key={item.artworkUrl} url={item.artworkUrl} />
@@ -297,6 +309,12 @@ function Results({
           {showSkeletons && <AlbumSkeletons recent={recent} />}
         </ul>
       )}
+      {!recent && !!items?.length && total !== undefined && (
+        <p className="text-sm text-muted-foreground" aria-live="polite">
+          Showing {items.length} of {total} {history ? "scans" : "albums"}
+        </p>
+      )}
+      {!recent && <BackToTop />}
       {error && <p role="alert">{error}</p>}
       {!showSkeletons && (list.isError || (list.hasNextPage && !recent)) && (
         <Button

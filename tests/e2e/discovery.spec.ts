@@ -11,6 +11,21 @@ test("personal discovery rejects anonymous requests before validation", async ({
   }
 });
 
+async function login(device: Page, address: string, password: string, origin: string, auth: ReturnType<typeof testAuth>["auth"]) {
+  // Use independent Better Auth sessions without consuming the shared server login limit.
+  await device.route("**/api/auth/sign-in/email", async (route) => {
+    const result = await auth.handler(new Request(route.request().url(), {
+      method: "POST", headers: { origin, "content-type": "application/json" }, body: route.request().postData(),
+    }));
+    await route.fulfill({ status: result.status, headers: Object.fromEntries(result.headers), body: await result.text() });
+  }, { times: 1 });
+  await device.goto("/sign-in");
+  await device.getByLabel("Email").fill(address);
+  await device.getByLabel("Password").fill(password);
+  await device.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(device).toHaveURL(/\/discover$/);
+}
+
 test("distinct sessions sync history and library while another account stays isolated", async ({ page, browser, baseURL }) => {
   const { pool, auth, register } = testAuth();
   const second = await browser.newPage({ baseURL, viewport: { width: 390, height: 800 } });
@@ -20,27 +35,12 @@ test("distinct sessions sync history and library while another account stays iso
   const password = randomUUID();
   const email = randomUUID() + "@example.com";
   const other = randomUUID() + "@example.com";
-  async function login(device: Page, address: string) {
-    // Use independent Better Auth sessions without consuming the shared server login limit.
-    await device.route("**/api/auth/sign-in/email", async (route) => {
-      const result = await auth.handler(new Request(route.request().url(), {
-        method: "POST", headers: { origin, "content-type": "application/json" }, body: route.request().postData(),
-      }));
-      await route.fulfill({ status: result.status, headers: Object.fromEntries(result.headers), body: await result.text() });
-    }, { times: 1 });
-    await device.goto("/sign-in");
-    await device.getByLabel("Email").fill(address);
-    await device.getByLabel("Password").fill(password);
-    await device.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(device).toHaveURL(/\/discover$/);
-  }
-
   try {
     await (await register(email, password))();
     await (await register(other, password))();
-    await login(page, email);
-    await login(second, email);
-    await login(foreign, other);
+    await login(page, email, password, origin, auth);
+    await login(second, email, password, origin, auth);
+    await login(foreign, other, password, origin, auth);
     const albumId = randomUUID();
     const group = randomUUID();
     const url = "https://musicbrainz.org/release-group/" + group;
@@ -237,5 +237,85 @@ test("distinct sessions sync history and library while another account stays iso
     });
   } finally {
     await Promise.all([pool.end(), second.close(), foreign.close()]);
+  }
+});
+
+test("History and Library restore loaded batches and scroll on reload and album return", async ({ page, baseURL }) => {
+  const { pool, auth, register } = testAuth();
+  const email = randomUUID() + "@example.com";
+  const password = randomUUID();
+  try {
+    await (await register(email, password))();
+    await login(page, email, password, baseURL!, auth);
+    await pool.query(`
+      with seed as (
+        select n, gen_random_uuid() as mbid from generate_series(1, 67) n
+      ), records as (
+        insert into albums (musicbrainz_release_group_id,title,artist_credit,metadata,provenance,fetched_at)
+        select mbid, 'Record ' || n, case when n=67 then 'Other' else 'Blue & Gold' end, '{}',
+          jsonb_build_object('source','musicbrainz','entity','release-group',
+            'url','https://musicbrainz.org/release-group/' || mbid), now()
+        from seed returning id,title
+      ), owned as (
+        select records.id, records.title, u.id as owner from records cross join "user" u where u.email=$1
+      ), saved as (
+        insert into library_items (user_id,album_id,status)
+        select owner,id,(case when title='Record 66' then 'want' else 'have' end)::library_status from owned
+      )
+      insert into scans (user_id,album_id,status,scanned_at,idempotency_key)
+        select owner,id,'completed',now(),gen_random_uuid() from owned
+    `, [email]);
+
+    for (const name of ["Library", "History"]) {
+      const library = name === "Library";
+      await page.goto("/" + name.toLowerCase());
+      if (library) await page.getByRole("button", { name: "Have", exact: true }).click();
+      const search = page.getByLabel("Artist or album");
+      await search.fill("Blue & Gold");
+      await page.getByRole("button", { name: "Search" }).click();
+      const more = page.getByRole("button", { name: "Load more" });
+      const links = page.getByRole("link", { name: /Record \d+/ });
+      const progress = library ? "of 65 albums" : "of 66 scans";
+      await expect(page.getByText("Showing 20 " + progress)).toBeVisible();
+      await more.click();
+      await expect(links).toHaveCount(40);
+      await more.click();
+      await expect(page.getByText("Showing 60 " + progress)).toBeVisible();
+      await expect(page).toHaveURL(/page=3$/);
+      const url = page.url();
+      const album = links.nth(53);
+      await album.evaluate(node => node.scrollIntoView({ block: "center" }));
+      const offset = () => page.evaluate(() => window.scrollY);
+      const y = await offset();
+      expect(y).toBeGreaterThan(1000);
+      async function restored() {
+        await expect(page).toHaveURL(url);
+        await expect(links).toHaveCount(60);
+        await expect(search).toHaveValue("Blue & Gold");
+        if (library) await expect(page.getByRole("button", { name: "Have", exact: true })).toHaveAttribute("aria-pressed", "true");
+        await expect.poll(offset).toBeCloseTo(y, 0);
+        await expect(album).toBeInViewport();
+      }
+      await page.reload();
+      await restored();
+      await album.click();
+      const back = page.getByRole("link", { name: "Back to " + name });
+      await expect(back).toBeVisible();
+      await page.goBack();
+      await restored();
+      await album.click();
+      await back.click();
+      await restored();
+      await more.click();
+      await expect(links).toHaveCount(library ? 65 : 66);
+      await expect(page).toHaveURL(/page=4$/);
+      await page.getByRole("button", { name: "Back to top" }).click();
+      await expect.poll(offset).toBe(0);
+      await page.getByRole("button", { name: "Clear" }).click();
+      await expect(links).toHaveCount(20);
+      await expect(page).toHaveURL(library ? /library\?status=have$/ : /history$/);
+    }
+  } finally {
+    await pool.end();
   }
 });

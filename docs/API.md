@@ -31,6 +31,7 @@ Use internal album UUIDs for `:id`. Only search accepts query parameters.
 ## History and library
 
 - `GET /scans` and `GET /library` accept `q`, `limit` (1–100, default 20) and `cursor`. Pass `nextCursor` unchanged with the same search and filter until null. Each item includes `artworkUrl`, which is null when artwork is disabled or unavailable.
+- On the first request, send `total=1` for the total number of matching entries in the signed-in account. Cursor requests omit the count. The dashboard’s `page` URL parameter represents loaded batches of 20 and is used only by the browser.
 - `GET /library` also accepts an optional `status` of `want` or `have`. Omit it for all items. Each library item includes its status.
 - `POST /library` accepts `{albumId, status}`. A new entry returns 201. Repeated saves return the existing entry unchanged with 200.
 - `PATCH /library/:id` accepts `{status}` for the library entry ID. Both writes return `{id, albumId, status, savedAt, updatedAt}`.

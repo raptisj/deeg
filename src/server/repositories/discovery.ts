@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, count, desc, eq, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { aiUsage, albums, libraryItems, scans } from "../../db/schema/app";
 import { discoveryPage, type Collection, type DiscoveryQuery, type LibraryStatus } from "../../lib/discovery";
@@ -9,12 +9,17 @@ import { ownedBy } from "./ownership";
 export function discoveryRepository(db: NodePgDatabase, owner: { id: string }) {
   const scope = ownedBy(owner);
   return {
-    async list(collection: Collection, { limit, cursor, q, status }: DiscoveryQuery) {
+    async list(collection: Collection, { limit, cursor, q, status, total }: DiscoveryQuery) {
       const history = collection === "scans";
       const table = history ? scans : libraryItems;
       const time = history ? scans.scannedAt : libraryItems.savedAt;
       // Preserve PostgreSQL microseconds so a page boundary cannot skip a save.
       const timestamp = sql<string>`to_char(${time} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+      const matches = and(
+        scope[collection], history ? eq(scans.status, "completed") : undefined,
+        !history && status ? eq(libraryItems.status, status) : undefined,
+        q ? sql`strpos(lower(${albums.artistCredit} || ' ' || ${albums.title}), lower(${q})) > 0` : undefined,
+      );
       const rows = await db.select({
         id: table.id, albumId: albums.id, title: albums.title, artist: albums.artistCredit,
         artworkUrl: process.env.COVER_ART_ENABLED === "true"
@@ -23,13 +28,17 @@ export function discoveryRepository(db: NodePgDatabase, owner: { id: string }) {
         ...(!history && { status: libraryItems.status }),
         firstReleaseDate: albums.firstReleaseDate, timestamp,
       }).from(table).innerJoin(albums, eq(table.albumId, albums.id)).where(and(
-        scope[collection], history ? eq(scans.status, "completed") : undefined,
-        !history && status ? eq(libraryItems.status, status) : undefined,
-        q ? sql`strpos(lower(${albums.artistCredit} || ' ' || ${albums.title}), lower(${q})) > 0` : undefined,
+        matches,
         cursor ? sql`(${time}, ${table.id}) < (${cursor[0]}::timestamptz, ${cursor[1]}::uuid)` : undefined,
       )).orderBy(desc(time), desc(table.id)).limit(limit + 1);
       const last = rows[limit - 1];
+      // Count only on the first request. Short lists already have an exact total.
+      const size = total && !cursor
+        ? rows.length <= limit ? rows.length : (await db.select({ value: count() })
+          .from(table).innerJoin(albums, eq(table.albumId, albums.id)).where(matches))[0].value
+        : undefined;
       return discoveryPage.parse({
+        total: size,
         items: rows.slice(0, limit),
         nextCursor: rows.length > limit ? last.timestamp + "~" + last.id : null,
       });

@@ -95,3 +95,26 @@ test("deletion accepts a missing record but preserves authorization errors", asy
   await expect(removeEntry("/api/library/two")).resolves.toBeUndefined();
   await expect(removeEntry("/api/library/three")).rejects.toMatchObject({ code: "UNAUTHORIZED" });
 });
+
+test("restores six batches in two bounded requests and continues at the last cursor", async () => {
+  const client = createQueryClient();
+  const items = (length: number) => Array.from({ length }, () => ({
+    id: randomUUID(), albumId: randomUUID(), status: "want", artist: "Example", title: "Test",
+    firstReleaseDate: null, artworkUrl: null, timestamp: new Date().toISOString(),
+  }));
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(Response.json({ items: items(100), nextCursor: "first", total: 124 }))
+    .mockResolvedValueOnce(Response.json({ items: items(20), nextCursor: "second" }))
+    .mockResolvedValueOnce(Response.json({ items: items(4), nextCursor: null }));
+  vi.stubGlobal("fetch", fetch);
+  const options = libraryQuery("library", "Example", false, "want", 6);
+  const data = await client.fetchInfiniteQuery({ ...options, pages: 2 });
+  expect(data.pages.map(page => page.items.length)).toEqual([120, 4]);
+  expect(data.pages[0].total).toBe(124);
+  expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+    "/api/library?status=want&q=Example&total=1&limit=100",
+    "/api/library?status=want&q=Example&cursor=first",
+    "/api/library?status=want&q=Example&cursor=second",
+  ]);
+  client.clear();
+});

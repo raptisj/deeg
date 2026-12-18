@@ -1,3 +1,4 @@
+import { AlbumBack } from "@/features/discovery/list-navigation";
 import { Suspense } from "react";
 import { AlbumCover } from "@/features/discovery/album-cover";
 import { albumArtwork } from "@/server/services/artwork";
@@ -79,14 +80,7 @@ export default async function AlbumDetails({
   return (
     <article className="mx-auto max-w-md md:max-w-none">
       <div className="-mx-2.5 -mt-4 mb-3 grid grid-cols-[1fr_auto_1fr] items-center md:mb-5">
-        <Link
-          href="/discover"
-          aria-label="Back to Discover"
-          className="flex size-11 items-center justify-center rounded-full hover:bg-black/5"
-        >
-          <ArrowLeft aria-hidden />
-        </Link>
-        <span className="text-xl font-bold md:invisible">Discover</span>
+        <AlbumBack />
         <LibraryButton albumId={album.id} libraryItemId={album.libraryItemId} status={album.libraryStatus} title={album.title} />
       </div>
       <div className="grid items-start gap-6 md:grid-cols-[36%_minmax(0,1fr)] md:grid-rows-[auto_1fr] md:gap-x-10 lg:gap-x-14">

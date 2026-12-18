@@ -59,7 +59,8 @@ export function discoveryScenarios(db: NodePgDatabase) {
     const ids = [await scan(), await scan(), await scan()].sort().reverse();
     const failed = await scan(album.id, false);
     await expect(repo.removeScan(failed)).rejects.toMatchObject({ code: "NOT_FOUND" });
-    const first = await repo.list("scans", { limit: 2, q: "eCHO 100%" });
+    const first = await repo.list("scans", { limit: 2, q: "eCHO 100%", total: "1" });
+    expect(first.total).toBe(3);
     expect(first.items.map((row) => row.id)).toEqual(ids.slice(0, 2));
     await repo.removeScan(ids[1]);
     const query = parseDiscoveryQuery(new URLSearchParams({ cursor: first.nextCursor! }))!;
@@ -91,7 +92,8 @@ export function discoveryScenarios(db: NodePgDatabase) {
     expect((await repo.save(other.album.id, "want")).row.status).toBe("have");
     const have = await repo.list("library", { limit: 1, status: "have", q: "echo" });
     expect(have).toEqual({ items: [{ ...first.items[0], status: "have" }], nextCursor: null });
-    const want = await repo.list("library", { limit: 1, status: "want" });
+    const want = await repo.list("library", { limit: 1, status: "want", total: "1" });
+    expect(want.total).toBe(1);
     expect(want.items.map(item => item.albumId)).toEqual([album.id]);
     await repo.removeLibraryItem(second.row.id);
     expect((await repo.list("scans", { limit: 20 })).items).toHaveLength(2);

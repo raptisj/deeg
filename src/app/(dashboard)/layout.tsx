@@ -2,6 +2,7 @@ import { ToastProvider } from "@/components/ui/toast";
 import { ByokVisibility } from "@/features/settings/byok-visibility";
 import { DashboardQueries } from "@/components/dashboard-queries";
 import { requireUser } from "@/server/session";
+import { ListNavigation } from "@/features/discovery/list-navigation";
 import { Navigation } from "@/components/navigation";
 
 export default async function Dashboard({
@@ -22,7 +23,9 @@ export default async function Dashboard({
       >
         <DashboardQueries key={owner.id}>
           <ToastProvider>
-            <ByokVisibility show={process.env.SHOW_BYOK === "true"}>{children}</ByokVisibility>
+            <ByokVisibility show={process.env.SHOW_BYOK === "true"}>
+              <ListNavigation>{children}</ListNavigation>
+            </ByokVisibility>
           </ToastProvider>
         </DashboardQueries>
       </main>

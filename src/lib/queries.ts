@@ -4,7 +4,7 @@ import {
   queryOptions,
 } from "@tanstack/react-query";
 import { request } from "./api";
-import { discoveryPage, type Collection, type LibraryStatus } from "./discovery";
+import { batchSize, discoveryPage, type DiscoveryPage, type Collection, type LibraryStatus } from "./discovery";
 import { relatedResponse } from "./related";
 
 export function createQueryClient() {
@@ -27,19 +27,34 @@ export function libraryQuery(
   query: string,
   recent: boolean,
   status?: LibraryStatus,
+  initialBatches = 1,
 ) {
   return infiniteQueryOptions({
-    queryKey: ["library", collection, query, recent, status],
+    queryKey: ["library", collection, query, recent, status, initialBatches],
     initialPageParam: null as string | null,
-    queryFn: ({ pageParam, signal }) => {
+    queryFn: async ({ pageParam, signal }) => {
       const params = new URLSearchParams();
       if (status) params.set("status", status);
       if (query) params.set("q", query);
-      if (recent) params.set("limit", "3");
-      if (pageParam) params.set("cursor", pageParam);
-      return request("/api/" + collection + "?" + params, discoveryPage, {
-        signal,
-      });
+      if (!recent && !pageParam) params.set("total", "1");
+      // Restore up to five batches per request while keeping normal appends at 20.
+      const target = recent ? 3 : pageParam ? batchSize : initialBatches * batchSize;
+      const items: DiscoveryPage["items"] = [];
+      let cursor = pageParam;
+      let total: number | undefined;
+      do {
+        const limit = Math.min(100, target - items.length);
+        if (limit === batchSize) params.delete("limit");
+        else params.set("limit", String(limit));
+        if (cursor) params.set("cursor", cursor);
+        const page = await request("/api/" + collection + "?" + params, discoveryPage, { signal });
+        total ??= page.total;
+        params.delete("total");
+        items.push(...page.items);
+        cursor = page.nextCursor;
+        if (page.items.length < limit) break;
+      } while (cursor && items.length < target);
+      return { items, nextCursor: cursor, total };
     },
     getNextPageParam: (last) => last.nextCursor,
   });

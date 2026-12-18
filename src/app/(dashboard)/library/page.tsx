@@ -7,7 +7,7 @@ export default async function LibraryPage() {
   await requireUser();
   return (
     <>
-      <h1>Library</h1>
+      <h1 id="list-title" tabIndex={-1}>Library</h1>
       <Library collection="library" />
     </>
   );

@@ -13,7 +13,11 @@ export const discoveryItem = z.strictObject({
   artworkUrl: z.templateLiteral(["https://coverartarchive.org/release-group/", z.uuid(), "/front-500"]).nullable(),
   firstReleaseDate: date.nullable(), timestamp: z.iso.datetime(),
 });
+export const batchSize = 20;
+export const listPage = z.string().regex(/^[1-9]\d{0,3}$/).transform(Number).catch(1);
+export const listSearch = text.max(200).catch("");
 export const discoveryPage = z.strictObject({
+  total: z.int().nonnegative().optional(),
   items: z.array(discoveryItem).max(100), nextCursor: z.string().max(80).nullable(),
 });
 export type DiscoveryPage = z.infer<typeof discoveryPage>;
@@ -22,9 +26,10 @@ const cursor = z.string().max(80).transform((value) => value.split("~"))
   .pipe(z.tuple([z.iso.datetime({ precision: 6 }).refine((value) => !value.startsWith("0000-")), z.uuid()]));
 const query = z.strictObject({
   status: libraryStatus.optional(),
+  total: z.literal("1").optional(),
   cursor: cursor.optional(),
   q: text.max(200).optional(),
-  limit: z.string().regex(/^[1-9]\d{0,2}$/).transform(Number).pipe(z.int().max(100)).default(20),
+  limit: z.string().regex(/^[1-9]\d{0,2}$/).transform(Number).pipe(z.int().max(100)).default(batchSize),
 });
 export type DiscoveryQuery = z.output<typeof query>;
 

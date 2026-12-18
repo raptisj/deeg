@@ -25,6 +25,8 @@
 ## History and Library
 
 - Search either list by artist or album. Both are private and sync across your devices.
+- Choose **Load more** to see another 20 results. The count shows how many matching scans or albums are visible. **Back to top** returns to the list heading.
+- Refresh the list or go back from an album to resume browsing. The URL keeps the submitted search, Library filter and number of batches loaded. The scroll position stays in your browser history. A new search or filter starts at the first batch. Shared URLs include your search words and show only the recipient’s own results.
 - When artwork is enabled, both lists show available album covers. A record icon appears if a cover is unavailable or fails to load.
 - **History** records each confirmed scan, including repeats. Deleting a scan leaves your library unchanged and does not restore your allowance.
 - On an album, tap **+** and choose **Want** to save it for later or **Have** if you own it. When you scan the album again, its current status appears on the album page.
