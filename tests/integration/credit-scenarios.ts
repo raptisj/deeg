@@ -44,7 +44,11 @@ export function creditScenarios(db: NodePgDatabase) {
     expect(saved.metadata).toEqual({ artists });
     expect(await repo.read()).toEqual({ details: record, stale: false, refresh: false });
     await expire();
+    const start = Date.now();
     await repo.finish((await repo.claim()).generation, "failed", 0);
+    const [failure] = await db.select().from(snapshots).where(eq(snapshots.albumId, album.id));
+    expect(failure.retryAt.getTime()).toBeGreaterThanOrEqual(start + 300000);
+    expect(failure.retryAt.getTime()).toBeLessThanOrEqual(Date.now() + 300000);
     expect(await repo.read()).toEqual({ details: record, stale: true, refresh: false });
     await expire();
     await repo.finish((await repo.claim()).generation, "ambiguous", 1);

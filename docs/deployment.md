@@ -14,6 +14,8 @@ doctl apps logs "$DEEG_APP_ID" web --type run --tail 100
 
 Filter runtime logs for `scan_stage` and group by `requestId`. Recognition reports the provider when known, the outcome and the number of AI suggestions. A successful `musicbrainz_search` with `matchCount` of zero means none of those suggestions returned a match. It cannot establish whether the suggestion was inaccurate or the catalog lacked the album. Failed stages include an error code. Manual text searches are excluded.
 
+Filter for `musicbrainz_credits` to diagnose enrichment. Group by the refresh request ID. Each retry logs the stage, attempt, HTTP status when available and delay. The final adapter outcome distinguishes complete, empty, ambiguous and failed. Validation diagnostics include only the first issue code and a filtered field path. A complete adapter response still needs a successful database write.
+
 Check the intended deployment ID. An older version can remain active after a failed rollout. For failures, set `DEPLOY_ID` from the list and inspect that deployment.
 
 ```sh

@@ -35,11 +35,12 @@ export function creditRepository(db: NodePgDatabase, albumId: string, groupId: s
     async finish(generation: string, result: Projection | "empty" | "ambiguous" | "failed", failures: number) {
       const condition = and(match, eq(snapshots.generation, generation), sql`${snapshots.status} in ('pending','ambiguous')`);
       if (result === "failed" || result === "ambiguous") {
-        const hours = result === "ambiguous" ? 168 : 2 ** Math.min(failures, 7);
+        const delay = result === "ambiguous" ? 168 * hour
+          : Math.min(128 * hour, 5 * 60000 * 2 ** Math.min(failures, 11));
         await db.update(snapshots).set({
           status: sql`case when ${snapshots.status} = 'ambiguous' then 'ambiguous' else ${result} end`,
           generation: randomUUID(), failures: failures + 1,
-          retryAt: new Date(Date.now() + hours * hour) }).where(condition);
+          retryAt: new Date(Date.now() + delay) }).where(condition);
         return;
       }
       const data = result === "empty" ? null : projection.parse(result);

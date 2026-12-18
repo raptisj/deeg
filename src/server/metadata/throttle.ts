@@ -11,9 +11,13 @@ export class MusicBrainzThrottle {
   defer(header: string | null) {
     if (!header) return;
     const until = /^\d+$/.test(header) ? Date.now() + Number(header) * 1000 : Date.parse(header);
-    if (Number.isNaN(until)) return;
+    if (!Number.isFinite(until)) return;
     this.cooldown = Math.max(this.cooldown, until);
     this.nextStart = Math.max(this.nextStart, until);
+  }
+
+  cooldownMs() {
+    return Math.max(0, this.cooldown - Date.now());
   }
 
   async run<T>(task: () => Promise<T>, optional = false): Promise<T> {

@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { mbid, MetadataError, releaseGroup, searchInput, searchResult, type SearchInput } from "./contracts";
 import { parseRelease, reference } from "./credits";
@@ -44,32 +45,73 @@ async function json(response: Response): Promise<unknown> {
   }
 }
 
+const temporary = new Set([429, 502, 503, 504]);
+type CreditTrace = {
+  requestId: string;
+  stage: "browse" | "release";
+  attempt: number;
+  httpStatus?: number;
+  deadline: number;
+};
+
+function report(trace: CreditTrace, outcome: "retry" | "failed" | "complete" | "empty" | "ambiguous",
+  error?: unknown, delayMs?: number) {
+  const { requestId, stage, attempt, httpStatus } = trace;
+  // Validation messages and arbitrary record keys can contain provider data.
+  const issue = error instanceof z.ZodError ? error.issues[0] : undefined;
+  const fields = new Set(["releases", "media", "tracks", "recording", "relations", "artist", "work",
+    "id", "title", "date", "attributes", "attribute-ids", "artist-credit", "release-group", "position"]);
+  console.info(JSON.stringify({
+    event: "musicbrainz_credits", requestId, stage, attempt, httpStatus, outcome, delayMs,
+    errorCode: issue ? "VALIDATION" : error instanceof MetadataError ? error.code : error ? "UNKNOWN" : undefined,
+    issue: issue?.code, path: issue?.path.map(key => typeof key === "number" ? key : fields.has(String(key)) ? key : "*"),
+  }));
+}
+
 export function musicBrainz(userAgent: string | undefined, throttle = sharedThrottle) {
-  async function get(url: URL, deadline?: number) {
+  async function get(url: URL, trace?: CreditTrace) {
     if (!musicBrainzAgent.safeParse(userAgent).success) throw new MetadataError("UNAVAILABLE");
     url.searchParams.set("fmt", "json");
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const result = await throttle.run(async () => {
-        const remaining = deadline === undefined ? 5000 : Math.min(5000, deadline - Date.now());
-        if (remaining <= 0) throw new MetadataError("TIMEOUT");
-        const signal = AbortSignal.timeout(remaining);
-        try {
-          const response = await fetch(url, {
-            headers: { "User-Agent": userAgent!, Accept: "application/json" },
-            signal, cache: "no-store", redirect: "error",
-          });
-          if (response.ok) return { body: await json(response) };
-          throttle.defer(response.headers.get("retry-after"));
-          await response.body?.cancel();
-          if (response.status === 404) throw new MetadataError("NOT_FOUND");
-          if ([429, 502, 503, 504].includes(response.status)) return null;
-          throw new MetadataError("UNAVAILABLE");
-        } catch (error) {
-          if (error instanceof MetadataError) throw error;
-          throw new MetadataError(signal.aborted ? "TIMEOUT" : "UNAVAILABLE");
-        }
-      }, deadline !== undefined);
-      if (result) return result.body;
+    const attempts = trace ? 3 : 2;
+    for (let attempt = 1; attempt <= attempts; attempt++) {
+      let status: number | undefined;
+      if (trace) {
+        trace.attempt = attempt;
+        trace.httpStatus = undefined;
+      }
+      try {
+        return await throttle.run(async () => {
+          const remaining = trace ? Math.min(5000, trace.deadline - Date.now()) : 5000;
+          if (remaining <= 0) throw new MetadataError("TIMEOUT");
+          const signal = AbortSignal.timeout(remaining);
+          try {
+            const response = await fetch(url, {
+              headers: { "User-Agent": userAgent!, Accept: "application/json" },
+              signal, cache: "no-store", redirect: "error",
+            });
+            status = response.status;
+            if (trace) trace.httpStatus = status;
+            if (response.ok) return await json(response);
+            throttle.defer(response.headers.get("retry-after"));
+            await response.body?.cancel();
+            throw new MetadataError(status === 404 ? "NOT_FOUND" : "UNAVAILABLE");
+          } catch (error) {
+            if (error instanceof MetadataError) throw error;
+            throw new MetadataError(signal.aborted ? "TIMEOUT" : "UNAVAILABLE");
+          }
+        }, !!trace);
+      } catch (error) {
+        const transient = error instanceof MetadataError &&
+          ((trace && error.code === "TIMEOUT") || (error.code === "UNAVAILABLE" &&
+            (status === undefined ? !!trace : temporary.has(status))));
+        if (!transient || attempt === attempts) throw error;
+        if (!trace) continue;
+        // Wait outside the shared queue. Scans can proceed first when the cooldown ends.
+        const delay = Math.max(1500 * attempt, throttle.cooldownMs());
+        if (Date.now() + delay >= trace.deadline) throw error;
+        report(trace, "retry", error, delay);
+        await new Promise(resolve => setTimeout(resolve, delay));
+      }
     }
     throw new MetadataError("UNAVAILABLE");
   }
@@ -99,17 +141,30 @@ export function musicBrainz(userAgent: string | undefined, throttle = sharedThro
       return artists ? { ...result, artists: artists.map(a => ({ id: a.artist.id, name: a.name })) } : result;
     },
     async credits(input: Candidate) {
-      const group = candidate.parse(input);
-      const deadline = Date.now() + 12000;
-      const browse = new URL("../release", endpoint);
-      browse.searchParams.set("release-group", group.musicbrainzId);
-      browse.searchParams.set("limit", "100");
-      browse.searchParams.set("inc", "recordings");
-      const chosen = reference(await get(browse, deadline), group);
-      if (typeof chosen === "string") return chosen;
-      const lookup = new URL("../release/" + chosen.id, endpoint);
-      lookup.searchParams.set("inc", "release-groups artist-credits recordings artist-rels recording-level-rels work-rels");
-      return parseRelease(await get(lookup, deadline), chosen, group.musicbrainzId);
+      const trace: CreditTrace = {
+        requestId: randomUUID(), stage: "browse", attempt: 0, deadline: Date.now() + 12000,
+      };
+      try {
+        const group = candidate.parse(input);
+        const browse = new URL("../release", endpoint);
+        browse.searchParams.set("release-group", group.musicbrainzId);
+        browse.searchParams.set("limit", "100");
+        browse.searchParams.set("inc", "recordings");
+        const chosen = reference(await get(browse, trace), group);
+        if (typeof chosen === "string") {
+          report(trace, chosen);
+          return chosen;
+        }
+        trace.stage = "release";
+        const lookup = new URL("../release/" + chosen.id, endpoint);
+        lookup.searchParams.set("inc", "release-groups artist-credits recordings artist-rels recording-level-rels work-rels");
+        const result = parseRelease(await get(lookup, trace), chosen, group.musicbrainzId);
+        report(trace, "complete");
+        return result;
+      } catch (error) {
+        report(trace, "failed", error);
+        throw error;
+      }
     },
   };
 }

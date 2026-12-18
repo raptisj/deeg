@@ -165,3 +165,55 @@ test("a strict majority can establish the standard programme across equivalent a
   expect(() => parseRelease(detail, { ...edition, programme: [extra] }, group.musicbrainzId))
     .toThrow(expect.objectContaining({ code: "MISMATCH" }));
 });
+
+test("credits wait for Retry-After outside the queue and preserve stage diagnostics", async () => {
+  vi.useFakeTimers();
+  const log = vi.spyOn(console, "info").mockImplementation(() => {});
+  try {
+    const fetch = vi.fn().mockResolvedValueOnce(Response.json(browse))
+      .mockResolvedValueOnce(new Response("private", { status: 503, headers: { "Retry-After": "3" } }))
+      .mockResolvedValueOnce(Response.json(detail));
+    vi.stubGlobal("fetch", fetch);
+    const pending = musicBrainz("deeg/1 ( test@example.org )", new MusicBrainzThrottle()).credits(group);
+    await vi.advanceTimersByTimeAsync(3999);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await pending).toMatchObject({ releaseId: edition.id });
+    const events = log.mock.calls.map(([line]) => JSON.parse(line));
+    expect(events).toMatchObject([
+      { stage: "release", attempt: 1, httpStatus: 503, outcome: "retry", delayMs: 3000 },
+      { stage: "release", attempt: 2, httpStatus: 200, outcome: "complete" },
+    ]);
+    expect(events[1].requestId).toBe(events[0].requestId);
+  } finally { log.mockRestore(); }
+});
+
+test("credits retry transport failures twice but skip permanent errors and excessive deferrals", async () => {
+  vi.useFakeTimers();
+  const fetch = vi.fn().mockRejectedValue(new Error("private diagnostic"));
+  vi.stubGlobal("fetch", fetch);
+  const api = () => musicBrainz("deeg/1 ( test@example.org )", new MusicBrainzThrottle());
+  const pending = expect(api().credits(group)).rejects.toMatchObject({ code: "UNAVAILABLE" });
+  await vi.advanceTimersByTimeAsync(4500);
+  await pending;
+  expect(fetch).toHaveBeenCalledTimes(3);
+  for (const status of [404, 429]) {
+    fetch.mockResolvedValueOnce(new Response(null, { status, headers: { "retry-after": "60" } }));
+    await expect(api().credits(group)).rejects.toMatchObject({ code: status === 404 ? "NOT_FOUND" : "UNAVAILABLE" });
+  }
+  expect(fetch).toHaveBeenCalledTimes(5);
+});
+
+test("invalid MusicBrainz data reports only safe validation fields", async () => {
+  const log = vi.spyOn(console, "info").mockImplementation(() => {});
+  try {
+    const fetch = vi.fn().mockResolvedValueOnce(Response.json({ ...browse, releases: [{ ...edition, id: "private" }] }));
+    vi.stubGlobal("fetch", fetch);
+    await expect(musicBrainz("deeg/1 ( test@example.org )", new MusicBrainzThrottle()).credits(group)).rejects.toThrow();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const line = log.mock.calls[0][0];
+    expect(JSON.parse(line)).toMatchObject({ stage: "browse", outcome: "failed", errorCode: "VALIDATION",
+      httpStatus: 200, path: ["releases", 0, "id"] });
+    for (const value of ["private", "example.org", group.musicbrainzId, group.title]) expect(line).not.toContain(value);
+  } finally { log.mockRestore(); }
+});

@@ -14,7 +14,7 @@ Deeg keeps the release-group ID, title, artist credit and first release date. Be
 ## Limits and failure behavior
 
 - Each account gets ten searches per rolling minute, including cache hits. Identical concurrent searches or verifications share one request.
-- MusicBrainz responses with status 429, 502, 503 or 504 allow one retry. `Retry-After` delays the entire queue. Delays over five seconds return a temporary failure while the cooldown continues.
+- Search and verification responses with status 429, 502, 503 or 504 allow one retry. `Retry-After` delays the entire queue. Delays over five seconds return a temporary failure while the cooldown continues.
 - A failed refresh preserves the stored album but cannot verify a new scan against stale data.
 
 ## Optional album artwork
@@ -41,4 +41,8 @@ A reference release does not identify a listener's copy. Read its tracklist, rec
 
 These catalogue fields and relationships fall under the [core data classification](https://musicbrainz.org/doc/MusicBrainz_Database#Licensing). Display source links to MusicBrainz. Hosted API access still requires separate review. No community genre assignments, ratings, annotation text, raw provider responses or additional AI inputs are included.
 
-The database stores the next eligible refresh time in `retry_at`. Only a subsequent visible album visit can start the refresh. There is no timer, scheduled job or automatic rescan. Complete snapshots become eligible after 30 days. Empty or ambiguous catalogues wait seven days. Transient failures back off exponentially from one hour to 128 hours. Failed refreshes preserve the last good display with a stale notice. Ambiguous or mismatched sources suppress display until resolved. Only fresh, complete, non-compilation releases can support related results. A complete empty response removes obsolete evidence.
+The database stores the next eligible refresh time in `retry_at`. Only a subsequent visible album visit can start the refresh. There is no timer, scheduled job or automatic rescan. Complete snapshots become eligible after 30 days. Empty or ambiguous catalogues wait seven days. Transient failures back off from five minutes, doubling after each failed refresh up to 128 hours.
+
+Within one refresh, each browse or release request can retry twice for network failures, timeouts and HTTP 429, 502, 503 or 504. Wait 1.5 then 3 seconds outside the shared queue, or longer if required by `Retry-After`. Stop if the delay would exhaust the shared 12-second deadline. Scans retain priority. Validation errors and permanent HTTP errors end the attempt immediately.
+
+Failed refreshes preserve the last good display with a stale notice. Ambiguous or mismatched sources suppress display until resolved. Only fresh, complete, non-compilation releases can support related results. A complete empty response removes obsolete evidence.
