@@ -98,7 +98,7 @@ export function relatedScenarios(db: NodePgDatabase) {
     await enrich(target);
     expect((await service.related(target)).items).toMatchObject([{
       albumId: prior, scannedAt: "2025-02-01T00:00:00.000000Z", savedAt: expect.any(String),
-      explanation: expect.stringContaining("warm"),
+      sharedTags: expect.arrayContaining([{ category: "mood", name: "warm" }]),
     }]);
     await repo.removeScan(latest);
     await repo.removeScan(first);

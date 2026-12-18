@@ -25,7 +25,7 @@ Use internal album UUIDs for `:id`. Only search accepts query parameters.
 | `GET /albums/:id` | Read verified facts, listening links, saved insights, `bookmarkId` and `hasScan`. |
 | `POST /albums/:id/insights` | Send `{}` with `Idempotency-Key: automatic` initially. Use a fresh UUID for a deliberate retry. Bookmark-only access returns 409 `SCAN_REQUIRED`. |
 | `PATCH /albums/:id/insights` | Send `{revision, personal}` with the [complete edit](../src/lib/insights.ts) or `personal: null` to restore. Stale revisions return 409. |
-| `GET /albums/:id/related` | Returns `{items}` with explanations and activity dates. |
+| `GET /albums/:id/related` | Returns `{items}` with categorized `sharedTags`, matching `decade` or null, `sameCredit` and activity dates. |
 | `GET /tags` | Returns tag suggestions by category. |
 
 ## History and bookmarks

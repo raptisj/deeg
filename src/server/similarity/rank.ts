@@ -1,5 +1,5 @@
 import { relatedResponse } from "../../lib/related";
-import { compare, explain, prepare, type Profile } from "./score";
+import { compare, prepare, type Profile } from "./score";
 
 // Provisional midpoint of the best-performing cutoffs on the synthetic calibration set.
 export const cutoff = 33;
@@ -44,7 +44,9 @@ export function rank(
       artist: item.artist,
       scannedAt: item.scannedAt,
       savedAt: item.savedAt,
-      explanation: explain(match),
+      sharedTags: match.sharedTags,
+      decade: match.decade,
+      sameCredit: match.sameCredit,
     })),
   });
 }

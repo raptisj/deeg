@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { calibration, validation } from "./similarity-examples";
-import { compare, explain, prepare, type Profile } from "../src/server/similarity/score";
+import { compare, prepare, type Profile } from "../src/server/similarity/score";
 import { cutoff, rank } from "../src/server/similarity/rank";
 
 const full: Profile = {
@@ -26,7 +26,10 @@ test("weighted Jaccard uses unions, zero for missing inputs and no rescaling", (
   const result = compare(prepare(full), prepare(partial));
   expect(result).toMatchObject({ score: 22.5, enoughEvidence: true });
   expect(compare(prepare(partial), prepare(full))).toEqual(result);
-  expect(explain(result)).toBe("Shared tags include genre (“soul”) and mood (“warm”).");
+  expect(result.sharedTags).toEqual([
+    { category: "genre", name: "soul" },
+    { category: "mood", name: "warm" },
+  ]);
   expect(compare(prepare(blank), prepare(blank))).toMatchObject({ score: 0, enoughEvidence: false });
   expect(compare(prepare(full), prepare({ ...full, firstReleaseDate: "1990", artist: "The Example feat. X" })).score).toBe(85);
 });
@@ -69,8 +72,15 @@ test("rank excludes self and sorts by score, latest activity then stable ID with
   const result = rank(current, candidates);
   expect(result.items.map((row) => row.title)).toEqual(["Test 4", "Test 2", "Test 3"]);
   expect(rank(current, candidates.reverse())).toEqual(result);
-  expect(result.items[0].explanation).toContain("1980s");
-  expect(result.items[0].explanation).toContain("artist credits match");
+  expect(result.items[0]).toMatchObject({
+    decade: 1980, sameCredit: true,
+    sharedTags: [
+      { category: "genre", name: "rhythm and blues" },
+      { category: "mood", name: "warm" },
+      { category: "musical characteristic", name: "syncopated" },
+      { category: "instrumentation", name: "saxophone" },
+    ],
+  });
   expect(result.items[0]).not.toHaveProperty("score");
   expect(rank(current, [current, { ...item(7, 2), ...blank }])).toEqual({ items: [] });
 });

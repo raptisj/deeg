@@ -73,9 +73,27 @@ export function Related({
                   <ArrowUpRight aria-hidden className="shrink-0" size={20} />
                 </div>
                 <p>{item.artist}</p>
-                <p className="my-4 text-sm leading-relaxed">
-                  {item.explanation}
-                </p>
+                <div className="my-4 space-y-2">
+                  <p className="text-sm font-semibold">Shared tags</p>
+                  <ul aria-label="Shared tags" className="flex flex-wrap gap-x-1.5 gap-y-1">
+                    {item.sharedTags.map(({ category, name }) => (
+                      <li
+                        key={category}
+                        title={category}
+                        className="max-w-full rounded-full bg-accent/20 px-2.5 text-xs font-semibold text-foreground"
+                      >
+                        <span className="sr-only">{category}: </span>
+                        <span className="block first-letter:uppercase">{name}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  {(item.decade || item.sameCredit) && (
+                    <p className="text-sm">
+                      {item.decade && `Both were first released in the ${item.decade}s. `}
+                      {item.sameCredit && "The artist credits match."}
+                    </p>
+                  )}
+                </div>
                 <div className="mt-auto flex items-center gap-2 text-sm text-muted-foreground">
                   <Icon aria-hidden size={16} />
                   <time dateTime={date}>

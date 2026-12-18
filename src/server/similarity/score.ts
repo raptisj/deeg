@@ -50,29 +50,22 @@ type Prepared = ReturnType<typeof prepare>;
 
 export function compare(left: Prepared, right: Prepared) {
   let score = 0;
-  const evidence: string[] = [];
+  const sharedTags: { category: (typeof categories)[number][2]; name: string }[] = [];
   for (const [field, weight, label] of categories) {
     const a = left[field];
     const b = right[field];
     const common = [...a].filter((tag) => b.has(tag)).sort();
     if (!common.length) continue;
     score += weight * common.length / (a.size + b.size - common.length);
-    evidence.push(label + " (“" + common[0] + "”)");
+    sharedTags.push({ category: label, name: common[0] });
   }
-  const enoughEvidence = evidence.length >= 2;
+  const enoughEvidence = sharedTags.length >= 2;
   const sameDecade = left.decade !== null && left.decade === right.decade;
   const sameCredit = left.credit !== null && left.credit === right.credit;
   if (sameDecade) score += 10;
   if (sameCredit) score += 5;
 
   // Round away arithmetic noise at exact cutoff boundaries, without rescaling sparse inputs.
-  return { score: Math.round(score * 1e6) / 1e6, enoughEvidence, evidence, sameCredit,
+  return { score: Math.round(score * 1e6) / 1e6, enoughEvidence, sharedTags, sameCredit,
     decade: sameDecade ? left.decade : null };
-}
-
-export function explain(match: ReturnType<typeof compare>) {
-  const shared = new Intl.ListFormat("en").format(match.evidence);
-  return "Shared tags include " + shared + "." +
-    (match.decade ? " Both were first released in the " + match.decade + "s." : "") +
-    (match.sameCredit ? " The artist credits match." : "");
 }

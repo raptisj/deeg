@@ -992,9 +992,11 @@ test.describe("verified account", () => {
         "href",
         "/albums/" + prior,
       );
-      await expect(connections).toContainText(
-        "Shared tags include genre (“soul”) and mood (“dreamy”).",
-      );
+      const tags = connections.getByRole("list", { name: "Shared tags" });
+      await expect(tags.getByRole("listitem")).toHaveText([
+        "genre: soul",
+        "mood: dreamy",
+      ]);
       await expect(connections.locator("time")).toHaveText("Saved just now");
       const matches = await page.request.get(related);
       expect(matches.headers()["cache-control"]).toContain("no-store");
@@ -1013,7 +1015,7 @@ test.describe("verified account", () => {
         "automatic",
         expect.stringMatching(/^[a-f0-9-]{36}$/),
       ]);
-      await expect(page.getByText("soul", { exact: true })).toBeVisible();
+      await expect(page.locator("dd").getByText("soul", { exact: true })).toBeVisible();
       await expect(page.getByText("Instrumentation")).toHaveCount(0);
       await expect(art).toHaveCount(0);
       await expect(page.locator("main")).not.toContainText(
