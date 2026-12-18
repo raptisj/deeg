@@ -112,9 +112,7 @@ test("distinct sessions sync history and bookmarks while another account stays i
     await second.evaluate(() => window.dispatchEvent(new Event("focus")));
     await expect(second.getByRole("link", { name: /Night Sky/ })).toHaveCount(1);
 
-    await page.goto("/history");
-    await expect(page.getByText("Scanned just now")).toBeVisible();
-    for (const device of [page, second]) {
+    async function expectThumbnail(device: Page) {
       const row = device.getByRole("link", { name: /Night Sky/ });
       if (process.env.COVER_ART_ENABLED === "true") {
         const image = row.locator("img");
@@ -123,9 +121,15 @@ test("distinct sessions sync history and bookmarks while another account stays i
         await expect(image).toHaveJSProperty("naturalWidth", 50);
         await expect(image).toHaveCSS("width", "48px");
       } else {
-        await expect(row.locator("svg")).toBeVisible();
+        await expect(row.locator("svg.rounded-full")).toBeVisible();
       }
     }
+    await expectThumbnail(second);
+    await page.goto("/discover");
+    await expectThumbnail(page);
+    await page.goto("/history");
+    await expect(page.getByText("Scanned just now")).toBeVisible();
+    await expectThumbnail(page);
     if (process.env.COVER_ART_ENABLED === "true") {
       const failed = page.waitForResponse(cover);
       await page.route(cover, route => route.fulfill({ status: 404 }));

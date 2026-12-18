@@ -242,7 +242,7 @@ function Results({
                 href={"/albums/" + item.albumId}
                 className={"group " + album}
               >
-                <AlbumThumbnail key={item.artworkUrl} url={recent ? null : item.artworkUrl} />
+                <AlbumThumbnail key={item.artworkUrl} url={item.artworkUrl} />
                 <div className="min-w-0 wrap-anywhere">
                   <h3 className="text-lg font-bold group-hover:underline">
                     {item.title}
