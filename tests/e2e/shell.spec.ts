@@ -868,10 +868,10 @@ test.describe("verified account", () => {
           page.getByRole("button", { name: "Sign out" }),
         ).toBeVisible();
         const account = page.locator('[data-slot="card"]').filter({ hasText: /@example\.com/ });
-        const history = page.getByRole("link", { name: "Scan history", exact: true });
+        const history = page.getByRole("link", { name: "History", exact: true });
         await expect(history).toBeInViewport({ ratio: 1 });
-        await expect(account.getByRole("link", { name: "Scan history" })).toHaveCount(0);
-        await expect(history).toHaveAccessibleDescription("Revisit the albums you’ve scanned.");
+        await expect(account.getByRole("link", { name: "History" })).toHaveCount(0);
+        await expect(history).toHaveAccessibleDescription("View the albums you’ve scanned.");
         await history.click();
         await expect(page).toHaveURL(/\/history$/);
         await expect(page.getByRole("heading", { name: "History", exact: true })).toBeVisible();

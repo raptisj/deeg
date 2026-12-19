@@ -3,7 +3,7 @@
 ## Profile and settings
 
 - Sign in with Google or create an account with email and password. You can reset a forgotten password by email.
-- Open **Profile** to check your email address, verify it, sign out or open **Settings**. The **Scan history** card below your account opens your past scans.
+- Open **Profile** to check your email address, verify it, sign out or open **Settings**. The **History** card below your account opens your past scans.
 - In **Settings**, choose a default AI provider for scans and album insights. Check your daily scan allowance and when it resets. If personal keys are available, you can add, replace or delete yours. Billing never switches automatically.
 
 ## Discover

@@ -21,9 +21,9 @@ export default function Profile() {
       >
         <History aria-hidden className="size-5 shrink-0" />
         <span className="min-w-0 flex-1">
-          <span id="scan-history-title" className="block font-semibold">Scan history</span>
+          <span id="scan-history-title" className="block font-semibold">History</span>
           <span id="scan-history-description" className="block text-sm text-muted-foreground">
-            Revisit the albums you’ve scanned.
+            View the albums you’ve scanned.
           </span>
         </span>
         <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
