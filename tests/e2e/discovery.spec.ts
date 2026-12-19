@@ -177,7 +177,10 @@ test("distinct sessions sync history and library while another account stays iso
     const selector = second.getByRole("button", { name: /Want · Change library/ });
     await expect(selector.locator(".lucide-chevron-down")).toBeVisible();
     await selector.click();
-    await second.getByRole("button", { name: "Cancel" }).click();
+    const editLibrary = second.getByRole("dialog", { name: "Edit Library" });
+    const wantOption = editLibrary.getByRole("button", { name: /Want Save for later/, pressed: true });
+    await expect(wantOption).toHaveCSS("background-color", "rgb(255, 113, 75)");
+    await editLibrary.getByRole("button", { name: "Cancel" }).click();
     await second.getByRole("button", { name: "Want", exact: true }).click();
     const move = second.getByRole("button", { name: /I have this · Night Sky/ });
     const notice = second.locator('[data-slot="toast"]');
@@ -204,7 +207,9 @@ test("distinct sessions sync history and library while another account stays iso
     await page.getByRole("link", { name: /Night Sky/ }).click();
     await expect(page.getByRole("button", { name: /Have · Change library/ })).toBeVisible();
     await moreOptions.click();
-    await expect(second.getByRole("button", { name: /Want Save for later/ })).toBeVisible();
+    const haveOption = editLibrary.getByRole("button", { name: /Have I own this album/, pressed: true });
+    await expect(haveOption).toHaveCSS("background-color", "rgb(255, 113, 75)");
+    await expect(editLibrary.getByRole("button", { name: /Want Save for later/, pressed: false })).toBeVisible();
     await second.getByRole("button", { name: "Remove from Library" }).click();
     await expect(second.getByText(/No matches/)).toBeVisible();
     await expect(second.locator('[data-slot="toast"]')).toHaveText("Removed from Library.");
