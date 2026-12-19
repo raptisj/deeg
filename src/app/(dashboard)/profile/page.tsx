@@ -1,33 +1,40 @@
-import { ChevronRight, History } from "lucide-react";
+import { ChevronRight, History, Settings } from "lucide-react";
 import Link from "next/link";
-import { SettingsLink } from "@/components/settings-link";
+import { Card } from "@/components/ui/card";
 import { AccountCard } from "./account-card";
 
 export const metadata = { title: "Profile" };
 
+const items = [
+  { href: "/history", id: "history", title: "History", description: "View the albums you’ve scanned.", icon: History },
+  { href: "/settings", id: "settings", title: "Settings", description: "Manage your AI providers and scan settings.", icon: Settings },
+];
+
 export default function Profile() {
   return (
     <>
-      <div className="flex items-center justify-between">
-        <h1>Profile</h1>
-        <SettingsLink className="hidden md:inline-flex" />
-      </div>
+      <h1>Profile</h1>
       <AccountCard />
-      <Link
-        href="/history"
-        aria-labelledby="scan-history-title"
-        aria-describedby="scan-history-description"
-        className="mt-4 flex items-center gap-4 rounded-2xl border bg-card px-6 py-4 text-card-foreground hover:bg-accent/10"
-      >
-        <History aria-hidden className="size-5 shrink-0" />
-        <span className="min-w-0 flex-1">
-          <span id="scan-history-title" className="block font-semibold">History</span>
-          <span id="scan-history-description" className="block text-sm text-muted-foreground">
-            View the albums you’ve scanned.
-          </span>
-        </span>
-        <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-      </Link>
+      <Card className="mt-4 gap-0 divide-y py-0">
+        {items.map(({ href, id, title, description, icon: Icon }) => (
+          <Link
+            key={href}
+            href={href}
+            aria-labelledby={`profile-${id}-title`}
+            aria-describedby={`profile-${id}-description`}
+            className="flex items-center gap-4 px-6 py-4 first:rounded-t-2xl last:rounded-b-2xl hover:bg-accent/10 focus-visible:outline-offset-[-4px]"
+          >
+            <Icon aria-hidden className="size-5 shrink-0" />
+            <span className="min-w-0 flex-1">
+              <span id={`profile-${id}-title`} className="block font-semibold">{title}</span>
+              <span id={`profile-${id}-description`} className="block text-sm text-muted-foreground">
+                {description}
+              </span>
+            </span>
+            <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          </Link>
+        ))}
+      </Card>
     </>
   );
 }

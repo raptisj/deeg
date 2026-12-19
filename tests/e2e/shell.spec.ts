@@ -839,26 +839,10 @@ test.describe("verified account", () => {
         page.getByRole("heading", { name, exact: true }),
       ).toBeVisible();
       await expect(link).toHaveAttribute("aria-current", "page");
-      const gear = page.getByRole("link", { name: "Settings", exact: true });
+      const settings = page.getByRole("link", { name: "Settings", exact: true });
       if (name === "Profile") {
-        await expect(gear).toBeInViewport();
-        const gearBox = (await gear.boundingBox())!;
-        if (isMobile) {
-          expect(gearBox.y).toBeLessThan(50);
-        } else {
-          const title = page.getByRole("heading", {
-            name: "Profile",
-            exact: true,
-          });
-          const titleBox = (await title.boundingBox())!;
-          expect(gearBox.x).toBeGreaterThan(titleBox.x + titleBox.width);
-          expect(gearBox.y + gearBox.height / 2).toBeCloseTo(
-            titleBox.y + titleBox.height / 2,
-          );
-          await expect(
-            page.getByRole("banner").getByRole("link", { name: "Settings" }),
-          ).toHaveCount(0);
-        }
+        await expect(settings).toHaveCount(1);
+        await expect(page.getByRole("banner").getByRole("link", { name: "Settings" })).toHaveCount(0);
         await expect(
           page.getByRole("heading", { name: "Test", exact: true }),
         ).toBeVisible();
@@ -872,12 +856,18 @@ test.describe("verified account", () => {
         await expect(history).toBeInViewport({ ratio: 1 });
         await expect(account.getByRole("link", { name: "History" })).toHaveCount(0);
         await expect(history).toHaveAccessibleDescription("View the albums you’ve scanned.");
+        const profileLinks = page.locator('[data-slot="card"]').filter({ has: history });
+        await expect(profileLinks.getByRole("link")).toHaveCount(2);
+        await expect(profileLinks.getByRole("link").nth(0)).toHaveAccessibleName("History");
+        await expect(profileLinks.getByRole("link").nth(1)).toHaveAccessibleName("Settings");
+        await expect(settings).toHaveAccessibleDescription("Manage your AI providers and scan settings.");
+        await expect(settings).toHaveAttribute("href", "/settings");
         await history.click();
         await expect(page).toHaveURL(/\/history$/);
         await expect(page.getByRole("heading", { name: "History", exact: true })).toBeVisible();
         await expect(nav.getByRole("link", { name: "History", exact: true })).toHaveCount(0);
       } else {
-        await expect(gear).toHaveCount(0);
+        await expect(settings).toHaveCount(0);
       }
       expect(
         await page.evaluate(
