@@ -669,8 +669,17 @@ test.describe("verified account", () => {
       title: "Test",
       firstReleaseDate: "1971",
     };
+    const albumId = randomUUID();
+    const coverUrl = "https://coverartarchive.org/release-group/" + item.musicbrainzId + "/front-500";
+    await page.route("**/api/albums/*/artwork", (route) =>
+      route.fulfill({ json: { artworkUrl: route.request().url().endsWith("/" + albumId + "/artwork") ? coverUrl : null } }),
+    );
+    await page.route(coverUrl, (route) => route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="50" height="50"/>',
+    }));
     await page.route("**/api/albums/search?*", (route) =>
-      route.fulfill({ json: { candidates: [item] } }),
+      route.fulfill({ json: { candidates: [item], candidateArtwork: { [item.musicbrainzId]: coverUrl } } }),
     );
     await page.route("**/api/scans/*/confirm", (route) => {
       expect(route.request().postDataJSON()).toEqual({
@@ -682,7 +691,7 @@ test.describe("verified account", () => {
           ...result,
           status: "completed",
           verified: item,
-          albumId: randomUUID(),
+          albumId,
           error: null,
           retry: null,
         },
@@ -690,8 +699,15 @@ test.describe("verified account", () => {
     });
     await page.getByLabel("Search by artist or album").fill("Test");
     await page.getByRole("button", { name: "Search", exact: true }).click();
-    await page.getByRole("button", { name: /Test.*Example/ }).click();
-    await expect(page.getByText("Scan saved")).toBeVisible();
+    const manualMatch = page.getByRole("button", { name: /Test.*Example/ });
+    await expect(manualMatch.locator("img")).toHaveJSProperty("naturalWidth", 50);
+    await manualMatch.click();
+    const savedScan = page.getByRole("status").filter({ hasText: "Scan saved" });
+    await expect(savedScan.getByText("Scan saved")).toBeVisible();
+    const thumbnail = savedScan.locator("img");
+    await expect(thumbnail).toHaveAttribute("src", coverUrl);
+    await expect(thumbnail).toHaveJSProperty("naturalWidth", 50);
+    await expect(thumbnail).toHaveCSS("width", "48px");
     await expect(page.locator('[data-slot="toast"]')).toHaveText(
       "Scan added to History.",
     );
@@ -730,6 +746,8 @@ test.describe("verified account", () => {
       ),
     ).toHaveCount(0);
     await page.getByRole("button", { name: "Scan cover" }).click();
+    await expect(savedScan.locator("svg.lucide-disc-3")).toBeVisible();
+    await expect(savedScan.locator("img")).toHaveCount(0);
     await page.getByRole("button", { name: "Scan another cover" }).click();
     await page.getByLabel("Gallery image").setInputFiles(file);
     await expect(
@@ -740,6 +758,8 @@ test.describe("verified account", () => {
       musicbrainzId: randomUUID(),
       title: "Suggested",
     };
+    const suggestionCover = "https://coverartarchive.org/release-group/" + suggestion.musicbrainzId + "/front-500";
+    await page.route(suggestionCover, (route) => route.fulfill({ status: 404 }));
     await page.route(
       "**/api/scans",
       (route) =>
@@ -748,6 +768,7 @@ test.describe("verified account", () => {
             ...result,
             status: "needs_confirmation",
             candidates: [suggestion],
+            candidateArtwork: { [suggestion.musicbrainzId]: suggestionCover },
             error: null,
             retry: null,
           },
@@ -759,6 +780,8 @@ test.describe("verified account", () => {
     const manual = page.getByText("None of these? Search manually.");
     const searchField = page.getByLabel("Search by artist or album");
     await expect(match).toBeVisible();
+    await expect(match.locator("svg.lucide-disc-3")).toBeVisible();
+    await expect(match.locator("img")).toHaveCount(0);
     await expect(searchField).toBeHidden();
     await match.focus();
     await page.keyboard.press("Tab");
@@ -845,10 +868,10 @@ test.describe("verified account", () => {
           page.getByRole("button", { name: "Sign out" }),
         ).toBeVisible();
         const account = page.locator('[data-slot="card"]').filter({ hasText: /@example\.com/ });
-        const history = page.getByRole("link", { name: "Scan history", exact: true });
+        const history = page.getByRole("link", { name: "History", exact: true });
         await expect(history).toBeInViewport({ ratio: 1 });
-        await expect(account.getByRole("link", { name: "Scan history" })).toHaveCount(0);
-        await expect(history).toHaveAccessibleDescription("Revisit the albums you’ve scanned.");
+        await expect(account.getByRole("link", { name: "History" })).toHaveCount(0);
+        await expect(history).toHaveAccessibleDescription("View the albums you’ve scanned.");
         await history.click();
         await expect(page).toHaveURL(/\/history$/);
         await expect(page.getByRole("heading", { name: "History", exact: true })).toBeVisible();

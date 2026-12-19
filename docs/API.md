@@ -13,7 +13,7 @@ Responses include `X-Request-Id`. Errors return `{error: {code, message, retryab
 | `POST /scans/:id/confirm` | Send `{musicbrainzId}` for a suggested match. Include `query` for a manual search result. |
 | `POST /scans/:id/retry` | Set `Idempotency-Key` to the failed scan’s current `revision`. Send multipart `image` for an image retry or no body for metadata. |
 
-For a one-cover override, send both `X-Scan-Provider` and `X-Expected-Billing-Mode` on creation only. Otherwise omit both. A successful `needs_confirmation` response can have no candidates. An optional `coverIssue` explains why. For `unclear` or `unrecognized`, manual confirmation is available. For `not_a_cover`, confirmation returns 400 `NOT_A_COVER`. Start a new scan with a different image and a fresh key.
+For a one-cover override, send both `X-Scan-Provider` and `X-Expected-Billing-Mode` on creation only. Otherwise omit both. A successful `needs_confirmation` response can have no candidates. An optional `coverIssue` explains why. With artwork enabled, unconfirmed suggestions and album search results can include a `candidateArtwork` map from MusicBrainz release-group IDs to cover preview URLs. Preview images may be unavailable. For `unclear` or `unrecognized`, manual confirmation is available. For `not_a_cover`, confirmation returns 400 `NOT_A_COVER`. Start a new scan with a different image and a fresh key.
 
 ## Albums and insights
 
@@ -23,6 +23,7 @@ Use internal album UUIDs for `:id`. Only search accepts query parameters.
 | --- | --- |
 | `GET /albums/search` | Supply `q` or both `artist` and `title` (1–200 characters each). Returns [MusicBrainz candidates](../src/lib/metadata.ts). |
 | `GET /albums/:id` | Read verified facts, listening links, saved insights, `libraryItemId`, `libraryStatus` and `hasScan`. |
+| `GET /albums/:id/artwork` | Returns `{artworkUrl}` for an album available through a completed scan or Library item. Null when artwork is disabled or unavailable. |
 | `POST /albums/:id/insights` | Send `{}` with `Idempotency-Key: automatic` initially. Use a fresh UUID for a deliberate retry. Library-only access returns 409 `SCAN_REQUIRED`. |
 | `PATCH /albums/:id/insights` | Send `{revision, personal}` with the [complete edit](../src/lib/insights.ts) or `personal: null` to restore. Stale revisions return 409. |
 | `GET /albums/:id/related` | Returns `{items}` with categorized `sharedTags`, matching `decade` or null, `sameCredit` and activity dates. |

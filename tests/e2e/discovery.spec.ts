@@ -118,6 +118,14 @@ test("distinct sessions sync history and library while another account stays iso
     const cover = "https://coverartarchive.org/release-group/" + group + "/front-500";
     await pool.query(`update albums set artwork_url=$2, artwork_source='cover-art-archive',
       artwork_status='available', artwork_checked_at=now() where id=$1`, [albumId, cover]);
+    const artworkPath = "/api/albums/" + albumId + "/artwork";
+    expect((await foreign.request.get(artworkPath)).status()).toBe(404);
+    const artwork = await page.request.get(artworkPath);
+    expect(artwork.status()).toBe(200);
+    expect(artwork.headers()["cache-control"]).toContain("no-store");
+    expect(await artwork.json()).toEqual({
+      artworkUrl: process.env.COVER_ART_ENABLED === "true" ? cover : null,
+    });
     for (const device of [page, second]) {
       await device.route(cover, route => route.fulfill({
         contentType: "image/svg+xml",

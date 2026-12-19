@@ -12,6 +12,8 @@ import {
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { ApiError, jsonBody, request, UnexpectedResponse } from "@/lib/api";
 import { invalidateLibrary } from "@/lib/queries";
+import { albumArtworkResponse } from "@/lib/discovery";
+import { AlbumThumbnail } from "../discovery/album-thumbnail";
 import Link from "next/link";
 import Image from "next/image";
 import { Camera, ImagePlus } from "lucide-react";
@@ -58,6 +60,16 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
   const [attempt, setScan] = useState<ScanView | null>(null);
   const [restored, setRestored] = useState<"new" | "retry" | null>(null);
   const scan = restored ? null : attempt;
+  const artworkAlbumId = scan?.verified ? scan.albumId : null;
+  const artwork = useQuery({
+    queryKey: ["scan-album-artwork", owner, artworkAlbumId],
+    enabled: !!artworkAlbumId,
+    retry: false,
+    refetchOnWindowFocus: false,
+    queryFn: ({ signal }) =>
+      request(`/api/albums/${artworkAlbumId}/artwork`, albumArtworkResponse, { signal }),
+  });
+  const artworkUrl = artwork.data?.artworkUrl ?? null;
   const [progress, setProgress] = useState("");
   const [notice, setNotice] = useState("");
   const toast = useToast();
@@ -318,6 +330,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
   const waiting =
     scan?.status === "identifying" || scan?.status === "verifying";
   const results = searchResults.data?.candidates ?? scan?.candidates ?? [];
+  const resultArtwork = searchResults.data ? searchResults.data.candidateArtwork : scan?.candidateArtwork;
   const showSuggestions = !query && results.length > 0;
   const issue = scan?.coverIssue;
   const retake = !!issue && !query;
@@ -449,11 +462,18 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
       )}
       {scan?.verified && (
         <div role="status" className="rounded-xl bg-card p-4 text-left">
-          <h3 className="font-bold">Scan saved</h3>
-          <p className="break-words">
-            {scan.verified.title} · {scan.verified.artist}
-          </p>
-          <p className="text-sm">Verified with MusicBrainz</p>
+          <div className="flex items-center gap-3">
+            <div className="grid size-12 shrink-0 place-items-center">
+              <AlbumThumbnail key={artworkUrl} url={artworkUrl} />
+            </div>
+            <div className="min-w-0">
+              <h3 className="font-bold">Scan saved</h3>
+              <p className="wrap-anywhere">
+                {scan.verified.title} · {scan.verified.artist}
+              </p>
+              <p className="text-sm">Verified with MusicBrainz</p>
+            </div>
+          </div>
           {scan.albumId && (
             <Link
               className="mt-3 inline-block font-semibold underline"
@@ -490,18 +510,26 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
           ) : !issue && !query && !scan.error ? (
             <p>No confirmed match. Try scanning the back cover if it shows the artist, album title or tracklist. You can also search by artist or album.</p>
           ) : null}
-          {results.map((item) => (
-            <Button
-              variant="plain"
-              size="auto"
-              key={item.musicbrainzId}
-              className="block w-full rounded-lg bg-card p-3 text-left break-words hover:underline"
-              onClick={() => submit("confirm", item)}
-            >
-              <strong>{item.title}</strong> · {item.artist}{" "}
-              {item.firstReleaseDate?.slice(0, 4)}
-            </Button>
-          ))}
+          {results.map((item) => {
+            const url = resultArtwork?.[item.musicbrainzId] ?? null;
+            return (
+              <Button
+                variant="plain"
+                size="auto"
+                key={item.musicbrainzId}
+                className="flex w-full items-center gap-3 rounded-lg bg-card p-3 text-left hover:underline"
+                onClick={() => submit("confirm", item)}
+              >
+                <span className="grid size-12 shrink-0 place-items-center">
+                  <AlbumThumbnail key={url} url={url} />
+                </span>
+                <span className="min-w-0 wrap-anywhere">
+                  <strong>{item.title}</strong> · {item.artist}{" "}
+                  {item.firstReleaseDate?.slice(0, 4)}
+                </span>
+              </Button>
+            );
+          })}
           {showSuggestions && (
             <Collapsible className="space-y-3">
               <CollapsibleTrigger>
