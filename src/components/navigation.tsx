@@ -1,6 +1,6 @@
 "use client";
 
-import { Library, Compass, Disc3, History, UserRound } from "lucide-react";
+import { Library, Compass, Disc3, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SettingsLink } from "./settings-link";
@@ -8,7 +8,6 @@ import { cn } from "@/lib/utils";
 
 const items = [
   { href: "/discover", label: "Discover", icon: Compass },
-  { href: "/history", label: "History", icon: History },
   { href: "/library", label: "Library", icon: Library },
   { href: "/profile", label: "Profile", icon: UserRound },
 ];
