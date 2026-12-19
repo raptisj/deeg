@@ -64,6 +64,13 @@
       "when": 1797622381407,
       "tag": "0008_album_credits",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797709471941,
+      "tag": "0009_record_shops",
+      "breakpoints": true
     }
   ]
 }

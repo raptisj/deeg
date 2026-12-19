@@ -11,7 +11,7 @@ import { getMetadata } from "../services/metadata";
 import { scanService } from "../services/scans";
 import { view, type Attempt } from "../repositories/scans";
 import { failure, ScanError } from "./errors";
-import { readImage, readJson } from "./upload";
+import { readCover, readImage, readJson } from "./upload";
 import { scanLimits } from "./limits";
 
 const instance = globalThis as typeof globalThis & { deegScanAttempts?: Map<string, number[]> };
@@ -66,9 +66,9 @@ export async function scanRoute(request: Request, action: "start" | "read" | "co
     if (!choice.success || (choice.data && action !== "start")) throw new ScanError("INVALID_INPUT");
     if (action === "start") {
       const key = uuid(request.headers.get("Idempotency-Key"));
-      const image = await readImage(request, limits, deadline);
+      const { image, shopId } = await readCover(request, limits, deadline);
       try {
-        const result = await service.start(key, image, deadline, choice.data);
+        const result = await service.start(key, image, deadline, choice.data, shopId);
         row = result.row;
         if (result.created) status = 201;
       } finally {

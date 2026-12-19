@@ -8,6 +8,10 @@
 
 ## Home
 
+- Optionally tap **Choose shop**, then a branch. **Digging at** shows your active shop. Tap it to switch, or choose **End**. Scanning without a shop works as usual.
+- The selection lasts in this browser until you end it, sign out or go two hours without choosing a shop or starting a cover. An unfinished cover keeps its original shop even if you switch. If that shop closes before submission, choose **Change cover shop** to select another branch or **Use no shop**.
+- Shops with confirmed scans appear first in the picker, most recent first. Your associations are private.
+
 - Photograph a record or CD cover, or choose an image. Preview it, then discard it or scan it with your default provider.
 - Retry a failed scan in place. If you refresh or reopen Home in the same browser and account within 24 hours, **Unfinished scan** appears above the scanner. Choose **Try again** or **Discard**. For a photo you haven’t submitted, choose **Scan cover**. Selecting a new cover replaces the saved one. Discarding the cover, signing out or finishing recognition clears the local copy. If device storage is unavailable, keep the page open to retry.
 - Below the photo buttons, check how many hosted scans you have left. At the daily limit, both buttons are disabled until midnight UTC. A countdown shows when you can scan again.
@@ -27,7 +31,10 @@
 
 ## Discover
 
-The **Discover** tab currently shows an empty state.
+- Open **Discover** to browse record shops. Recent shops show your last scan, confirmed scan count and number of different albums currently on your Want list. If the directory is empty, you can still scan on Home.
+- Tap **Start digging** on a row or shop page to select that branch and return to Home. Opening a shop by name leaves your selection alone.
+- **Your discoveries here** groups scans by local date. **All** includes repeat scans. **Want** shows each currently wanted album once under its latest scan at this branch. Tap an album to open it and use the back arrow to return to the same view.
+- On album details, **Discovered at** lists each shop from your remaining confirmed scans and the most recent date there. These are private memories of scans and do not confirm stock.
 
 ## History and Library
 
@@ -35,6 +42,7 @@ The **Discover** tab currently shows an empty state.
 - Choose **Load more** to see another 20 results. The count shows how many matching scans or albums are visible. **Back to top** returns to the list heading.
 - Refresh the list or go back from an album to resume browsing. The URL keeps the submitted search, Library filter and number of batches loaded. The scroll position stays in your browser history. A new search or filter starts at the first batch. Shared URLs include your search words and show only the recipient’s own results.
 - When artwork is enabled, both lists show available album covers. A record icon appears if a cover is unavailable or fails to load.
+- In **History**, choose **Edit shop** to add, change or remove a shop on one scan. This leaves your active shop and Library unchanged.
 - **History** records each confirmed scan, including repeats. Deleting a scan leaves your library unchanged and does not restore your allowance.
 - On an album, tap **+** and choose **Want** to save it for later or **Have** if you own it. When you scan the album again, its current status appears on the album page.
 - **Library** opens on **All**. Choose **Want** or **Have** to narrow the list. Search applies within the selected filter. Previous bookmarks appear under **Want**.

@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
-  check, foreignKey, index, integer, jsonb, numeric, pgEnum, pgTable,
+  boolean, check, foreignKey, index, integer, jsonb, numeric, pgEnum, pgTable,
   text, timestamp, unique, uuid,
 } from "drizzle-orm/pg-core";
 import { user } from "./auth";
@@ -85,7 +85,20 @@ export const albumLinks = pgTable("album_links", {
   updatedAt: updated(),
 }, (t) => [unique().on(t.albumId, t.platform)]);
 
+export const shops = pgTable("shops", {
+  id: uuid("id").primaryKey(),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(),
+  neighbourhood: text("neighbourhood").notNull(),
+  address: text("address").notNull(),
+  city: text("city").notNull(),
+  country: text("country").notNull(),
+  active: boolean("active").notNull().default(true),
+  createdAt: created(),
+});
+
 export const scans = pgTable("scans", {
+  shopId: uuid("shop_id").references(() => shops.id),
   id: id(),
   userId: owner(),
   albumId: uuid("album_id").references(() => albums.id),

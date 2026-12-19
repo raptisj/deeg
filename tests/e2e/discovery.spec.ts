@@ -1,9 +1,10 @@
+import sharp from "sharp";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { testAuth } from "../test-auth";
 
 test("personal discovery rejects anonymous requests before validation", async ({ request }) => {
-  for (const [method, path] of [["GET", "scans"], ["DELETE", "scans/bad"], ["GET", "library"],
+  for (const [method, path] of [["GET", "shops"], ["GET", "shops/bad/scans"], ["GET", "albums/bad/shops"], ["PATCH", "scans/bad"], ["GET", "scans"], ["DELETE", "scans/bad"], ["GET", "library"],
     ["POST", "library"], ["PATCH", "library/bad"], ["DELETE", "library/bad"]]) {
     const response = await request.fetch("/api/" + path, { method });
     expect(response.status()).toBe(401);
@@ -51,6 +52,9 @@ test("distinct sessions sync history and library while another account stays iso
     const scan = "/api/scans/" + rows[0].id;
     const api = "/api/library";
     const data = { albumId, status: "want" };
+    expect((await foreign.request.patch(scan, { headers, data: { shopId: null } })).status()).toBe(404);
+    expect((await page.request.patch(scan, { headers: { origin: "https://example.invalid" }, data: { shopId: null } })).status()).toBe(403);
+    expect((await page.request.patch(scan, { headers, data: { shopId: null, userId: "other" } })).status()).toBe(400);
     expect((await page.request.get(api + "?status=bad")).status()).toBe(400);
     expect((await page.request.get("/api/scans?status=have")).status()).toBe(400);
     expect((await page.request.get("/api/scans?limit=0")).status()).toBe(400);
@@ -365,6 +369,142 @@ test("History and Library restore loaded batches and scroll on reload and album 
       await expect(links).toHaveCount(20);
       await expect(page).toHaveURL(library ? /library\?status=have$/ : /history$/);
     }
+  } finally {
+    await pool.end();
+  }
+});
+
+test("switch shops without reassigning an unfinished cover and correct History independently", async ({ page, baseURL }, info) => {
+  const { pool, auth, register } = testAuth();
+  const email = randomUUID() + "@example.com";
+  const password = randomUUID();
+  const a = randomUUID();
+  const b = randomUUID();
+  const first = "First " + info.project.name;
+  const second = "Second " + info.project.name;
+  try {
+    await (await register(email, password))();
+    for (const [id, name] of [[a, first], [b, second]]) {
+      await pool.query(`insert into shops (id,slug,name,address,neighbourhood,city,country)
+        values ($1,$2,$3,'1 Road','West','Test','GR')`, [id, id, name]);
+    }
+    await page.route("**/api/settings", route => route.fulfill({
+      json: { preferredProvider: "openai", billingMode: "hosted" },
+    }));
+    await login(page, email, password, baseURL!, auth);
+    await expect(page.getByText("1 scan left today")).toBeVisible();
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    const branch = (name: string) => page.getByRole("dialog").getByRole("button", { name: new RegExp(name) });
+    async function checkShopControl(label: string) {
+      const control = button(label);
+      await expect(control).toHaveCSS("border-width", "0px 0px 1px");
+      const shop = await control.boundingBox();
+      const camera = await button("Take photo").boundingBox();
+      expect(camera!.y - shop!.y - shop!.height).toBeCloseTo(24);
+    }
+    await checkShopControl("Choose shop");
+    await button("Choose shop").press("Enter");
+    await branch(first).click();
+    await expect(button("Digging at " + first)).toBeVisible();
+    await checkShopControl("Digging at " + first);
+    const buffer = await sharp({ create: { width: 48, height: 48, channels: 3, background: "blue" } }).png().toBuffer();
+    await page.getByLabel("Gallery image").setInputFiles({ name: "cover.png", mimeType: "image/png", buffer });
+    await expect(page.getByText(/Saved on this device until/)).toBeVisible();
+    await page.reload();
+    await button("Digging at " + first).click();
+    await branch(second).click();
+    const draft = page.getByRole("region", { name: "Unfinished scan" });
+    await expect(draft).toContainText(first);
+    await page.route("**/api/scans", async route => {
+      const body = route.request().postDataBuffer()!;
+      expect(body.includes(a)).toBe(true);
+      expect(body.includes(b)).toBe(false);
+      await route.fulfill({ status: 400, json: { error: { code: "INVALID_SHOP", message: "Unavailable", retryable: false } } });
+    });
+    await draft.getByRole("button", { name: "Scan cover" }).click();
+    await button("Change cover shop").click();
+    await button("Use no shop").click();
+    await expect(page.getByText("No shop", { exact: true })).toBeVisible();
+    await button("Discard cover").click();
+    await expect(button("Digging at " + second)).toBeVisible();
+
+    await pool.query(`with album as (
+      insert into albums (musicbrainz_release_group_id,title,artist_credit,metadata,provenance,fetched_at)
+      values (gen_random_uuid(),'Test album','Test artist','{}','{}',now()) returning id
+    ) insert into scans (user_id,album_id,status,scanned_at,idempotency_key)
+      select u.id,album.id,'completed',now(),gen_random_uuid() from "user" u,album where email=$1`, [email]);
+    await page.goto("/history");
+    await button("Edit shop").click();
+    await branch(first).click();
+    await expect(page.getByText(first + " · West")).toBeVisible();
+    await page.goto("/home");
+    await button("Digging at " + second).click();
+    await expect(branch(first)).toContainText("Last scan");
+    await page.keyboard.press("Escape");
+    await button("End").click();
+    await page.reload();
+    await expect(button("Choose shop")).toBeVisible();
+    await page.goto("/history");
+    await button("Edit shop").click();
+    await button("Remove shop").click();
+    await expect(page.getByText(first + " · West")).toHaveCount(0);
+  } finally {
+    await pool.end();
+  }
+});
+
+test("Discover opens a branch, restores Want from an album and starts a shop session", async ({ page, baseURL }, info) => {
+  const { pool, auth, register } = testAuth();
+  const email = randomUUID() + "@example.com";
+  const password = randomUUID();
+  const id = randomUUID();
+  const name = "Records " + info.project.name;
+  const group = randomUUID();
+  const album = randomUUID();
+  try {
+    await (await register(email, password))();
+    await pool.query(`insert into shops (id,slug,name,address,neighbourhood,city,country)
+      values ($1,$2,$3,'1 Road','North','City','GR')`, [id, id, name]);
+    await pool.query(`insert into albums (id,musicbrainz_release_group_id,title,artist_credit,metadata,provenance,fetched_at)
+      values ($1,$2,'Night Sky','Blue Moon','{}',$3,now())`, [album, group,
+      { source: "musicbrainz", entity: "release-group", url: "https://musicbrainz.org/release-group/" + group }]);
+    await pool.query(`insert into scans (user_id,album_id,status,scanned_at,idempotency_key,shop_id)
+      select id,$1,'completed',now()-n*interval '1 day',gen_random_uuid(),$2
+      from "user", generate_series(0,1) n where email=$3`, [album, id, email]);
+    await pool.query(`insert into library_items (user_id,album_id,status)
+      select id,$1,'want' from "user" where email=$2`, [album, email]);
+    await login(page, email, password, baseURL!, auth);
+    const path = "/api/shops/" + id + "/scans";
+    expect((await page.request.get(path + "?status=have")).status()).toBe(400);
+    expect((await page.request.get(path + "?userId=other")).status()).toBe(400);
+    const discover = page.getByRole("link", { name: "Discover", exact: true });
+    await discover.click();
+    await expect(page.getByRole("heading", { name: "Record shops" })).toBeVisible();
+    const row = page.getByRole("listitem").filter({ hasText: name });
+    await expect(row).toContainText("2 discoveries · 1 wanted");
+    await row.getByRole("link").click();
+    const scans = page.getByRole("link", { name: /Night Sky/ });
+    await expect(scans).toHaveCount(2);
+    await expect(discover).toHaveAttribute("aria-current", "page");
+    await page.getByRole("button", { name: "Want", exact: true }).click();
+    await expect(scans).toHaveCount(1);
+    await scans.click();
+    await expect(page.getByRole("heading", { name: "Discovered at" })).toBeVisible();
+    await expect(page.getByRole("link", { name: name + " · North" })).toHaveCount(1);
+    await page.getByRole("link", { name: "Back to " + name }).click();
+    await expect(scans).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "Want", exact: true })).toHaveAttribute("aria-pressed", "true");
+    const start = page.getByRole("button", { name: "Start digging" });
+    await start.click();
+    const active = page.getByRole("button", { name: "Digging at " + name });
+    await expect(active).toBeVisible();
+    await page.getByRole("button", { name: "End", exact: true }).click();
+    await discover.click();
+    await expect(page.getByRole("heading", { name: "Record shops" })).toBeVisible();
+    await row.getByRole("button", { name: "Start digging" }).click();
+    await expect(active).toBeVisible();
+    await page.reload();
+    await expect(active).toBeVisible();
   } finally {
     await pool.end();
   }

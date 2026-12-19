@@ -28,9 +28,11 @@ export function libraryQuery(
   recent: boolean,
   status?: LibraryStatus,
   initialBatches = 1,
+  shopId?: string,
 ) {
   return infiniteQueryOptions({
-    queryKey: ["library", collection, query, recent, status, initialBatches],
+    queryKey: shopId ? ["shops", "history", shopId, status, initialBatches]
+      : ["library", collection, query, recent, status, initialBatches],
     initialPageParam: null as string | null,
     queryFn: async ({ pageParam, signal }) => {
       const params = new URLSearchParams();
@@ -47,7 +49,8 @@ export function libraryQuery(
         if (limit === batchSize) params.delete("limit");
         else params.set("limit", String(limit));
         if (cursor) params.set("cursor", cursor);
-        const page = await request("/api/" + collection + "?" + params, discoveryPage, { signal });
+        const path = shopId ? "/api/shops/" + shopId + "/scans" : "/api/" + collection;
+        const page = await request(path + "?" + params, discoveryPage, { signal });
         total ??= page.total;
         params.delete("total");
         items.push(...page.items);
@@ -74,6 +77,7 @@ export async function invalidateLibrary(
 ) {
   await Promise.all([
     client.invalidateQueries({ queryKey: ["library", collection] }),
+    client.invalidateQueries({ queryKey: ["shops"] }),
     client.invalidateQueries({ queryKey: ["related"] }),
   ]);
 }

@@ -1,3 +1,4 @@
+import { registerShop } from "../../scripts/register-shop.mjs";
 import { creditScenarios } from "./credit-scenarios";
 import { relatedScenarios } from "./related-scenarios";
 import { discoveryScenarios } from "./discovery-scenarios";
@@ -64,9 +65,24 @@ beforeAll(async () => {
 });
 afterAll(() => pool.end());
 
-test("upgrade and repeat migration preserve identity and produce eighteen tables", async () => {
+test("operator registration is repeatable and rejects conflicting branches", async () => {
+  const client = await pool.connect();
+  const shop = { slug: "demo", name: "Demo", address: "123 Road", city: "City", country: "GR", neighbourhood: "Centre" };
+  try {
+    const first = await registerShop(client, shop);
+    expect(first.created).toBe(true);
+    expect(await registerShop(client, shop)).toEqual({ id: first.id, created: false });
+    await expect(registerShop(client, { ...shop, slug: "alias", address: "123 ROAD" })).rejects.toThrow("Conflicting");
+    await expect(registerShop(client, { ...shop, address: "Other" })).rejects.toThrow("Conflicting");
+    await expect(registerShop(client, { ...shop, name: " " })).rejects.toThrow();
+  } finally {
+    client.release();
+  }
+});
+
+test("upgrade and repeat migration preserve identity and produce nineteen tables", async () => {
   const tables = await pool.query("select tablename from pg_tables where schemaname='public'");
-  expect(tables.rows).toHaveLength(18);
+  expect(tables.rows).toHaveLength(19);
   const [item] = await db.select().from(libraryItems).where(eq(libraryItems.id, legacyId));
   expect(item).toMatchObject({ userId: "fixture", status: "want", savedAt: new Date("2026-01-01T00:00:00Z") });
   const duplicate = await pool.query(`insert into bookmarks (user_id,album_id)

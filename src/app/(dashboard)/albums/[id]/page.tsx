@@ -1,3 +1,4 @@
+import { DiscoveredAt } from "@/features/shops/directory";
 import { AlbumCredits } from "@/features/discovery/album-credits";
 import { creditFlags } from "@/server/services/credits";
 import { creditRepository } from "@/server/repositories/credits";
@@ -176,6 +177,7 @@ export default async function AlbumDetails({
           ))}
         </section>
       </div>
+      {album.hasScan && <DiscoveredAt albumId={album.id} />}
       {credits && <AlbumCredits key={album.id} albumId={album.id} initial={{
         details: flags.display ? credits.details : null,
         stale: credits.stale, refresh: flags.fetch && credits.refresh,

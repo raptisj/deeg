@@ -29,6 +29,8 @@ import { PhotoPicker, ScanOptions } from "./scan-options";
 import { choices, scanView, type ScanChoice, type ScanView } from "@/lib/scans";
 import type { Candidate } from "@/lib/metadata";
 import { clearPhoto, lifetime, restorePhoto, savePhoto, type Photo } from "./draft";
+import { useActiveShop } from "../shops/active-shop";
+import { ShopControl, ShopPicker } from "../shops/picker";
 import { compress } from "./compress";
 
 const primary = "inline-flex items-center justify-center gap-2";
@@ -53,6 +55,8 @@ function requestMessage(error: unknown) {
 }
 
 export function Scanner({ owner, sleeve, children, limits }: Props) {
+  const { beginCover } = useActiveShop();
+  const [coverShop, setCoverShop] = useState<Photo["shop"]>(null);
   const camera = useRef<HTMLInputElement>(null);
   const gallery = useRef<HTMLInputElement>(null);
   const photo = useRef<Photo | null>(null);
@@ -107,6 +111,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
       void restorePhoto(owner, maxBytes).then(stored => {
         if (!active || !stored || controller.current || photo.current) return;
         photo.current = stored;
+        setCoverShop(stored.shop);
         setPreview(URL.createObjectURL(stored.blob));
         setSavedUntil(stored.expires);
         setScan(stored.scan ?? null);
@@ -173,6 +178,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
 
   async function remember(current: Photo, initial = false) {
     photo.current = current;
+    setCoverShop(current.shop);
     const saved = await savePhoto(current, initial);
     if (photo.current === current) setSavedUntil(saved ? current.expires : null);
   }
@@ -210,11 +216,12 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
     event.target.value = "";
     if (!file || !limits) return;
     reset();
+    const shop = beginCover();
     await run("Preparing cover…", async (signal) => {
       try {
         const blob = await compress(file, limits.edge, limits.bytes);
         if (signal.aborted) return;
-        await remember({ owner, blob, key: crypto.randomUUID(), expires: Date.now() + lifetime }, true);
+        await remember({ owner, shop, blob, key: crypto.randomUUID(), expires: Date.now() + lifetime }, true);
         if (!signal.aborted) setPreview(URL.createObjectURL(blob));
       } catch {
         if (!signal.aborted)
@@ -255,6 +262,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
             throw new ApiError("INVALID_IMAGE", "Select the cover again.");
           const form = new FormData();
           form.append("image", photo.current.blob, "cover.jpg");
+          if (action === "scan" && photo.current.shop) form.append("shopId", photo.current.shop.id);
           options.body = form;
           headers.set("Idempotency-Key", photo.current.key);
         }
@@ -360,8 +368,10 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
   const expiry = savedUntil && new Date(savedUntil).toLocaleString(undefined, {
     dateStyle: "short", timeStyle: "short",
   });
+  const attribution = coverShop ? coverShop.name + " · " + coverShop.neighbourhood : "No shop";
   const controls = (
     <div className="mt-6 max-w-lg space-y-4">
+      {limits && !preview && (!scan || retake) && <ShopControl />}
       {!limits ? (
         <p>Cover scanning is unavailable until image limits are configured.</p>
       ) : (
@@ -425,6 +435,15 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
           height={112}
           className="mx-auto size-28 rounded-lg bg-card object-contain shadow-md md:mx-0"
         />
+      )}
+      {preview && <p className="text-sm font-semibold">{attribution}</p>}
+      {preview && mutation.error instanceof ApiError && mutation.error.code === "INVALID_SHOP" && (
+        <ShopPicker mode="cover" label="Change cover shop" current={coverShop} disabled={busy}
+          onSelect={shop => {
+            if (photo.current) void remember({ ...photo.current, shop });
+            mutation.reset();
+            setNotice("");
+          }} />
       )}
       {preview && !scan && (
         <ScanOptions
@@ -574,6 +593,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
             />
             <div className="min-w-36 flex-1">
               <h2 className="text-base font-bold">Unfinished scan</h2>
+              <p className="text-sm font-semibold">{attribution}</p>
               <p className="text-sm text-muted-foreground">Saved on this device until {expiry}.</p>
               {attempt?.retry === "image" && (
                 <p className="text-sm">Retrying recognition may incur charges.</p>

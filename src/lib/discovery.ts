@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { shopLabel } from "./shops";
 import { date, text } from "./metadata";
 
 export type Collection = "scans" | "library";
@@ -13,6 +14,7 @@ export const albumArtworkResponse = z.strictObject({ artworkUrl });
 export const discoveryItem = z.strictObject({
   id: z.uuid(), albumId: z.uuid(), title: text, artist: text,
   status: libraryStatus.optional(),
+  shop: shopLabel.nullish(),
   artworkUrl,
   firstReleaseDate: date.nullable(), timestamp: z.iso.datetime(),
 });

@@ -56,3 +56,15 @@ All three switches default to false. Apply reviewed migration 0008 before enabli
 3. `MUSICBRAINZ_CONNECTIONS=true` with display enabled allows additional credit and composition matches without AI insights. Keep this experimental option off until the [evaluation](plans/musicbrainz_enrichment.md#5-acceptance-and-rollout) supports changing membership.
 
 To roll back, disable connections to preserve the original ranking, disable display to hide credits and disable fetching to stop new calls. No data removal is needed.
+
+## Register a record shop
+
+**Local** — After local migrations, run `pnpm shop:register` once per branch. It uses the Compose password and targets only `deeg` on 127.0.0.1 port 5433. No shops are installed by default.
+
+Review the displayed registry, including inactive entries, for alternate names and address spellings. Enter a permanent lowercase slug with hyphens, branch name, full street address, neighbourhood, city and country. Include the unit number for shared buildings. Confirm with **y** to save. The command returns the existing UUID on an exact repeat and rejects conflicting slugs or matching addresses in the same city and country. It never overwrites or reactivates a branch.
+
+**Production** — Apply migration `0009_record_shops` through the [reviewed production migration workflow](guides/database-migrations.md#manual-production-execution) before releasing the application. Registration is independent of deployment. An empty registry works.
+
+1. Use the existing [macOS operator setup](guides/database-migrations.md#production-setup-on-macos) and [temporary network access](guides/database-migrations.md#manual-network-access). The command uses the pinned CA and the migration role’s Keychain entry. It ignores local database credentials.
+2. Run `pnpm shop:register:prod` in an interactive terminal. Check the displayed production host, database and role. Inspect the existing branches and enter the reviewed details. Local entries never sync to production.
+3. At the final prompt type `register <slug>` with the exact slug displayed. Any other response cancels. Check Discover after saving. Remove temporary network access as described in the migration guide.

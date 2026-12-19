@@ -1,33 +1,44 @@
 import "server-only";
-import { and, count, desc, eq, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import { aiUsage, albums, libraryItems, scans } from "../../db/schema/app";
+import { aiUsage, albums, libraryItems, scans, shops } from "../../db/schema/app";
 import { discoveryPage, type Collection, type DiscoveryQuery, type LibraryStatus } from "../../lib/discovery";
 import { AIError } from "../ai/errors";
+import { shopFields } from "./shops";
 import { ownedBy } from "./ownership";
 
 export function discoveryRepository(db: NodePgDatabase, owner: { id: string }) {
   const scope = ownedBy(owner);
   return {
-    async list(collection: Collection, { limit, cursor, q, status, total }: DiscoveryQuery) {
+    async list(collection: Collection, { limit, cursor, q, status, total }: DiscoveryQuery, shopId?: string) {
       const history = collection === "scans";
       const table = history ? scans : libraryItems;
       const time = history ? scans.scannedAt : libraryItems.savedAt;
       // Preserve PostgreSQL microseconds so a page boundary cannot skip a save.
       const timestamp = sql<string>`to_char(${time} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+      // Choose one scan per wanted album before applying the outer page cursor.
+      const latestWanted = shopId && status === "want"
+        ? db.selectDistinctOn([scans.albumId], { id: scans.id }).from(scans)
+          .innerJoin(libraryItems, and(scope.library, eq(libraryItems.albumId, scans.albumId), eq(libraryItems.status, "want")))
+          .where(and(scope.scans, eq(scans.shopId, shopId), eq(scans.status, "completed")))
+          .orderBy(scans.albumId, desc(scans.scannedAt), desc(scans.id))
+        : undefined;
       const matches = and(
+        shopId ? eq(scans.shopId, shopId) : undefined,
+        latestWanted ? inArray(scans.id, latestWanted) : undefined,
         scope[collection], history ? eq(scans.status, "completed") : undefined,
         !history && status ? eq(libraryItems.status, status) : undefined,
         q ? sql`strpos(lower(${albums.artistCredit} || ' ' || ${albums.title}), lower(${q})) > 0` : undefined,
       );
-      const rows = await db.select({
+      const selection = db.select({
         id: table.id, albumId: albums.id, title: albums.title, artist: albums.artistCredit,
         artworkUrl: process.env.COVER_ART_ENABLED === "true"
           ? sql<string | null>`case when ${albums.artworkStatus} = 'available' then ${albums.artworkUrl} end`
           : sql<null>`null`,
-        ...(!history && { status: libraryItems.status }),
+        ...(history ? { shop: shopFields } : { status: libraryItems.status }),
         firstReleaseDate: albums.firstReleaseDate, timestamp,
-      }).from(table).innerJoin(albums, eq(table.albumId, albums.id)).where(and(
+      }).from(table).innerJoin(albums, eq(table.albumId, albums.id));
+      const rows = await (history ? selection.leftJoin(shops, eq(scans.shopId, shops.id)) : selection).where(and(
         matches,
         cursor ? sql`(${time}, ${table.id}) < (${cursor[0]}::timestamptz, ${cursor[1]}::uuid)` : undefined,
       )).orderBy(desc(time), desc(table.id)).limit(limit + 1);

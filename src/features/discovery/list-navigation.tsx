@@ -27,13 +27,13 @@ export function ListNavigation({ children }: { children: ReactNode }) {
   return <OriginContext.Provider value={{ origin, remember }}>{children}</OriginContext.Provider>;
 }
 
-export function useAlbumOrigin() {
+export function useAlbumOrigin(shopName?: string) {
   const navigation = useContext(OriginContext);
   return (album: string) => {
     savePosition();
     navigation?.remember({
       album, href: location.pathname + location.search,
-      label: location.pathname === "/history" ? "History" : "Library",
+      label: shopName ?? (location.pathname === "/history" ? "History" : "Library"),
     });
   };
 }
@@ -54,7 +54,7 @@ export function AlbumBack() {
       >
         <ArrowLeft aria-hidden />
       </Link>
-      <span className="text-xl font-bold md:invisible">{label}</span>
+      <span className="max-w-[48vw] truncate text-xl font-bold md:invisible">{label}</span>
     </>
   );
 }

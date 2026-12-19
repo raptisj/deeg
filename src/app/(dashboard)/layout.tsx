@@ -1,3 +1,4 @@
+import { ActiveShop } from "@/features/shops/active-shop";
 import { ToastProvider } from "@/components/ui/toast";
 import { ByokVisibility } from "@/features/settings/byok-visibility";
 import { DashboardQueries } from "@/components/dashboard-queries";
@@ -24,7 +25,9 @@ export default async function Dashboard({
         <DashboardQueries key={owner.id}>
           <ToastProvider>
             <ByokVisibility show={process.env.SHOW_BYOK === "true"}>
-              <ListNavigation>{children}</ListNavigation>
+              <ActiveShop owner={owner.id}>
+                <ListNavigation>{children}</ListNavigation>
+              </ActiveShop>
             </ByokVisibility>
           </ToastProvider>
         </DashboardQueries>

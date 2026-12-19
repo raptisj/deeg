@@ -22,3 +22,7 @@
 
 - Render external content as text and restrict outbound links and requests to approved HTTPS hosts.
 - Clear private data on sign-out. Cache only the explicitly marked public `/offline.html` page. Never serve it for API calls, uploads or sign-in callbacks.
+
+## Shop privacy
+
+The registry is shared among signed-in users. Registration is an operator command with no browser write endpoint. Shop recency, counts, Want results and album associations use only the authenticated account’s completed scans and Library status. Keep shop identifiers out of provider requests. Clearing a scan association preserves the scan. Ending an active selection leaves earlier associations intact.

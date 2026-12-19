@@ -1,4 +1,6 @@
 import "server-only";
+import { shopRepository } from "../repositories/shops";
+import { editShop } from "../../lib/shops";
 import { z } from "zod";
 import { getDb } from "../../db";
 import { parseDiscoveryQuery, saveLibraryItem, savedLibraryItem, updateLibraryItem, type Collection } from "../../lib/discovery";
@@ -54,5 +56,39 @@ export function removeDiscovery(request: Request, collection: Collection, rawId:
     const repo = discoveryRepository(getDb(), owner);
     if (collection === "library") return repo.removeLibraryItem(id);
     return repo.removeScan(id);
+  });
+}
+
+export function listShops(request: Request) {
+  return accountRoute(request, owner => {
+    if (new URL(request.url).search) throw new AIError("INVALID_INPUT");
+    return shopRepository(getDb(), owner).list();
+  });
+}
+
+export function changeScanShop(request: Request, rawId: string) {
+  return accountRoute(request, async (owner, input) => {
+    const id = z.uuid().safeParse(rawId).data;
+    const data = editShop.safeParse(input).data;
+    if (!id || !data || new URL(request.url).search) throw new AIError("INVALID_INPUT");
+    await shopRepository(getDb(), owner).edit(id, data.shopId);
+    return data;
+  });
+}
+
+export function listShopScans(request: Request, rawId: string) {
+  return accountRoute(request, owner => {
+    const id = z.uuid().safeParse(rawId).data;
+    const query = parseDiscoveryQuery(new URL(request.url).searchParams);
+    if (!id || !query || query.status === "have" || query.q) throw new AIError("INVALID_INPUT");
+    return discoveryRepository(getDb(), owner).list("scans", query, id);
+  });
+}
+
+export function listAlbumShops(request: Request, rawId: string) {
+  return accountRoute(request, owner => {
+    const id = z.uuid().safeParse(rawId).data;
+    if (!id || new URL(request.url).search) throw new AIError("INVALID_INPUT");
+    return shopRepository(getDb(), owner).forAlbum(id);
   });
 }

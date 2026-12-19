@@ -1,0 +1,55 @@
+import "server-only";
+import { and, asc, count, countDistinct, desc, eq, max, sql } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { libraryItems, scans, shops } from "../../db/schema/app";
+import { albumShops, shopList } from "../../lib/shops";
+import { AIError } from "../ai/errors";
+import { ownedBy } from "./ownership";
+
+export const shopFields = {
+  id: shops.id, name: shops.name, neighbourhood: shops.neighbourhood,
+  city: shops.city, address: shops.address,
+};
+
+// Lock through the assignment so a concurrent closure cannot slip between check and write.
+export async function activeShop(tx: NodePgDatabase, id: string) {
+  const [shop] = await tx.select({ id: shops.id }).from(shops)
+    .where(and(eq(shops.id, id), eq(shops.active, true))).for("share");
+  return !!shop;
+}
+
+export function shopRepository(db: NodePgDatabase, owner: { id: string }) {
+  const scope = ownedBy(owner);
+  return {
+    async list() {
+      const latest = max(scans.scannedAt);
+      const rows = await db.select({
+        ...shopFields, slug: shops.slug, latest,
+        discoveries: count(scans.id), wanted: countDistinct(libraryItems.albumId),
+      }).from(shops)
+        .leftJoin(scans, and(eq(scans.shopId, shops.id), scope.scans, eq(scans.status, "completed")))
+        .leftJoin(libraryItems, and(scope.library, eq(libraryItems.albumId, scans.albumId), eq(libraryItems.status, "want")))
+        .where(eq(shops.active, true)).groupBy(shops.id)
+        .orderBy(sql`${latest} desc nulls last`, asc(shops.name), asc(shops.address));
+      return shopList.parse(rows.map(({ latest, ...shop }) => ({
+        ...shop, lastScan: latest?.toISOString() ?? null,
+      })));
+    },
+    async forAlbum(albumId: string) {
+      const latest = max(scans.scannedAt);
+      const rows = await db.select({ ...shopFields, slug: shops.slug, active: shops.active, latest })
+        .from(scans).innerJoin(shops, eq(scans.shopId, shops.id))
+        .where(and(scope.scans, eq(scans.status, "completed"), eq(scans.albumId, albumId)))
+        .groupBy(shops.id).orderBy(desc(latest), asc(shops.name));
+      return albumShops.parse(rows.map(({ latest, ...shop }) => ({ ...shop, lastScan: latest?.toISOString() })));
+    },
+    async edit(id: string, shopId: string | null) {
+      await db.transaction(async tx => {
+        if (shopId && !await activeShop(tx, shopId)) throw new AIError("INVALID_INPUT");
+        const updated = await tx.update(scans).set({ shopId })
+          .where(and(scope.record(scans, id), eq(scans.status, "completed")));
+        if (!updated.rowCount) throw new AIError("NOT_FOUND");
+      });
+    },
+  };
+}

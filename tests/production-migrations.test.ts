@@ -192,3 +192,28 @@ test("production psql never falls back when Keychain access fails", async () => 
   expect(mocks.spawnSync).not.toHaveBeenCalled();
   expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain("fixture-secret");
 });
+
+test.each(["y", "register another", "register test-shop"])("production shop confirmation requires the exact slug (%s)", async answer => {
+  const { runRegistration } = await import("../scripts/register-shop.mjs");
+  const release = vi.fn();
+  const query = vi.fn().mockResolvedValueOnce({ rows: [{ db: "deeg", role: "deeg_migrator" }] })
+    .mockResolvedValue({ rows: [] });
+  vi.spyOn(pg.Pool.prototype, "connect").mockImplementation(vi.fn().mockResolvedValue({ query, release }));
+  vi.spyOn(pg.Pool.prototype, "end").mockImplementation(vi.fn());
+  for (const value of ["test-shop", "Test", "1 Street", "West", "City", "GR", answer]) {
+    mocks.answer.mockResolvedValueOnce(value);
+  }
+  await runRegistration(["--production"]);
+  expect(query.mock.calls.some(([sql]) => sql.startsWith("INSERT INTO public.shops"))).toBe(answer === "register test-shop");
+  expect(release).toHaveBeenCalledOnce();
+});
+
+test("production registration rejects an unexpected database role before listing or writing", async () => {
+  const { runRegistration } = await import("../scripts/register-shop.mjs");
+  const query = vi.fn().mockResolvedValue({ rows: [{ db: "deeg", role: "deeg_app" }] });
+  vi.spyOn(pg.Pool.prototype, "connect").mockImplementation(vi.fn().mockResolvedValue({ query, release: vi.fn() }));
+  vi.spyOn(pg.Pool.prototype, "end").mockImplementation(vi.fn());
+  await expect(runRegistration(["--production"])).rejects.toThrow();
+  expect(query).toHaveBeenCalledOnce();
+  expect(mocks.answer).not.toHaveBeenCalled();
+});

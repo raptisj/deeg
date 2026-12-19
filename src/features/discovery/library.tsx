@@ -1,5 +1,6 @@
 "use client";
 
+import { EditScanShop } from "../shops/picker";
 import { useToast } from "@/components/ui/toast";
 import { Button, LoadingButton } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -219,17 +220,20 @@ function Results({
       );
     }
     return (
-      <LoadingButton
-        loading={removing}
-        variant="outline"
-        size="sm"
-        disabled={busy}
-        className={button}
-        aria-label={"Delete scan of " + item.title}
-        onClick={() => setConfirm(item.id)}
-      >
-        Delete scan
-      </LoadingButton>
+      <div className="flex flex-wrap gap-2">
+        <EditScanShop id={item.id} shop={item.shop} />
+        <LoadingButton
+          loading={removing}
+          variant="outline"
+          size="sm"
+          disabled={busy}
+          className={button}
+          aria-label={"Delete scan of " + item.title}
+          onClick={() => setConfirm(item.id)}
+        >
+          Delete scan
+        </LoadingButton>
+      </div>
     );
   }
 
@@ -274,6 +278,7 @@ function Results({
                     {history ? "Scanned" : "Saved"}{" "}
                     {formatLibraryTime(new Date(item.timestamp), now)}
                   </time>
+                  {item.shop && <p className="text-sm font-medium">{item.shop.name} · {item.shop.neighbourhood}</p>}
                 </div>
                 {recent && (
                   <ArrowUpRight

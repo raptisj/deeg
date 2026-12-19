@@ -121,7 +121,7 @@ Expect `deeg_app` with flags `f, f, t, f`. Check that every expected application
 
 ## Production setup on macOS
 
-Only operators who run production migrations need this setup. Use a trusted checkout. The production commands ignore DATABASE_URL, DATABASE_CA_CERT, MIGRATION_ALLOW_REMOTE and .env.local. They use the direct public host of the FRA1 cluster deeg-db, port 25060, database deeg and role deeg_migrator. App Platform continues to use deeg_app. Keep migration credentials out of the service, repository, chat and shell history.
+Operators running production migrations or [registering production shops](../SETUP.md#register-a-record-shop) use this setup. Use a trusted checkout. The production commands ignore DATABASE_URL, DATABASE_CA_CERT, MIGRATION_ALLOW_REMOTE and .env.local. They use the direct public host of the FRA1 cluster deeg-db, port 25060, database deeg and role deeg_migrator. App Platform continues to use deeg_app. Keep migration credentials out of the service, repository, chat and shell history.
 
 1. In DigitalOcean, verify the cluster, database and roles. See [manual network access](#manual-network-access) for the trusted source procedure. In **Overview → Connection Details** select Public network and the direct database. Download the CA certificate and copy only the hostname.
 2. On each new Mac, run the following in zsh. Skip this step if the files already exist and match the intended cluster.

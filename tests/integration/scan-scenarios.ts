@@ -5,7 +5,9 @@ import { expect, test, vi } from "vitest";
 import { user } from "../../src/db/schema/auth";
 import { aiService } from "../../src/server/services/ai";
 import { readAIConfig } from "../../src/server/ai/config";
-import { aiUsage, scans } from "../../src/db/schema/app";
+import { shopRepository } from "../../src/server/repositories/shops";
+import { discoveryRepository } from "../../src/server/repositories/discovery";
+import { aiUsage, scans, shops } from "../../src/db/schema/app";
 import { AIError } from "../../src/server/ai/errors";
 import { MetadataError } from "../../src/server/metadata/contracts";
 import { metadataRepository } from "../../src/server/repositories/metadata";
@@ -30,6 +32,81 @@ export function scanScenarios(db: NodePgDatabase) {
     const service = scanService(db, owner, { execute }, metadata, onCompleted);
     return { onCompleted, service, execute, search, lookup, match, owner, metadata };
   }
+
+  test("shop counts, Want pages and album locations follow private scans and current status", async () => {
+    const { owner, service } = await setup();
+    const other = (await setup()).owner;
+    const directory = shopRepository(db, owner);
+    const history = discoveryRepository(db, owner);
+    const a = randomUUID(), b = randomUUID();
+    await db.insert(shops).values([a,b].map(id => ({
+      id, slug: id, name: id, neighbourhood: "Centre", address: id, city: "City", country: "GR",
+    })));
+    const scan = async (id: string) => (await service.start(randomUUID(), image(), deadline(), undefined, id)).row;
+    const first = await scan(a);
+    const second = await scan(a);
+    const elsewhere = await scan(b);
+    const albumId = first.albumId!;
+    const saved = await history.save(albumId);
+    const find = async (id: string) => (await directory.list()).find(item => item.id === id);
+    expect(await find(a)).toMatchObject({ discoveries: 2, wanted: 1 });
+    expect(await find(b)).toMatchObject({ discoveries: 1, wanted: 1 });
+    expect(await directory.forAlbum(albumId)).toHaveLength(2);
+    expect(await shopRepository(db, other).forAlbum(albumId)).toEqual([]);
+    expect((await discoveryRepository(db, other).list("scans", { limit: 1 }, a)).items).toEqual([]);
+    const wanted = { limit: 1, status: "want", total: "1" } as const;
+    const all = await history.list("scans", { limit: 1, total: "1" }, a);
+    expect(all.total).toBe(2);
+    expect((await history.list("scans", wanted, a)).items[0].id).toBe(all.items[0].id);
+    const [stamp, id] = all.nextCursor!.split("~");
+    expect((await history.list("scans", { ...wanted, cursor: [stamp, id] }, a)).items).toEqual([]);
+    await history.updateStatus(saved.row.id, "have");
+    expect(await find(a)).toMatchObject({ wanted: 0 });
+    expect((await history.list("scans", wanted, b)).items).toEqual([]);
+    await history.updateStatus(saved.row.id, "want");
+    await directory.edit(elsewhere.id, null);
+    expect(await find(b)).toMatchObject({ lastScan: null, discoveries: 0, wanted: 0 });
+    expect(await directory.forAlbum(albumId)).toMatchObject([{ id: a }]);
+    await history.removeScan(first.id);
+    await history.removeScan(second.id);
+    expect(await directory.forAlbum(albumId)).toEqual([]);
+    expect((await history.list("library", { limit: 1 })).items[0].status).toBe("want");
+  });
+
+  test("shop attribution survives retries and closure, remains private and can be corrected", async () => {
+    const { service, owner, execute } = await setup();
+    const mine = shopRepository(db, owner);
+    const other = shopRepository(db, (await setup()).owner);
+    const [a, b] = [randomUUID(), randomUUID()];
+    await db.insert(shops).values([a,b].map(id => ({
+      id, slug: id, name: id, neighbourhood: "West", address: id, city: "City", country: "GR",
+    })));
+    const key = randomUUID();
+    await expect(service.start(key, image(), deadline(), undefined, randomUUID())).rejects.toMatchObject({ code: "INVALID_SHOP" });
+    expect(execute).not.toHaveBeenCalled();
+    execute.mockRejectedValueOnce(new AIError("TIMEOUT"));
+    const { row } = await service.start(key, image(), deadline(), undefined, a);
+    await expect(mine.edit(row.id, b)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect((await mine.list()).every(shop => !shop.lastScan)).toBe(true);
+    await service.retry(row.id, row.revision, deadline(), image());
+    expect((await mine.list())[0]).toMatchObject({ id: a, lastScan: expect.any(String) });
+    expect((await other.list()).every(shop => !shop.lastScan)).toBe(true);
+    await expect(other.edit(row.id, b)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await db.update(shops).set({ active: false }).where(eq(shops.id, a));
+    expect((await mine.list()).some(shop => shop.id === a)).toBe(false);
+    expect((await service.start(key, image(), deadline(), undefined, a)).created).toBe(false);
+    await expect(service.start(randomUUID(), image(), deadline(), undefined, a)).rejects.toMatchObject({ code: "INVALID_SHOP" });
+    expect(execute).toHaveBeenCalledTimes(2);
+    const history = () => discoveryRepository(db, owner).list("scans", { limit: 3 });
+    const [original] = (await history()).items;
+    expect(original.shop?.id).toBe(a);
+    await mine.edit(row.id, b);
+    await expect(mine.edit(row.id, a)).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    expect((await history()).items[0]).toMatchObject({ shop: { id: b }, timestamp: original.timestamp });
+    await mine.edit(row.id, null);
+    expect((await history()).items[0].shop).toBeNull();
+    expect((await mine.list()).every(shop => !shop.lastScan)).toBe(true);
+  });
 
   test("scan diagnostics distinguish empty searches, cover issues and failures without private data", async () => {
     const { service, execute, search } = await setup();

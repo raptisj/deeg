@@ -1,8 +1,8 @@
 # Record shops v0 — Private discovery in four or five shops
 
-**Status** — Proposed for review. No implementation or rollout is approved.
+**Status** — Both increments are implemented locally for all signed-in users. Real shop registration and field testing are pending.
 
-This personal trial comes before the acquisition pilot in [Record shop partnerships](PARTNERSHIPS.md). It tests whether choosing a shop once while digging makes it easier to find a record again. It requires one signed-in tester, four or five manually entered shops and no retailer participation.
+This personal trial comes before the acquisition pilot in [Record shop partnerships](PARTNERSHIPS.md). It tests whether choosing a shop once while digging makes it easier to find a record again. Start with four or five manually registered shops. No retailer participation is needed.
 
 **The key test** is a return visit. Can you walk into a shop, open deeg and quickly answer “Which records did I want here last time?”
 
@@ -14,8 +14,8 @@ This personal trial comes before the acquisition pilot in [Record shop partnersh
 | Identity | deeg maintains one shared entry per physical branch. Every selection resolves to its stable ID. |
 | Personal history | Associate each scan with zero or one shop. Derive recent shops from confirmed scans. |
 | Active selection | Remember the shop in this browser for this account until End, sign-out or two hours of inactivity. |
-| Access | Default off. Enable only for the designated test account through a server-side allowlist. |
-| Scope | Ship in two independently testable increments. Try scanning in a real shop before building the return experience. |
+| Access | All signed-in users share the registry. Only the owner can see or change their scan associations. |
+| Scope | Ship in two independently testable increments. Test both together after registering the initial branches. |
 
 ## 1. Scan in a shop
 
@@ -61,7 +61,7 @@ Count discoveries as confirmed scans and wanted albums as distinct albums curren
 
 deeg owns the registry. A listing carries no endorsement or partnership claim. Different branches of the same business receive different IDs. Renames retain the original ID and stable slug.
 
-- Add a repeatable, operator-run seed script for four or five branches. Review names, spelling variants and full addresses against the registry before adding a branch. Use fixed IDs and unique slugs. Re-running the seed must preserve existing references and fail on conflicting identities.
+- Register reviewed branches with the [operator commands](../SETUP.md#register-a-record-shop). Review names, spelling variants and full addresses against the registry before adding a branch. Assign stable IDs and unique slugs. Repeating registration must preserve existing references and fail on conflicting identities.
 - A unique slug prevents a repeated key from creating another row. It cannot detect the same branch entered under a different name. Manual review is the duplicate check at this scale.
 - Deactivate closed or mistaken listings instead of deleting referenced rows. Preserve historical labels and allow removal or correction. Exclude inactive entries from new selections and reject new assignments to them.
 
@@ -73,7 +73,7 @@ Follow the existing [architecture](../ARCHITECTURE.md), [API conventions](../API
 
 ### Increment 1 — Attribution and correction
 
-1. **Gate and migrate.** Check the authenticated account on the server for every pilot read and write. Generate and review an additive Drizzle migration for `shops` (UUID, unique slug, name, neighbourhood, address, city, country, active flag, creation time) and nullable `scans.shop_id` referencing it. Existing scans stay null. Seed only the reviewed branches.
+1. **Migrate and register.** Check the authenticated account on the server for every pilot read and write. Generate and review an additive Drizzle migration for `shops` (UUID, unique slug, name, neighbourhood, address, city, country, active flag, creation time) and nullable `scans.shop_id` referencing it. Existing scans stay null. Register only reviewed branches.
 2. **Read and write.** Add a shop list service for the picker. Accept an optional validated shop ID on initial multipart `POST /api/scans`. Persist it with the original attempt. Replays return the stored attempt. Retry and confirmation cannot override it. Add owner-scoped `PATCH /api/scans/:id` with `{shopId: UUID | null}` for completed scans only.
 3. **Handle failure.** Validate inputs with Zod, enforce exact Origin on writes and verify active membership in the registry server-side. Reject invalid new assignments before provider calls or quota reservation. Keep the draft and offer reselection or explicit submission without a shop. Existing attempts can finish if a branch later becomes inactive.
 4. **Wire up Home and History.** Add the picker, expiry, draft snapshot, labels and editing. Preserve the existing 24-hour photo expiry. Use account-scoped browser state for the selection. No persistent session table or visit log.
@@ -85,12 +85,12 @@ Follow the existing [architecture](../ARCHITECTURE.md), [API conventions](../API
 2. Build Discover, the shop page and album context. Reuse existing artwork, album links and empty states. Refresh affected queries after confirmation, correction, deletion and Library changes.
 3. Verify repeat visits on a phone. Update product, API, database, security and testing docs to describe only shipped behaviour.
 
-**Privacy and rollback** — Keep shop context out of shared album metadata, AI and MusicBrainz requests, public caches and logs. No GPS, guest access, retailer reporting or new analytics. Preserve quotas, billing choices and photo handling. Disabling the pilot hides its UI and private projections and blocks new assignments without dropping stored data or interrupting ordinary scans.
+**Privacy and rollback** — Keep shop context out of shared album metadata, AI and MusicBrainz requests, public caches and logs. No GPS, guest access, retailer reporting or new analytics. Preserve quotas, billing choices and photo handling. Roll back the application independently of the additive schema. Preserve historical associations.
 
 ## 5. Verification before enabling the pilot
 
 - **Vitest** — Selection, exact expiry boundary, switching, account changes, draft restoration and missing storage.
-- **Integration** — Fresh and upgraded databases, repeat seeding, identity conflicts, disabled access, foreign origins, cross-account reads and edits, inactive IDs, retries, duplicate submissions, counts and independent deletion.
+- **Integration** — Fresh and upgraded databases, repeat registration, identity conflicts, anonymous access, foreign origins, cross-account reads and edits, inactive IDs, retries, duplicate submissions, counts and independent deletion.
 - **Playwright** — Mobile and desktop two-tap paths, keyboard access, ordinary scanning, manual confirmation, correction, album return, Want changes and the two-shop example above. Mock external providers.
 - Run `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:integration`, `pnpm build` and `pnpm test:e2e`. Record results and blockers. Check camera, gallery and reopening on real phones separately.
 

@@ -4,6 +4,7 @@ import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { storeSelection } from "@/features/shops/session";
 import { clearPhoto } from "@/features/scanner/draft";
 import { authClient } from "@/lib/auth-client";
 
@@ -16,6 +17,7 @@ export function SignOut() {
       const result = await authClient.signOut();
       if (!result.error) {
         client.clear();
+        storeSelection(null);
         await clearPhoto();
         if ("BroadcastChannel" in window) {
           const channel = new BroadcastChannel("deeg-sign-out");

@@ -131,8 +131,8 @@ export function scanService(
   }
 
   return {
-    async start(key: string, image: ImageInput, deadline: number, choice?: ScanChoice) {
-      const { created, row } = await repo.create(key, deadline, choice);
+    async start(key: string, image: ImageInput, deadline: number, choice?: ScanChoice, shopId?: string) {
+      const { created, row } = await repo.create(key, deadline, choice, shopId);
       return { created, row: await (created ? identify(row, image, deadline) : recover(row)) };
     },
     async read(id: string) {

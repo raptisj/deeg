@@ -842,7 +842,7 @@ test.describe("verified account", () => {
       ).toBeVisible();
       await expect(link).toHaveAttribute("aria-current", "page");
       if (name === "Discover") {
-        await expect(page.getByText("Nothing to discover yet.")).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Record shops" })).toBeVisible();
         await expect(page.getByRole("button", { name: "Take photo" })).toHaveCount(0);
         const box = (await profile.boundingBox())!;
         expect(box.y).toBeLessThan(50);
@@ -909,6 +909,8 @@ test.describe("verified account", () => {
     await page.keyboard.press("Tab");
     await expect(page.getByText("Skip to content")).toBeFocused();
     await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Choose shop" })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(
       page.getByRole("button", { name: "Take photo" }),

@@ -1,0 +1,188 @@
+"use client";
+
+import { Dialog } from "radix-ui";
+import { Check, ChevronDown, Store } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
+import { jsonBody, request } from "@/lib/api";
+import { invalidateLibrary } from "@/lib/queries";
+import { branchLabel, editShop, shopList, type Shop } from "@/lib/shops";
+import { useActiveShop } from "./active-shop";
+
+type PickerProps = {
+  label: string;
+  current?: Shop | null;
+  mode: "session" | "history" | "cover";
+  disabled?: boolean;
+  onSelect: (shop: Shop | null) => void;
+};
+
+function Choices({ current, onSelect, mode }: PickerProps) {
+  const list = useQuery({
+    queryKey: ["shops"],
+    queryFn: ({ signal }) => request("/api/shops", shopList, { signal }),
+  });
+  const groups = [
+    {
+      title: "Recent shops",
+      items: list.data?.filter((item) => item.lastScan),
+    },
+    {
+      title: list.data?.some((item) => item.lastScan)
+        ? "Other shops"
+        : "Record shops",
+      items: list.data?.filter((item) => !item.lastScan),
+    },
+  ];
+  return (
+    <>
+      {list.isLoading && <p role="status">Loading shops…</p>}
+      {list.isError && (
+        <Button variant="link" onClick={() => list.refetch()}>
+          Couldn’t load shops. Retry
+        </Button>
+      )}
+      {!list.data?.length && list.isSuccess && (
+        <p>No shops listed yet. You can scan without a shop.</p>
+      )}
+      {groups.map(({ title, items }) =>
+        items?.length ? (
+          <section key={title}>
+            <h3 className="mb-1 text-sm font-semibold text-muted-foreground">
+              {title}
+            </h3>
+            {items.map(({ lastScan, ...shop }) => (
+              <Dialog.Close key={shop.id} asChild>
+                <Button
+                  size="auto"
+                  variant="plain"
+                  className="flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left hover:bg-muted"
+                  onClick={() => onSelect(branchLabel(shop))}
+                >
+                  <Store size={18} aria-hidden />
+                  <span className="min-w-0 flex-1 wrap-anywhere">
+                    <strong className="block">{shop.name}</strong>
+                    <span className="block text-sm text-muted-foreground">
+                      {shop.address} · {shop.neighbourhood}, {shop.city}
+                    </span>
+                    {lastScan && (
+                      <span className="text-sm">
+                        Last scan {new Date(lastScan).toLocaleDateString()}
+                      </span>
+                    )}
+                  </span>
+                  {current?.id === shop.id && (
+                    <Check aria-label="Selected" size={18} />
+                  )}
+                </Button>
+              </Dialog.Close>
+            ))}
+          </section>
+        ) : null,
+      )}
+      {current && mode !== "session" && (
+        <Dialog.Close asChild>
+          <Button variant="link" onClick={() => onSelect(null)}>
+            {mode === "history" ? "Remove shop" : "Use no shop"}
+          </Button>
+        </Dialog.Close>
+      )}
+    </>
+  );
+}
+
+export function ShopPicker(props: PickerProps) {
+  const session = props.mode === "session";
+  return (
+    <Dialog.Root>
+      <Dialog.Trigger asChild>
+        <Button
+          type="button"
+          disabled={props.disabled}
+          size="sm"
+          variant={session ? "plain" : "outline"}
+          className={
+            session
+              ? "inline-flex min-h-8 min-w-0 items-center gap-2 border-b border-current/50 px-1 py-0 text-left font-semibold hover:border-current"
+              : "inline-flex min-w-0 items-center gap-2 text-left hover:bg-white/40"
+          }
+        >
+          {session && <Store size={16} aria-hidden />}
+          <span className="wrap-anywhere">{props.label}</span>
+          {session && <ChevronDown size={16} aria-hidden />}
+        </Button>
+      </Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
+        <Dialog.Content className="fixed inset-x-0 bottom-0 z-50 grid max-h-[90dvh] gap-4 overflow-auto rounded-t-2xl bg-card p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-xl motion-safe:animate-[library-slide-up_240ms_ease-out] md:inset-auto md:top-1/2 md:left-1/2 md:w-md md:-translate-1/2 md:rounded-2xl md:motion-safe:animate-[library-dialog-in_180ms_ease-out]">
+          <div>
+            <Dialog.Title className="text-xl font-bold">
+              {session ? "Where are you digging?" : props.label}
+            </Dialog.Title>
+            <Dialog.Description className="mt-1 text-sm text-muted-foreground">
+              {session
+                ? "New scans will include this shop privately until you end, switch or take a two-hour break."
+                : "This changes only this scan. Your active shop stays the same."}
+            </Dialog.Description>
+          </div>
+          <Choices {...props} />
+          <Dialog.Close asChild>
+            <Button variant="outline">Cancel</Button>
+          </Dialog.Close>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+export function ShopControl() {
+  const { shop, choose } = useActiveShop();
+  return (
+    <div className="flex items-center justify-center gap-3 pb-2 md:justify-start">
+      <ShopPicker
+        mode="session"
+        label={shop ? "Digging at " + shop.name : "Choose shop"}
+        current={shop}
+        onSelect={choose}
+      />
+      {shop && (
+        <Button
+          variant="link"
+          size="auto"
+          className="py-2"
+          onClick={() => choose(null)}
+        >
+          End
+        </Button>
+      )}
+    </div>
+  );
+}
+
+export function EditScanShop({ id, shop }: { id: string; shop?: Shop | null }) {
+  const client = useQueryClient();
+  const toast = useToast();
+  const edit = useMutation({
+    mutationFn: (next: Shop | null) =>
+      request("/api/scans/" + id, editShop, {
+        method: "PATCH",
+        ...jsonBody({ shopId: next?.id ?? null }),
+      }),
+    onSuccess: () => {
+      toast("Scan updated.");
+      return invalidateLibrary(client, "scans");
+    },
+    onError: () =>
+      toast("Couldn’t update this scan. Choose a shop again.", "error"),
+  });
+  return (
+    <ShopPicker
+      mode="history"
+      label="Edit shop"
+      current={shop}
+      disabled={edit.isPending}
+      onSelect={edit.mutate}
+    />
+  );
+}

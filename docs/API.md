@@ -8,7 +8,7 @@ Responses include `X-Request-Id`. Errors return `{error: {code, message, retryab
 
 | Request | Contract |
 | --- | --- |
-| `POST /scans` | Send one multipart `image` and a UUID `Idempotency-Key`. Replaying the key returns the existing attempt. |
+| `POST /scans` | Send one multipart `image`, optionally one `shopId` UUID for an active branch, and a UUID `Idempotency-Key`. Replaying the key returns the existing attempt. |
 | `GET /scans/:id` | Read the attempt’s status, revision, candidates, album ID and retry instructions. |
 | `POST /scans/:id/confirm` | Send `{musicbrainzId}` for a suggested match. Include `query` for a manual search result. |
 | `POST /scans/:id/retry` | Set `Idempotency-Key` to the failed scan’s current `revision`. Send multipart `image` for an image retry or no body for metadata. |
@@ -30,6 +30,11 @@ Use internal album UUIDs for `:id`. Only search accepts query parameters.
 | `GET /tags` | Returns tag suggestions by category. |
 
 ## History and library
+
+- `GET /shops` lists active branches with the account’s latest confirmed scan time per branch (`lastScan`, null if unused). Recent branches come first. Each row includes a stable slug, confirmed scan count (`discoveries`) and distinct currently wanted album count (`wanted`). No query parameters.
+- `GET /shops/:id/scans` takes the branch UUID and accepts `limit`, `cursor`, `total=1` and optional `status=want`. Returns the same private page shape as History. Want selects the latest scan per wanted album at this branch before pagination.
+- `GET /albums/:id/shops` lists the account’s latest confirmed scan date per associated branch, including inactive branches. No query parameters. Returns an empty list without matching scans.
+- `GET /scans` includes the shop label or null on each History entry. `PATCH /scans/:id` takes and returns `{shopId: UUID | null}` for an owned completed scan. Retry and confirmation cannot reassign a shop. A new scan with an unavailable shop returns 400 `INVALID_SHOP` before recognition.
 
 - `GET /scans` and `GET /library` accept `q`, `limit` (1–100, default 20) and `cursor`. Pass `nextCursor` unchanged with the same search and filter until null. Each item includes `artworkUrl`, which is null when artwork is disabled or unavailable.
 - On the first request, send `total=1` for the total number of matching entries in the signed-in account. Cursor requests omit the count. The dashboard’s `page` URL parameter represents loaded batches of 20 and is used only by the browser.

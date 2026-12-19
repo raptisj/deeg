@@ -1,8 +1,10 @@
 import { z } from "zod";
+import { shopLabel } from "@/lib/shops";
 import { scanChoice, scanView } from "@/lib/scans";
 
 export const lifetime = 24 * 60 * 60 * 1000;
 const draft = z.object({
+  shop: shopLabel.nullish(),
   owner: z.string().min(1),
   key: z.uuid(),
   blob: z.instanceof(Blob).refine(b => b.type === "image/jpeg" && b.size > 0),

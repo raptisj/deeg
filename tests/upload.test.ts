@@ -53,3 +53,18 @@ test("enforces byte, pixel and streaming bounds without trusting request headers
 test("expired processing deadline fails before passing data to recognition", async () => {
   await expect(readImage(upload(await source().jpeg().toBuffer()), limits, 0)).rejects.toMatchObject({ status: 504 });
 });
+
+test("only new scans accept a single optional shop UUID", async () => {
+  const { readCover } = await import("../src/server/scanner/upload");
+  const valid = await source().jpeg().toBuffer();
+  const form = await upload(valid).formData();
+  const start = () => new Request("http://localhost", { method: "POST", body: form });
+  const id = crypto.randomUUID();
+  form.set("shopId", id);
+  expect((await readCover(start(), limits, deadline())).shopId).toBe(id);
+  await expect(readImage(start(), limits, deadline())).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  form.append("shopId", id);
+  await expect(readCover(start(), limits, deadline())).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  form.set("shopId", "bad");
+  await expect(readCover(start(), limits, deadline())).rejects.toMatchObject({ code: "INVALID_INPUT" });
+});

@@ -12,7 +12,8 @@ const items = [
 ];
 
 export function Navigation() {
-  const path = usePathname();
+  const current = usePathname();
+  const path = current.startsWith("/discover/") ? "/discover" : current;
   return (
     <header className="border-b">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-5 sm:px-10">

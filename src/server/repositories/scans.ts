@@ -15,6 +15,7 @@ import {
 import { identification } from "../ai/contracts";
 import { candidate } from "../metadata/contracts";
 import { ScanError } from "../scanner/errors";
+import { activeShop } from "./shops";
 import { ownedBy } from "./ownership";
 
 const progress = z.object({
@@ -71,27 +72,29 @@ export function scanRepository(db: NodePgDatabase, owner: { id: string }) {
       idempotencyKey: string,
       deadline: number,
       choice?: ScanChoice,
+      shopId?: string,
     ) {
-      const [created] = await db
+      const match = and(scope.scans, eq(scans.idempotencyKey, idempotencyKey));
+      const insert = (connection: NodePgDatabase) => connection
         .insert(scans)
         .values({
           userId,
+          shopId,
           idempotencyKey,
           status: "identifying",
           candidates: { revision: randomUUID(), deadline, choice },
         })
         .onConflictDoNothing({ target: [scans.userId, scans.idempotencyKey] })
         .returning();
+      const [created] = shopId ? await db.transaction(async tx => {
+        if (await activeShop(tx, shopId)) return insert(tx);
+        // Replays still resolve to their original attempt after a shop closes.
+        const [prior] = await tx.select({ id: scans.id }).from(scans).where(match);
+        if (!prior) throw new ScanError("INVALID_SHOP");
+        return [];
+      }) : await insert(db);
       if (created) return { created: true, row: unpack(created) };
-      const [existing] = await db
-        .select()
-        .from(scans)
-        .where(
-          and(
-            eq(scans.userId, userId),
-            eq(scans.idempotencyKey, idempotencyKey),
-          ),
-        );
+      const [existing] = await db.select().from(scans).where(match);
       if (!existing) throw new ScanError("CONFLICT");
       return { created: false, row: unpack(existing) };
     },

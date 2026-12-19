@@ -6,6 +6,7 @@ const errors = {
   UNAUTHORIZED: [401, "Sign in to scan a cover."],
   ORIGIN: [403, "Invalid request origin."],
   INVALID_INPUT: [400, "Check the scan request and try again."],
+  INVALID_SHOP: [400, "This shop is unavailable. Choose another or scan without a shop."],
   INVALID_IMAGE: [400, "Choose a valid, still JPEG, PNG or WebP image."],
   TOO_LARGE: [413, "This image exceeds the size or pixel limit."],
   NOT_FOUND: [404, "Scan not found."],
