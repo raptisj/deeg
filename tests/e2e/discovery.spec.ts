@@ -176,6 +176,9 @@ test("distinct sessions sync history and library while another account stays iso
     expect(await second.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     const selector = second.getByRole("button", { name: /Want · Change library/ });
     await expect(selector.locator(".lucide-chevron-down")).toBeVisible();
+    const albumLink = second.getByRole("link", { name: /Night Sky/ });
+    const albumBottom = await albumLink.evaluate(link => link.getBoundingClientRect().bottom);
+    expect(await selector.evaluate(button => button.getBoundingClientRect().top)).toBeGreaterThanOrEqual(albumBottom);
     await selector.click();
     const editLibrary = second.getByRole("dialog", { name: "Edit Library" });
     const wantOption = editLibrary.getByRole("button", { name: /Want Save for later/, pressed: true });
@@ -183,6 +186,9 @@ test("distinct sessions sync history and library while another account stays iso
     await editLibrary.getByRole("button", { name: "Cancel" }).click();
     await second.getByRole("button", { name: "Want", exact: true }).click();
     const move = second.getByRole("button", { name: /I have this · Night Sky/ });
+    await expect(move).toBeVisible();
+    expect(await move.evaluate(button => button.getBoundingClientRect().top))
+      .toBeGreaterThanOrEqual(await albumLink.evaluate(link => link.getBoundingClientRect().bottom));
     const notice = second.locator('[data-slot="toast"]');
     await second.route("**" + mark, route => route.fulfill({ status: 503, json: {} }), { times: 1 });
     await move.click();
@@ -201,7 +207,10 @@ test("distinct sessions sync history and library while another account stays iso
     await second.getByRole("button", { name: "Have", exact: true }).click();
     await expect(second.getByLabel("Artist or album")).toHaveValue("sky");
     const moreOptions = second.getByRole("button", { name: "More options for Night Sky" });
+    await second.setViewportSize({ width: 360, height: 740 });
     await expect(moreOptions).toBeVisible();
+    expect(await moreOptions.evaluate(button => button.getBoundingClientRect().left))
+      .toBeGreaterThanOrEqual(await albumLink.evaluate(link => link.getBoundingClientRect().right));
     await page.goto("/bookmarks");
     await expect(page).toHaveURL(/\/library$/);
     await page.getByRole("link", { name: /Night Sky/ }).click();

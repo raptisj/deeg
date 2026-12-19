@@ -275,7 +275,7 @@ function Results({
               <Link
                 href={"/albums/" + item.albumId}
                 onNavigate={recent ? undefined : () => rememberOrigin("/albums/" + item.albumId)}
-                className={"group " + album + (history ? "" : " basis-0")}
+                className={"group " + album + (status === "have" ? " basis-0" : "")}
               >
                 <AlbumThumbnail key={item.artworkUrl} url={item.artworkUrl} />
                 <div className="min-w-0 wrap-anywhere">
