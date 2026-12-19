@@ -12,6 +12,8 @@ import {
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { ApiError, jsonBody, request, UnexpectedResponse } from "@/lib/api";
 import { invalidateLibrary } from "@/lib/queries";
+import { albumArtworkResponse } from "@/lib/discovery";
+import { AlbumThumbnail } from "../discovery/album-thumbnail";
 import Link from "next/link";
 import Image from "next/image";
 import { Camera, ImagePlus } from "lucide-react";
@@ -58,6 +60,16 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
   const [attempt, setScan] = useState<ScanView | null>(null);
   const [restored, setRestored] = useState<"new" | "retry" | null>(null);
   const scan = restored ? null : attempt;
+  const artworkAlbumId = scan?.verified ? scan.albumId : null;
+  const artwork = useQuery({
+    queryKey: ["scan-album-artwork", owner, artworkAlbumId],
+    enabled: !!artworkAlbumId,
+    retry: false,
+    refetchOnWindowFocus: false,
+    queryFn: ({ signal }) =>
+      request(`/api/albums/${artworkAlbumId}/artwork`, albumArtworkResponse, { signal }),
+  });
+  const artworkUrl = artwork.data?.artworkUrl ?? null;
   const [progress, setProgress] = useState("");
   const [notice, setNotice] = useState("");
   const toast = useToast();
@@ -449,11 +461,18 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
       )}
       {scan?.verified && (
         <div role="status" className="rounded-xl bg-card p-4 text-left">
-          <h3 className="font-bold">Scan saved</h3>
-          <p className="break-words">
-            {scan.verified.title} · {scan.verified.artist}
-          </p>
-          <p className="text-sm">Verified with MusicBrainz</p>
+          <div className="flex items-center gap-3">
+            <div className="grid size-12 shrink-0 place-items-center">
+              <AlbumThumbnail key={artworkUrl} url={artworkUrl} />
+            </div>
+            <div className="min-w-0">
+              <h3 className="font-bold">Scan saved</h3>
+              <p className="wrap-anywhere">
+                {scan.verified.title} · {scan.verified.artist}
+              </p>
+              <p className="text-sm">Verified with MusicBrainz</p>
+            </div>
+          </div>
           {scan.albumId && (
             <Link
               className="mt-3 inline-block font-semibold underline"

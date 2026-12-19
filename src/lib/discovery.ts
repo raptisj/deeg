@@ -7,10 +7,12 @@ export type LibraryStatus = z.infer<typeof libraryStatus>;
 export const updateLibraryItem = z.strictObject({ status: libraryStatus });
 export const saveLibraryItem = updateLibraryItem.extend({ albumId: z.uuid() });
 export const savedLibraryItem = saveLibraryItem.extend({ id: z.uuid(), savedAt: z.iso.datetime(), updatedAt: z.iso.datetime() });
+const artworkUrl = z.templateLiteral(["https://coverartarchive.org/release-group/", z.uuid(), "/front-500"]).nullable();
+export const albumArtworkResponse = z.strictObject({ artworkUrl });
 export const discoveryItem = z.strictObject({
   id: z.uuid(), albumId: z.uuid(), title: text, artist: text,
   status: libraryStatus.optional(),
-  artworkUrl: z.templateLiteral(["https://coverartarchive.org/release-group/", z.uuid(), "/front-500"]).nullable(),
+  artworkUrl,
   firstReleaseDate: date.nullable(), timestamp: z.iso.datetime(),
 });
 export const batchSize = 20;

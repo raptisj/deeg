@@ -23,6 +23,7 @@ Use internal album UUIDs for `:id`. Only search accepts query parameters.
 | --- | --- |
 | `GET /albums/search` | Supply `q` or both `artist` and `title` (1–200 characters each). Returns [MusicBrainz candidates](../src/lib/metadata.ts). |
 | `GET /albums/:id` | Read verified facts, listening links, saved insights, `libraryItemId`, `libraryStatus` and `hasScan`. |
+| `GET /albums/:id/artwork` | Returns `{artworkUrl}` for an album available through a completed scan or Library item. Null when artwork is disabled or unavailable. |
 | `POST /albums/:id/insights` | Send `{}` with `Idempotency-Key: automatic` initially. Use a fresh UUID for a deliberate retry. Library-only access returns 409 `SCAN_REQUIRED`. |
 | `PATCH /albums/:id/insights` | Send `{revision, personal}` with the [complete edit](../src/lib/insights.ts) or `personal: null` to restore. Stale revisions return 409. |
 | `GET /albums/:id/related` | Returns `{items}` with categorized `sharedTags`, matching `decade` or null, `sameCredit` and activity dates. |

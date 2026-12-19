@@ -13,9 +13,9 @@ import { useSearchParams } from "next/navigation";
 import { BackToTop, changeView, useAlbumOrigin, useListPosition } from "./list-navigation";
 import { batchSize, libraryStatus, listPage, listSearch } from "@/lib/discovery";
 import { useState } from "react";
-import Image from "next/image";
+import { AlbumThumbnail } from "./album-thumbnail";
 import Link from "next/link";
-import { ArrowUpRight, Disc3, Search } from "lucide-react";
+import { ArrowUpRight, Search } from "lucide-react";
 import { removeEntry } from "@/lib/api";
 import { libraryQuery, invalidateLibrary } from "@/lib/queries";
 import type { Collection, DiscoveryPage, LibraryStatus } from "@/lib/discovery";
@@ -26,26 +26,6 @@ const button = "hover:bg-white disabled:opacity-50";
 
 const row = "flex flex-wrap items-center justify-between gap-3 p-4 sm:px-6";
 const album = "flex min-w-0 flex-[1_1_16rem] items-center gap-3";
-
-function AlbumThumbnail({ url }: { url: string | null }) {
-  const [failed, setFailed] = useState(false);
-  if (!url || failed) {
-    return <Disc3 aria-hidden className="size-10 shrink-0 rounded-full bg-accent p-2" />;
-  }
-  return (
-    <Image
-      unoptimized
-      src={url}
-      alt=""
-      width={48}
-      height={48}
-      loading="lazy"
-      referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
-      className="size-12 shrink-0 rounded-lg object-cover"
-    />
-  );
-}
 
 function AlbumSkeletons({ recent }: { recent: boolean }) {
   return [144, 192, 120].map((width) => (

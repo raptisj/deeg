@@ -669,6 +669,15 @@ test.describe("verified account", () => {
       title: "Test",
       firstReleaseDate: "1971",
     };
+    const albumId = randomUUID();
+    const coverUrl = "https://coverartarchive.org/release-group/" + item.musicbrainzId + "/front-500";
+    await page.route("**/api/albums/*/artwork", (route) =>
+      route.fulfill({ json: { artworkUrl: route.request().url().endsWith("/" + albumId + "/artwork") ? coverUrl : null } }),
+    );
+    await page.route(coverUrl, (route) => route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="50" height="50"/>',
+    }));
     await page.route("**/api/albums/search?*", (route) =>
       route.fulfill({ json: { candidates: [item] } }),
     );
@@ -682,7 +691,7 @@ test.describe("verified account", () => {
           ...result,
           status: "completed",
           verified: item,
-          albumId: randomUUID(),
+          albumId,
           error: null,
           retry: null,
         },
@@ -691,7 +700,12 @@ test.describe("verified account", () => {
     await page.getByLabel("Search by artist or album").fill("Test");
     await page.getByRole("button", { name: "Search", exact: true }).click();
     await page.getByRole("button", { name: /Test.*Example/ }).click();
-    await expect(page.getByText("Scan saved")).toBeVisible();
+    const savedScan = page.getByRole("status").filter({ hasText: "Scan saved" });
+    await expect(savedScan.getByText("Scan saved")).toBeVisible();
+    const thumbnail = savedScan.locator("img");
+    await expect(thumbnail).toHaveAttribute("src", coverUrl);
+    await expect(thumbnail).toHaveJSProperty("naturalWidth", 50);
+    await expect(thumbnail).toHaveCSS("width", "48px");
     await expect(page.locator('[data-slot="toast"]')).toHaveText(
       "Scan added to History.",
     );
@@ -730,6 +744,8 @@ test.describe("verified account", () => {
       ),
     ).toHaveCount(0);
     await page.getByRole("button", { name: "Scan cover" }).click();
+    await expect(savedScan.locator("svg.lucide-disc-3")).toBeVisible();
+    await expect(savedScan.locator("img")).toHaveCount(0);
     await page.getByRole("button", { name: "Scan another cover" }).click();
     await page.getByLabel("Gallery image").setInputFiles(file);
     await expect(

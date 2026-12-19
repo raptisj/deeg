@@ -14,7 +14,7 @@
 - A clear, verified match saves automatically. For ambiguous matches, choose a suggestion or search by artist or album.
 - If there’s no confirmed match, try scanning the back cover if it shows the artist, album title or tracklist. You can also search by artist or album.
 - If the photo appears unrelated to an album, take another photo or choose a different image. If the cover is unclear or unrecognized, you can also search manually.
-- Open the matched album or revisit your three most recent scans. Recent scans show available covers when artwork is enabled.
+- The saved scan shows a small album cover when artwork is enabled and available, or a record icon otherwise. Open the matched album or revisit your three most recent scans.
 
 ## Album details
 
