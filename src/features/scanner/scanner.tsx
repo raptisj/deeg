@@ -330,6 +330,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
   const waiting =
     scan?.status === "identifying" || scan?.status === "verifying";
   const results = searchResults.data?.candidates ?? scan?.candidates ?? [];
+  const resultArtwork = searchResults.data ? searchResults.data.candidateArtwork : scan?.candidateArtwork;
   const showSuggestions = !query && results.length > 0;
   const issue = scan?.coverIssue;
   const retake = !!issue && !query;
@@ -509,18 +510,26 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
           ) : !issue && !query && !scan.error ? (
             <p>No confirmed match. Try scanning the back cover if it shows the artist, album title or tracklist. You can also search by artist or album.</p>
           ) : null}
-          {results.map((item) => (
-            <Button
-              variant="plain"
-              size="auto"
-              key={item.musicbrainzId}
-              className="block w-full rounded-lg bg-card p-3 text-left break-words hover:underline"
-              onClick={() => submit("confirm", item)}
-            >
-              <strong>{item.title}</strong> · {item.artist}{" "}
-              {item.firstReleaseDate?.slice(0, 4)}
-            </Button>
-          ))}
+          {results.map((item) => {
+            const url = resultArtwork?.[item.musicbrainzId] ?? null;
+            return (
+              <Button
+                variant="plain"
+                size="auto"
+                key={item.musicbrainzId}
+                className="flex w-full items-center gap-3 rounded-lg bg-card p-3 text-left hover:underline"
+                onClick={() => submit("confirm", item)}
+              >
+                <span className="grid size-12 shrink-0 place-items-center">
+                  <AlbumThumbnail key={url} url={url} />
+                </span>
+                <span className="min-w-0 wrap-anywhere">
+                  <strong>{item.title}</strong> · {item.artist}{" "}
+                  {item.firstReleaseDate?.slice(0, 4)}
+                </span>
+              </Button>
+            );
+          })}
           {showSuggestions && (
             <Collapsible className="space-y-3">
               <CollapsibleTrigger>

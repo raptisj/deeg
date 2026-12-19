@@ -1,6 +1,6 @@
 import "server-only";
 import { after } from "next/server";
-import { albumArtwork } from "../services/artwork";
+import { albumArtwork, candidateArtwork } from "../services/artwork";
 import { randomUUID } from "node:crypto";
 import { getAppSession } from "../../lib/auth";
 import { getDb } from "../../db";
@@ -48,7 +48,12 @@ export async function scanRoute(request: Request, action: "start" | "read" | "co
     const service = scanService(db, owner, aiService(db, owner, config), getMetadata(), (group) => {
       after(async () => { await albumArtwork(db, group); });
     }, requestId);
-    if (action === "read") return Response.json(view(await service.read(uuid(rawId))), { headers });
+    async function withArtwork(row: Attempt) {
+      const result = view(row);
+      const artwork = result.status === "needs_confirmation" ? await candidateArtwork(db, result.candidates) : undefined;
+      return { ...result, candidateArtwork: artwork };
+    }
+    if (action === "read") return Response.json(await withArtwork(await service.read(uuid(rawId))), { headers });
     const limits = scanLimits(process.env);
     if (!limits) throw new ScanError("DISABLED");
     const deadline = Date.now() + limits.timeout;
@@ -84,8 +89,9 @@ export async function scanRoute(request: Request, action: "start" | "read" | "co
         }
       }
     }
-    if (row.failure) return Response.json({ ...view(row), requestId }, { status: row.failure.status, headers });
-    return Response.json(view(row), { status, headers });
+    const result = await withArtwork(row);
+    if (row.failure) return Response.json({ ...result, requestId }, { status: row.failure.status, headers });
+    return Response.json(result, { status, headers });
   } catch (error) {
     const safe = failure(error);
     return Response.json({ error: safe.error, requestId }, { status: safe.status, headers });

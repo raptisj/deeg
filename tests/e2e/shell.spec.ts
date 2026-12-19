@@ -679,7 +679,7 @@ test.describe("verified account", () => {
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="50" height="50"/>',
     }));
     await page.route("**/api/albums/search?*", (route) =>
-      route.fulfill({ json: { candidates: [item] } }),
+      route.fulfill({ json: { candidates: [item], candidateArtwork: { [item.musicbrainzId]: coverUrl } } }),
     );
     await page.route("**/api/scans/*/confirm", (route) => {
       expect(route.request().postDataJSON()).toEqual({
@@ -699,7 +699,9 @@ test.describe("verified account", () => {
     });
     await page.getByLabel("Search by artist or album").fill("Test");
     await page.getByRole("button", { name: "Search", exact: true }).click();
-    await page.getByRole("button", { name: /Test.*Example/ }).click();
+    const manualMatch = page.getByRole("button", { name: /Test.*Example/ });
+    await expect(manualMatch.locator("img")).toHaveJSProperty("naturalWidth", 50);
+    await manualMatch.click();
     const savedScan = page.getByRole("status").filter({ hasText: "Scan saved" });
     await expect(savedScan.getByText("Scan saved")).toBeVisible();
     const thumbnail = savedScan.locator("img");
@@ -756,6 +758,8 @@ test.describe("verified account", () => {
       musicbrainzId: randomUUID(),
       title: "Suggested",
     };
+    const suggestionCover = "https://coverartarchive.org/release-group/" + suggestion.musicbrainzId + "/front-500";
+    await page.route(suggestionCover, (route) => route.fulfill({ status: 404 }));
     await page.route(
       "**/api/scans",
       (route) =>
@@ -764,6 +768,7 @@ test.describe("verified account", () => {
             ...result,
             status: "needs_confirmation",
             candidates: [suggestion],
+            candidateArtwork: { [suggestion.musicbrainzId]: suggestionCover },
             error: null,
             retry: null,
           },
@@ -775,6 +780,8 @@ test.describe("verified account", () => {
     const manual = page.getByText("None of these? Search manually.");
     const searchField = page.getByLabel("Search by artist or album");
     await expect(match).toBeVisible();
+    await expect(match.locator("svg.lucide-disc-3")).toBeVisible();
+    await expect(match.locator("img")).toHaveCount(0);
     await expect(searchField).toBeHidden();
     await match.focus();
     await page.keyboard.press("Tab");

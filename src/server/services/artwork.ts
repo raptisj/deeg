@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, lt, or, isNull, ne } from "drizzle-orm";
+import { and, eq, inArray, lt, or, isNull, ne } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { albums } from "../../db/schema/app";
 import { checkCover, coverUrl } from "../metadata/cover-art";
@@ -38,4 +38,19 @@ export async function albumArtwork(db: NodePgDatabase, group: string, probe = ch
   const task = resolveCover(db, group, probe).catch(() => null).finally(() => pending.delete(group));
   pending.set(group, task);
   return task;
+}
+
+/** Preview only server-provided MusicBrainz candidates; never probe the archive here. */
+export async function candidateArtwork(db: NodePgDatabase, candidates: ReadonlyArray<{ musicbrainzId: string }>) {
+  if (process.env.COVER_ART_ENABLED !== "true" || !candidates.length) return undefined;
+  try {
+    const groups = [...new Set(candidates.map(({ musicbrainzId }) => musicbrainzId))];
+    const suppressed = new Set((await db.select({ group: albums.musicbrainzReleaseGroupId }).from(albums)
+      .where(and(inArray(albums.musicbrainzReleaseGroupId, groups), eq(albums.artworkStatus, "suppressed"))))
+      .map(({ group }) => group));
+    return Object.fromEntries(groups.filter((group) => !suppressed.has(group)).map((group) => [group, coverUrl(group)]));
+  } catch {
+    // A catalog lookup failure must not block scan confirmation or search.
+    return undefined;
+  }
 }

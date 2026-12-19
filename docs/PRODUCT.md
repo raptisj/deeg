@@ -11,7 +11,7 @@
 - Photograph a record or CD cover, or choose an image. Preview it, then discard it or scan it with your default provider.
 - Retry a failed scan in place. If you refresh or reopen Discover in the same browser and account within 24 hours, **Unfinished scan** appears above the scanner. Choose **Try again** or **Discard**. For a photo you haven’t submitted, choose **Scan cover**. Selecting a new cover replaces the saved one. Discarding the cover, signing out or finishing recognition clears the local copy. If device storage is unavailable, keep the page open to retry.
 - Below the photo buttons, check how many hosted scans you have left. At the daily limit, both buttons are disabled until midnight UTC. A countdown shows when you can scan again.
-- A clear, verified match saves automatically. For ambiguous matches, choose a suggestion or search by artist or album.
+- A clear, verified match saves automatically. For ambiguous matches, choose a suggestion or search by artist or album. When artwork is enabled, suggestions and search results show available covers, with a record icon as the fallback.
 - If there’s no confirmed match, try scanning the back cover if it shows the artist, album title or tracklist. You can also search by artist or album.
 - If the photo appears unrelated to an album, take another photo or choose a different image. If the cover is unclear or unrecognized, you can also search manually.
 - The saved scan shows a small album cover when artwork is enabled and available, or a record icon otherwise. Open the matched album or revisit your three most recent scans.
