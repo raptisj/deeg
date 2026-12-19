@@ -868,6 +868,21 @@ test.describe("verified account", () => {
     expect(cached).toEqual(["/offline.html"]);
   });
 
+  test("scan history opens from Profile instead of primary navigation", async ({ page }) => {
+    const nav = page.getByRole("navigation", { name: "Primary" });
+    await expect(nav.getByRole("link")).toHaveText(["Discover", "Library", "Profile"]);
+    await nav.getByRole("link", { name: "Profile", exact: true }).click();
+    const account = page.locator('[data-slot="card"]').filter({ hasText: /@example\.com/ });
+    await expect(account).toBeVisible();
+    const history = page.getByRole("link", { name: "Scan history", exact: true });
+    await expect(account.getByRole("link", { name: "Scan history" })).toHaveCount(0);
+    await expect(history).toHaveAccessibleDescription("Revisit the albums you’ve scanned.");
+    await history.click();
+    await expect(page).toHaveURL(/\/history$/);
+    await expect(page.getByRole("heading", { name: "History", exact: true })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "History", exact: true })).toHaveCount(0);
+  });
+
   test("keyboard users can skip navigation and reach settings and sign-in", async ({
     page,
   }) => {
