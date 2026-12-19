@@ -121,7 +121,7 @@ export function LibraryButton({
                 <Button
                   variant="outline"
                   aria-pressed={status === value}
-                  className="flex items-center gap-4 rounded-xl text-left hover:bg-accent/20 aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                  className="flex items-center gap-4 rounded-xl text-left hover:bg-accent/20 aria-pressed:bg-accent aria-pressed:text-foreground aria-pressed:hover:bg-accent"
                   onClick={() => { if (status !== value) change.mutate(value); }}
                 >
                   <Symbol aria-hidden size={20} />
