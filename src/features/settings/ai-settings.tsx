@@ -190,7 +190,7 @@ export function AISettings({ providers, settings, usage }: Props) {
           </div>
           <p className="text-sm text-muted-foreground">
             This applies to scans and insights. You can switch providers for a
-            single cover in Discover using the same billing mode.
+            single cover in Home using the same billing mode.
           </p>
           {(busy || notice) && change.variables?.action === "select" && (
             <p role="status" className={busy ? "sr-only" : undefined}>{busy ? "Updating…" : notice}</p>

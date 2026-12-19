@@ -89,7 +89,7 @@ export function AuthForm({
           callbackURL: "/sign-in?verified=1",
         });
         if (result.error) return setMessage(failure);
-        if (skipEmailVerification) return window.location.replace("/discover");
+        if (skipEmailVerification) return window.location.replace("/home");
         change(
           "login",
           "Check your inbox for a verification link if your account needs verification.",
@@ -118,7 +118,7 @@ export function AuthForm({
         const result = await authClient.signIn.email({
           email,
           password,
-          callbackURL: "/discover",
+          callbackURL: "/home",
         });
         if (result.error)
           return setMessage(
@@ -126,7 +126,7 @@ export function AuthForm({
               ? "Sign-in failed. Check your email and password."
               : "Sign-in failed. Check your details and verify your email.",
           );
-        window.location.replace("/discover");
+        window.location.replace("/home");
       }
     } catch {
       setMessage(failure);
@@ -140,7 +140,7 @@ export function AuthForm({
     try {
       const result = await authClient.signIn.social({
         provider: "google",
-        callbackURL: "/discover",
+        callbackURL: "/home",
         errorCallbackURL: "/sign-in?error=1",
       });
       if (result.error) setMessage(failure);

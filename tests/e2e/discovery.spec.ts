@@ -23,7 +23,7 @@ async function login(device: Page, address: string, password: string, origin: st
   await device.getByLabel("Email").fill(address);
   await device.getByLabel("Password").fill(password);
   await device.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(device).toHaveURL(/\/discover$/);
+  await expect(device).toHaveURL(/\/home$/);
 }
 
 test("distinct sessions sync history and library while another account stays isolated", async ({ page, browser, baseURL }) => {
@@ -61,7 +61,7 @@ test("distinct sessions sync history and library while another account stays iso
     expect((await page.request.delete(scan, { headers, data })).status()).toBe(400);
     await second.goto("/library");
     await expect(second.getByText(/Add an album from/)).toBeVisible();
-    await page.goto("/discover");
+    await page.goto("/home");
     await expect(page.getByText("Scanned just now")).toBeVisible();
     await page.getByRole("link", { name: /Night Sky/ }).click();
     const saved = page.waitForResponse((response) => response.url().endsWith(api) && response.request().method() === "POST");
@@ -148,7 +148,7 @@ test("distinct sessions sync history and library while another account stays iso
       }
     }
     await expectThumbnail(second);
-    await page.goto("/discover");
+    await page.goto("/home");
     await expectThumbnail(page);
     await page.goto("/history");
     await expect(page.getByText("Scanned just now")).toBeVisible();

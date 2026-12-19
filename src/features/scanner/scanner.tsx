@@ -441,7 +441,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
       {preview && !busy && (
         <p className="text-sm">
           {expiry
-            ? <>Saved on this device until {expiry}. You can reopen Discover to continue.</>
+            ? <>Saved on this device until {expiry}. You can reopen Home to continue.</>
             : "Couldn’t save this photo on your device. Keep this page open to retry."}
         </p>
       )}
@@ -562,7 +562,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
   return (
     <>
       {restored && (
-        <Card role="region" aria-label="Unfinished scan" className="mt-6 py-4">
+        <Card role="region" aria-label="Unfinished scan" className="mb-6 py-4">
           <CardContent className="flex flex-wrap items-center gap-4 px-4 sm:px-6">
             <Image
               unoptimized
@@ -592,7 +592,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
           </CardContent>
         </Card>
       )}
-      <Card className="mt-6 overflow-hidden border-0 bg-accent py-5 md:py-12">
+      <Card className="overflow-hidden border-0 bg-accent py-5 md:py-12">
         <CardContent className="flex flex-col items-center justify-between gap-3 text-center md:flex-row md:gap-6 md:px-14 md:text-left">
           <div className="min-w-0 w-full">
             {!preview && children}

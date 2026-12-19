@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "deeg",
     description: "Discover music through album covers.",
     lang: "en",
-    start_url: "/discover",
+    start_url: "/home",
     scope: "/",
     display: "standalone",
     background_color: "#f8f7f2",

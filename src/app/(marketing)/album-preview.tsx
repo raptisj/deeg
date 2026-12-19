@@ -60,7 +60,7 @@ export function AlbumPreview() {
                 <div className={styles.sleeve}>{image}</div>
                 <div className={styles.phone}>
                   <div className="flex items-center justify-between font-semibold">
-                    <ArrowLeft size="1.4em" />Discover<Plus size="1.4em" />
+                    <ArrowLeft size="1.4em" />Home<Plus size="1.4em" />
                   </div>
                   {image}
                   <p className="text-[1.65em] leading-none font-bold tracking-tighter">{title}</p>

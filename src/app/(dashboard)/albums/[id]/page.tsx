@@ -66,11 +66,11 @@ export default async function AlbumDetails({
     return (
       <>
         <Link
-          href="/discover"
+          href="/home"
           className="mb-5 inline-flex items-center gap-2 font-medium hover:underline"
         >
           <ArrowLeft size={18} aria-hidden />
-          Discover
+          Home
         </Link>
         <h1>Album details</h1>
         <p className="mt-4">
@@ -126,7 +126,7 @@ export default async function AlbumDetails({
                 About the sound
               </h2>
               <p>
-                <Link className="underline" href="/discover">
+                <Link className="underline" href="/home">
                   Scan this album again
                 </Link>{" "}
                 to generate insights.

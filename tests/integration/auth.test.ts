@@ -139,7 +139,7 @@ test("reset is non-enumerating, single use and revokes existing sessions", async
 test("Google starts only at the configured callback and foreign origins fail", async () => {
   const start = (site: string) => auth.handler(new Request(origin + "/api/auth/sign-in/social", {
     method: "POST", headers: { origin: site, cookie: "test=1", "content-type": "application/json" },
-    body: JSON.stringify({ provider: "google", callbackURL: "/discover" }),
+    body: JSON.stringify({ provider: "google", callbackURL: "/home" }),
   }));
   expect((await start("https://example.invalid")).ok).toBe(false);
   const response = await start(origin);

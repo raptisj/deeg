@@ -98,6 +98,7 @@ test("landing arrow moves on hover with either motion preference", async ({
 test("anonymous users cannot access any dashboard page", async ({ page }) => {
   for (const path of [
     "/history",
+    "/home",
     "/discover",
     "/library",
     "/profile",
@@ -135,7 +136,7 @@ test.describe("verified account", () => {
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Password").fill(password);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page).toHaveURL(/\/discover$/);
+    await expect(page).toHaveURL(/\/home$/);
   });
 
   test("metadata search validates the query and fails closed without a configured contact", async ({
@@ -307,7 +308,7 @@ test.describe("verified account", () => {
       ).status(),
     ).toBe(204);
 
-    await test.step("Discover distinguishes daily limits from temporary unavailability and refreshes at reset", async () => {
+    await test.step("Home distinguishes daily limits from temporary unavailability and refreshes at reset", async () => {
       const buffer = await sharp({
         create: { width: 48, height: 48, channels: 3, background: "blue" },
       })
@@ -323,7 +324,7 @@ test.describe("verified account", () => {
       await page.route("**/api/usage", (route) =>
         route.fulfill({ json: usage }),
       );
-      await page.goto("/discover");
+      await page.goto("/home");
       const scan = page.getByRole("button", { name: "Scan cover" });
       const key = page.getByRole("link", {
         name: "Use your own API key in Settings",
@@ -430,7 +431,7 @@ test.describe("verified account", () => {
           json: { ...attempt, status: "needs_confirmation", retry: null, error: null },
         });
       });
-      await page.goto("/discover");
+      await page.goto("/home");
       const buffer = await sharp({
         create: { width: 48, height: 48, channels: 3, background: "blue" },
       }).png().toBuffer();
@@ -490,7 +491,7 @@ test.describe("verified account", () => {
       await expect.poll(() => hasDraft(page)).toBe(false);
 
       const other = await page.context().newPage();
-      await other.goto("/discover");
+      await other.goto("/home");
       await other.getByLabel("Gallery image").setInputFiles(file);
       await expect(other.getByText(/Saved on this device until/)).toBeVisible();
       await other.close();
@@ -533,7 +534,7 @@ test.describe("verified account", () => {
     });
   });
 
-  test("signed-in visitors can open Discover from the landing page and primary navigation fits the screen", async ({
+  test("signed-in visitors can open Home from the landing page and primary navigation fits the screen", async ({
     page,
     isMobile,
   }) => {
@@ -544,10 +545,10 @@ test.describe("verified account", () => {
     );
     await expect(page).toHaveURL("/");
     await expect(
-      page.getByRole("link", { name: "Discover", exact: true }),
-    ).toHaveAttribute("href", "/discover");
+      page.getByRole("link", { name: "Home", exact: true }),
+    ).toHaveAttribute("href", "/home");
     await page.getByRole("link", { name: "Open deeg" }).click();
-    await expect(page).toHaveURL(/\/discover$/);
+    await expect(page).toHaveURL(/\/home$/);
     const nav = page.getByRole("navigation", { name: "Primary" });
     for (const name of ["Take photo", "Choose image"]) {
       const button = page.getByRole("button", { name });
@@ -830,15 +831,23 @@ test.describe("verified account", () => {
       await page.getByRole("button", { name: "Discard cover" }).click();
     }
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);
-    await expect(nav.getByRole("link")).toHaveText(["Discover", "Library", "Profile"]);
-    for (const name of ["Library", "Profile", "Discover"]) {
-      const link = nav.getByRole("link", { name });
+    await expect(nav.getByRole("link")).toHaveText(["Home", "Library", "Discover"]);
+    const profile = page.getByRole("banner").getByRole("link", { name: "Profile" });
+    for (const name of ["Library", "Discover", "Profile"]) {
+      const link = name === "Profile" ? profile : nav.getByRole("link", { name });
       await expect(link).toBeInViewport({ ratio: 1 });
       await link.click();
       await expect(
         page.getByRole("heading", { name, exact: true }),
       ).toBeVisible();
       await expect(link).toHaveAttribute("aria-current", "page");
+      if (name === "Discover") {
+        await expect(page.getByText("Nothing to discover yet.")).toBeVisible();
+        await expect(page.getByRole("button", { name: "Take photo" })).toHaveCount(0);
+        const box = (await profile.boundingBox())!;
+        expect(box.y).toBeLessThan(50);
+        expect(box.x).toBeGreaterThan(page.viewportSize()!.width / 2);
+      }
       const settings = page.getByRole("link", { name: "Settings", exact: true });
       if (name === "Profile") {
         await expect(settings).toHaveCount(1);
@@ -875,6 +884,9 @@ test.describe("verified account", () => {
         ),
       ).toBe(true);
     }
+    await nav.getByRole("link", { name: "Home" }).click();
+    await expect(page).toHaveURL(/\/home$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName("What’s behind the cover?");
     const cached = await page.evaluate(async () => {
       const entries = await Promise.all(
         (await caches.keys()).map(async (key) =>
@@ -893,7 +905,7 @@ test.describe("verified account", () => {
   test("keyboard users can skip navigation and reach settings and sign-in", async ({
     page,
   }) => {
-    await page.goto("/discover");
+    await page.goto("/home");
     await page.keyboard.press("Tab");
     await expect(page.getByText("Skip to content")).toBeFocused();
     await page.keyboard.press("Enter");
@@ -1052,9 +1064,9 @@ test.describe("verified account", () => {
       await expect(
         page.getByRole("heading", { name: "Day & Night" }),
       ).toBeVisible();
-      const back = page.getByRole("link", { name: "Back to Discover" });
+      const back = page.getByRole("link", { name: "Back to Home" });
       const addButton = page.getByRole("button", { name: "Add to Library" });
-      await expect(back).toHaveAttribute("href", "/discover");
+      await expect(back).toHaveAttribute("href", "/home");
       await expect(addButton).toBeInViewport();
       const desktop = page.viewportSize()!.width >= 768;
       await expect(addButton.getByText("Add")).toBeVisible({
@@ -1064,7 +1076,7 @@ test.describe("verified account", () => {
         (await addButton.boundingBox())!.y,
       );
       const nav = page.getByRole("navigation", { name: "Primary" });
-      await expect(nav.getByRole("link", { name: "Profile" })).toBeInViewport();
+      await expect(nav.getByRole("link", { name: "Discover" })).toBeInViewport();
       await expect(
         page.getByRole("link", { name: "Settings", exact: true }),
       ).toHaveCount(0);
@@ -1394,7 +1406,7 @@ test.describe("verified account", () => {
       await pool.end();
     }
     await test.step("Library-only albums show sourced credits and connections without insights", async () => {
-      await page.goto("/discover");
+      await page.goto("/home");
       const { pool } = testAuth();
       const [current, other] = [randomUUID(), randomUUID()];
       const people = [randomUUID(), randomUUID()];

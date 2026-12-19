@@ -10,7 +10,7 @@ function worker() {
   const claim = vi.fn();
   const caches = {
     open: vi.fn(async () => ({ put })),
-    keys: vi.fn(async () => ["deeg-offline-v1", "deeg-offline-v3", "other-app"]),
+    keys: vi.fn(async () => ["deeg-offline-v1", "deeg-offline-v4", "other-app"]),
     delete: vi.fn(), match: vi.fn(),
   };
   const origin = "https://example.test";
@@ -80,6 +80,6 @@ test("online navigations preserve HTTP errors and never populate Cache Storage",
   const shell = new Response("offline");
   sw.caches.match.mockResolvedValueOnce(shell);
   expect(await sw.request("/albums/12345678-1234-4123-a123-123456789012")).toBe(shell);
-  expect(sw.caches.match).toHaveBeenCalledExactlyOnceWith("/offline.html", { cacheName: "deeg-offline-v3" });
+  expect(sw.caches.match).toHaveBeenCalledExactlyOnceWith("/offline.html", { cacheName: "deeg-offline-v4" });
   expect(sw.put).not.toHaveBeenCalled();
 });

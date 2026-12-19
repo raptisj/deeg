@@ -1,26 +1,22 @@
 "use client";
 
-import { Library, Compass, Disc3, UserRound } from "lucide-react";
+import { Library, Compass, Disc3, House, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 const items = [
-  { href: "/discover", label: "Discover", icon: Compass },
+  { href: "/home", label: "Home", icon: House },
   { href: "/library", label: "Library", icon: Library },
-  { href: "/profile", label: "Profile", icon: UserRound },
+  { href: "/discover", label: "Discover", icon: Compass },
 ];
 
 export function Navigation() {
   const path = usePathname();
-  const album = path.startsWith("/albums/");
   return (
-    <header className={album ? "md:border-b" : "border-b"}>
+    <header className="border-b">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-5 sm:px-10">
-        <Link href="/discover" className={cn(
-          "flex items-center gap-1.5 py-4 text-3xl font-black tracking-tighter",
-          album && "max-md:hidden",
-        )}>
+        <Link href="/home" className="flex items-center gap-1.5 py-4 text-3xl font-black tracking-tighter">
           <Disc3 aria-hidden className="size-8 fill-accent" />deeg
         </Link>
         <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-10 flex border-t bg-background px-1 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:static md:ml-auto md:gap-1 md:border-0 md:p-0">
@@ -34,6 +30,17 @@ export function Navigation() {
             </Link>
           ))}
         </nav>
+        <Link
+          href="/profile"
+          aria-label="Profile"
+          aria-current={path === "/profile" ? "page" : undefined}
+          className={cn(
+            "rounded-full border p-3 md:ml-3",
+            path === "/profile" ? "bg-primary text-primary-foreground" : "hover:bg-black/5",
+          )}
+        >
+          <UserRound aria-hidden size={20} />
+        </Link>
       </div>
     </header>
   );

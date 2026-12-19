@@ -15,7 +15,7 @@
 ## Scan privacy
 
 - Bound upload size and decoded pixels. Check file signatures, strip metadata and send only the re-encoded image to the selected provider. Send MusicBrainz only text and release IDs.
-- Keep one compressed cover in IndexedDB for the signed-in account. Expire it 24 hours after selection, without extending the deadline on retries. Delete expired records on the next Discover visit if the page was closed. Clear the copy on discard, sign-out or when image retries end. Never upload on restore.
+- Keep one compressed cover in IndexedDB for the signed-in account. Expire it 24 hours after selection, without extending the deadline on retries. Delete expired records on the next Home visit if the page was closed. Clear the copy on discard, sign-out or when image retries end. Never upload on restore.
 - Disable proxy disk buffering for uploads. Exclude request bodies, headers, query strings and provider payloads from logs.
 
 ## Browser safety

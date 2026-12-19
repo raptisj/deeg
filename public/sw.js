@@ -1,6 +1,6 @@
 // Bump the version whenever the static shell changes. No runtime cache writes.
 const prefix = "deeg-offline-";
-const version = prefix + "v3";
+const version = prefix + "v4";
 const shell = "/offline.html";
 
 self.addEventListener("install", (event) => {
@@ -29,7 +29,7 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET" || request.mode !== "navigate") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin ||
-      !/^\/(?:discover|history|library|bookmarks|profile|settings|sign-in|albums\/[a-f0-9-]{36})?$/i.test(url.pathname)) return;
+      !/^\/(?:home|discover|history|library|bookmarks|profile|settings|sign-in|albums\/[a-f0-9-]{36})?$/i.test(url.pathname)) return;
 
   // Preserve all HTTP responses (including redirects and errors). Only network failure gets the shell.
   event.respondWith(fetch(request).catch(async () =>

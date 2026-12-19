@@ -12,7 +12,7 @@ test("password signup and login work without mail", async ({ page }) => {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page).toHaveURL(/\/discover$/);
+  await expect(page).toHaveURL(/\/home$/);
   await page.goto("/settings");
   await expect(
     page.getByRole("heading", { name: "AI providers" }),
@@ -29,6 +29,6 @@ test("password signup and login work without mail", async ({ page }) => {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(/\/discover$/);
+  await expect(page).toHaveURL(/\/home$/);
   expect((await page.request.get("/api/settings")).status()).toBe(200);
 });

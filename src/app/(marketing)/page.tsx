@@ -28,7 +28,7 @@ const steps = [
 
 export default async function Home() {
   const signedIn = !!(await getAppSession(await headers()));
-  const destination = signedIn ? "/discover" : "/sign-in";
+  const destination = signedIn ? "/home" : "/sign-in";
 
   return (
     <div className="mx-auto max-w-[1280px] px-[6%] xl:px-16">
@@ -38,7 +38,7 @@ export default async function Home() {
           deeg
         </div>
         <Button asChild variant="outline" className="border-black/25 px-6 py-2.5 text-sm hover:bg-black/5">
-          <Link href={destination}>{signedIn ? "Discover" : "Sign in"}</Link>
+          <Link href={destination}>{signedIn ? "Home" : "Sign in"}</Link>
         </Button>
       </header>
       <main>

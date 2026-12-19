@@ -15,7 +15,7 @@ const OriginContext = createContext<{
 } | null>(null);
 
 // The dashboard stays mounted between the list and the album. Direct visits
-// and new tabs have no originating list and keep the Discover link.
+// and new tabs have no originating list and keep the Home link.
 export function ListNavigation({ children }: { children: ReactNode }) {
   const [origin, remember] = useState<Origin | null>(null);
   const path = usePathname();
@@ -43,11 +43,11 @@ export function AlbumBack() {
   const router = useRouter();
   const navigation = useContext(OriginContext);
   const origin = navigation?.origin?.album === pathname ? navigation.origin : null;
-  const label = origin?.label ?? "Discover";
+  const label = origin?.label ?? "Home";
   return (
     <>
       <Link
-        href={origin?.href ?? "/discover"}
+        href={origin?.href ?? "/home"}
         onNavigate={origin ? (event) => { event.preventDefault(); router.back(); } : undefined}
         aria-label={"Back to " + label}
         className="flex size-11 items-center justify-center rounded-full hover:bg-black/5"

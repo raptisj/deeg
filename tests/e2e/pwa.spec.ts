@@ -8,7 +8,7 @@ test("the browser discovers the standalone manifest, icons and root worker", asy
   const manifest = await page.request.get("/manifest.webmanifest");
   expect(manifest.headers()["content-type"]).toContain("application/manifest+json");
   expect(await manifest.json()).toMatchObject({
-    id: "/", name: "deeg", short_name: "deeg", display: "standalone", start_url: "/discover", scope: "/",
+    id: "/", name: "deeg", short_name: "deeg", display: "standalone", start_url: "/home", scope: "/",
     icons: expect.arrayContaining([
       { src: "/icons/record-192.png", type: "image/png", sizes: "192x192", purpose: "any" },
       { src: "/icons/record-512.png", type: "image/png", sizes: "512x512", purpose: "any" },
@@ -34,7 +34,7 @@ test("offline navigation shows a public shell, API calls fail and reconnect rest
   await context.setOffline(true);
   try {
     await expect(page.getByText(/You’re offline. Reconnect/)).toBeVisible();
-    for (const path of ["/discover", "/history", "/settings", "/profile", "/library"]) {
+    for (const path of ["/home", "/discover", "/history", "/settings", "/profile", "/library"]) {
       const response = await page.goto(path);
       expect(response?.fromServiceWorker()).toBe(true);
       await expect(page.getByRole("heading", { name: "You’re offline" })).toBeVisible();

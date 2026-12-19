@@ -3,13 +3,13 @@
 ## Profile and settings
 
 - Sign in with Google or create an account with email and password. You can reset a forgotten password by email.
-- Open **Profile** to check your email address, verify it or sign out. Below your account card, choose **History** for past scans or **Settings** to manage AI providers and scan settings.
+- Open **Profile** from the top right to check your email address, verify it or sign out. Below your account card, choose **History** for past scans or **Settings** to manage AI providers and scan settings.
 - In **Settings**, choose a default AI provider for scans and album insights. Check your daily scan allowance and when it resets. If personal keys are available, you can add, replace or delete yours. Billing never switches automatically.
 
-## Discover
+## Home
 
 - Photograph a record or CD cover, or choose an image. Preview it, then discard it or scan it with your default provider.
-- Retry a failed scan in place. If you refresh or reopen Discover in the same browser and account within 24 hours, **Unfinished scan** appears above the scanner. Choose **Try again** or **Discard**. For a photo you haven’t submitted, choose **Scan cover**. Selecting a new cover replaces the saved one. Discarding the cover, signing out or finishing recognition clears the local copy. If device storage is unavailable, keep the page open to retry.
+- Retry a failed scan in place. If you refresh or reopen Home in the same browser and account within 24 hours, **Unfinished scan** appears above the scanner. Choose **Try again** or **Discard**. For a photo you haven’t submitted, choose **Scan cover**. Selecting a new cover replaces the saved one. Discarding the cover, signing out or finishing recognition clears the local copy. If device storage is unavailable, keep the page open to retry.
 - Below the photo buttons, check how many hosted scans you have left. At the daily limit, both buttons are disabled until midnight UTC. A countdown shows when you can scan again.
 - A clear, verified match saves automatically. For ambiguous matches, choose a suggestion or search by artist or album. When artwork is enabled, suggestions and search results show available covers, with a record icon as the fallback.
 - If there’s no confirmed match, try scanning the back cover if it shows the artist, album title or tracklist. You can also search by artist or album.
@@ -24,6 +24,10 @@
 - When **Album credits** is available, expand the tracklist to see documented performers and producers. Follow the MusicBrainz link to check the reference edition. Credits can differ between releases.
 - **Related discoveries** shows up to three albums from your history and library, with the tags they share. Open any match to explore it.
 - When musical connections are enabled, **Related discoveries** can also show albums linked by performers, producers or a shared composition, even without sound insights. Follow the credit links to compare both reference releases.
+
+## Discover
+
+The **Discover** tab currently shows an empty state.
 
 ## History and Library
 
