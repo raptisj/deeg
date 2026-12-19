@@ -3,7 +3,6 @@
 import { Library, Compass, Disc3, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { SettingsLink } from "./settings-link";
 import { cn } from "@/lib/utils";
 
 const items = [
@@ -35,7 +34,6 @@ export function Navigation() {
             </Link>
           ))}
         </nav>
-        {path === "/profile" && <SettingsLink className="md:hidden" />}
       </div>
     </header>
   );
