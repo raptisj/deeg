@@ -779,6 +779,29 @@ test("digs preserve visits, layout, loaded records and origins on mobile and des
     await button("Digs").click();
     await button("Scans").click();
     await expect(page.getByLabel("Artist or album")).toHaveValue("Daylight");
+
+    await test.step("a single badge overlays the cover without shifting grid titles", async () => {
+      const second = randomUUID();
+      await pool.query(`insert into albums (id,musicbrainz_release_group_id,title,artist_credit,metadata,provenance,fetched_at)
+        values ($1,$2,'Woven','Yako Trio','{}','{}',now())`, [second, randomUUID()]);
+      await pool.query(`update scans set album_id=$1 where id=(
+        select id from scans where shop_id=$2 order by scanned_at desc offset 1 limit 1
+      )`, [second, branch]);
+      await page.goto("/home");
+      await recent.getByText("Vinyl Room").click();
+      const badge = records.first().getByText("Have", { exact: true });
+      await expect(badge).toHaveCSS("font-size", "11px");
+      const other = page.getByRole("link", { name: /Woven/ });
+      await expect(other).toBeVisible();
+      await expect(other.getByText("Have", { exact: true })).toHaveCount(0);
+      const box = (await badge.boundingBox())!;
+      const title = (await records.first().locator("strong").boundingBox())!;
+      expect(box.y + box.height).toBeLessThan(title.y);
+      expect(title.y).toBe((await other.locator("strong").boundingBox())!.y);
+      await button("List").click();
+      await expect(badge).toHaveCSS("position", "static");
+      await expect(badge).toHaveCSS("font-size", "12px");
+    });
   } finally {
     await pool.end();
   }

@@ -80,14 +80,16 @@ function Visit({ anchor, status, compact }: { anchor: string; status?: LibrarySt
         {!list.isPlaceholderData && digs.flatMap(page => page.items).map(item => (
           <li key={item.id}>
             <Link href={"/albums/" + item.albumId} onNavigate={() => remember("/albums/" + item.albumId)}
-              className={compact ? "group flex items-center gap-3 p-3" : "group block"}>
+              className={compact ? "group flex items-center gap-3 p-3" : "group relative block"}>
               <div className={compact ? "shrink-0" : "mb-2 grid aspect-square place-items-center overflow-hidden rounded-xl bg-card [&>img]:size-full [&>svg]:size-1/2"}>
                 <AlbumThumbnail key={item.artworkUrl} url={item.artworkUrl} />
               </div>
               <div className="min-w-0 flex-1 wrap-anywhere">
                 {item.status && (
-                  <span className="mb-1 inline-flex items-center gap-1 rounded-full bg-primary px-2 py-1 text-xs font-semibold text-primary-foreground">
-                    {item.status === "have" ? <Check size={14} aria-hidden /> : <Heart size={14} aria-hidden />}
+                  <span className={`inline-flex items-center gap-1 rounded-full bg-primary px-2 font-semibold text-primary-foreground ${
+                    compact ? "mb-1 py-1 text-xs" : "absolute top-2 left-2 py-0.5 text-[11px] leading-4 shadow-sm"
+                  }`}>
+                    {item.status === "have" ? <Check size={compact ? 14 : 12} aria-hidden /> : <Heart size={compact ? 14 : 12} aria-hidden />}
                     {item.status === "have" ? "Have" : "Want"}
                   </span>
                 )}
