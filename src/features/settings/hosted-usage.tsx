@@ -118,7 +118,10 @@ export function HostedUsage({ usage, refresh, variant = "settings", canUseKey }:
           />
         </>
       )}
-      <p role="status" className={compact ? "tabular-nums" : low ? "font-bold" : "font-medium"}>
+      <p role="status" className={compact
+        ? blocked ? "tabular-nums" : "font-medium text-card tabular-nums text-shadow-sm"
+        : low ? "font-bold" : "font-medium"
+      }>
         {usageMessage()}
       </p>
       {(!compact || exhausted) && (

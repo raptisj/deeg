@@ -48,10 +48,11 @@ function Start({ branch }: { branch: Branch }) {
   );
 }
 
-function Summary({ branch }: { branch: Branch }) {
+function Summary({ branch, onAccent = false }: { branch: Branch; onAccent?: boolean }) {
+  const secondary = onAccent ? "font-medium text-card text-shadow-sm" : "text-muted-foreground";
   return (
     <>
-      <p className="mt-1 text-sm text-muted-foreground">
+      <p className={`mt-1 text-sm ${secondary}`}>
         {branch.address} · {branch.neighbourhood}, {branch.city}
       </p>
       {branch.lastScan && (
@@ -59,7 +60,7 @@ function Summary({ branch }: { branch: Branch }) {
           {branch.discoveries}{" "}
           {branch.discoveries === 1 ? "discovery" : "discoveries"} ·{" "}
           {branch.wanted} wanted
-          <span className="block text-muted-foreground">
+          <span className={`block ${secondary}`}>
             Last scan {date(branch.lastScan)}
           </span>
         </p>
@@ -206,7 +207,7 @@ function ShopDetail({ branch }: { branch: Branch }) {
           <h1 id="list-title" tabIndex={-1}>
             {branch.name}
           </h1>
-          <Summary branch={branch} />
+          <Summary branch={branch} onAccent />
         </div>
         <Start branch={branch} />
       </div>

@@ -431,6 +431,7 @@ test("switch shops without reassigning an unfinished cover and correct History i
     }));
     await login(page, email, password, baseURL!, auth);
     await expect(page.getByText("1 scan left today")).toBeVisible();
+    await expect(page.getByText("1 scan left today")).toHaveCSS("color", "rgb(255, 254, 250)");
     const button = (name: string) => page.getByRole("button", { name, exact: true });
     const branch = (name: string) => page.getByRole("dialog").getByRole("button", { name: new RegExp(name) });
     async function checkShopControl(label: string) {
@@ -564,6 +565,8 @@ test("Discover opens a branch, restores Want from an album and starts a shop ses
     await row.getByRole("link").click();
     const scans = page.getByRole("link", { name: /Night Sky/ });
     await expect(scans).toHaveCount(2);
+    await expect(page.getByText("1 Road · North, City")).toHaveCSS("color", "rgb(255, 254, 250)");
+    await expect(page.getByText(/^Last scan /)).toHaveCSS("color", "rgb(255, 254, 250)");
     const desktop = page.viewportSize()!.width >= 768;
     await expect(logo).toBeVisible({ visible: desktop });
     await expect(profile).toBeVisible({ visible: desktop });
