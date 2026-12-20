@@ -542,15 +542,17 @@ test("Discover opens a branch, restores Want from an album and starts a shop ses
     await expect(links.getByText("Instagram")).toHaveAttribute("rel", "noopener noreferrer");
     await expect(links.getByText("Call")).toHaveAttribute("href", "tel:+302310000000");
     await expect(links.getByText("Discogs")).toHaveCount(0);
+    await expect(links.getByText("Directions").locator("svg.lucide-map-pin")).toBeVisible();
     await expect(links.getByText("Directions")).toHaveAttribute("href",
       "https://www.google.com/maps/dir/?api=1&destination=1+Road%2C+City%2C+GR");
     await expect(discover).toHaveAttribute("aria-current", "page");
     await page.getByRole("button", { name: "Want", exact: true }).click();
     await expect(scans).toHaveCount(1);
     await scans.click();
-    const summary = page.getByRole("button", { name, exact: true });
+    const summary = page.getByRole("button", { name: "Discovered at " + name, exact: true });
     await summary.click();
     await expect(page.getByRole("heading", { name: "Discovered at" })).toBeInViewport();
+    if (!desktop) await expect(page.locator("#discovered-at")).toHaveCSS("border-top-width", "0px");
     await expect(page.getByRole("link", { name: name + " · North" })).toHaveCount(1);
     await page.getByText("Edit shop · 2 scans").click();
     const older = page.getByRole("button", { name: "Edit shop", exact: true }).last();

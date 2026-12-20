@@ -1,7 +1,7 @@
 "use client";
 
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ArrowUpRight, Store } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, MapPin, Store } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -103,6 +103,7 @@ function ShopContacts({ branch }: { branch: Branch }) {
     {actions.map(([label, href]) => href && (
       <a key={label} href={href} target={href.startsWith("https:") ? "_blank" : undefined}
         rel="noopener noreferrer" className="inline-flex items-center gap-1 py-2 font-semibold hover:underline">
+        {label === "Directions" && <MapPin size={16} aria-hidden />}
         {label} <ArrowUpRight size={16} aria-hidden />
       </a>
     ))}
@@ -184,7 +185,7 @@ export function AlbumShopSummary({ albumId }: { albumId: string }) {
   if (list.isError || !branches?.length) return null;
   return <button type="button" className="-mt-2 mb-5 block max-w-full py-1 hover:underline"
     onClick={() => document.getElementById("discovered-at")?.focus()}>
-    <ShopSummary name={branches[0].name} others={branches.length - 1} />
+    <ShopSummary name={branches[0].name} others={branches.length - 1} showLabel />
   </button>;
 }
 
@@ -192,7 +193,7 @@ export function DiscoveredAt({ albumId }: { albumId: string }) {
   const list = useAlbumShops(albumId);
   if (list.isError) return <Button variant="link" onClick={() => list.refetch()}>Couldn’t load shop history. Retry</Button>;
   if (!list.data?.length) return null;
-  return <section id="discovered-at" tabIndex={-1} className="mt-8 border-t pt-6">
+  return <section id="discovered-at" tabIndex={-1} className="pt-6 md:mt-8 md:border-t">
     <h2 className="text-xl font-bold">Discovered at</h2>
     <ul className="divide-y">
       {list.data.map(({ shop, scans }) => {
