@@ -1,6 +1,7 @@
 "use client";
 
 import { EditScanShop } from "../shops/picker";
+import { ShopSummary } from "../shops/shop-summary";
 import { useToast } from "@/components/ui/toast";
 import { Button, LoadingButton } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -278,7 +279,9 @@ function Results({
                     {history ? "Scanned" : "Saved"}{" "}
                     {formatLibraryTime(new Date(item.timestamp), now)}
                   </time>
-                  {item.shop && <p className="text-sm font-medium">{item.shop.name} · {item.shop.neighbourhood}</p>}
+                  {item.shop && (history
+                    ? <p className="text-sm font-medium">{item.shop.name} · {item.shop.neighbourhood}</p>
+                    : <ShopSummary name={item.shop.name} others={item.otherShops} />)}
                 </div>
                 {recent && (
                   <ArrowUpRight

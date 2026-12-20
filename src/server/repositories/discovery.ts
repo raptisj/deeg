@@ -1,5 +1,5 @@
 import "server-only";
-import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, max, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { aiUsage, albums, libraryItems, scans, shops } from "../../db/schema/app";
 import { discoveryPage, type Collection, type DiscoveryQuery, type LibraryStatus } from "../../lib/discovery";
@@ -48,9 +48,21 @@ export function discoveryRepository(db: NodePgDatabase, owner: { id: string }) {
         ? rows.length <= limit ? rows.length : (await db.select({ value: count() })
           .from(table).innerJoin(albums, eq(table.albumId, albums.id)).where(matches))[0].value
         : undefined;
+      const page = rows.slice(0, limit);
+      // Fetch branches for the visible albums together, without multiplying paginated rows.
+      const branches = !history && page.length ? await db.select({
+        albumId: scans.albumId, shop: shopFields,
+      }).from(scans).innerJoin(shops, eq(scans.shopId, shops.id))
+        .where(and(scope.scans, eq(scans.status, "completed"), inArray(scans.albumId, page.map(row => row.albumId))))
+        .groupBy(scans.albumId, shops.id)
+        .orderBy(desc(max(scans.scannedAt)), shops.id) : [];
+      const byAlbum = Map.groupBy(branches, row => row.albumId);
       return discoveryPage.parse({
         total: size,
-        items: rows.slice(0, limit),
+        items: page.map(row => {
+          const matches = byAlbum.get(row.albumId);
+          return matches ? { ...row, shop: matches[0].shop, otherShops: matches.length - 1 } : row;
+        }),
         nextCursor: rows.length > limit ? last.timestamp + "~" + last.id : null,
       });
     },

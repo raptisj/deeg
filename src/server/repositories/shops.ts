@@ -46,7 +46,7 @@ export function shopRepository(db: NodePgDatabase, owner: { id: string }) {
         shop: { ...shopFields, slug: shops.slug, active: shops.active },
       }).from(scans).leftJoin(shops, eq(scans.shopId, shops.id))
         .where(and(scope.scans, eq(scans.status, "completed"), eq(scans.albumId, albumId)))
-        .orderBy(desc(scans.scannedAt), desc(scans.id));
+        .orderBy(desc(scans.scannedAt), shops.id, desc(scans.id));
       const groups = Map.groupBy(rows, row => row.shop?.id);
       return albumShops.parse(Array.from(groups.values(), group => ({
         shop: group[0].shop,

@@ -14,6 +14,7 @@ import { AlbumThumbnail } from "../discovery/album-thumbnail";
 import { BackToTop, changeView, useAlbumOrigin, useListPosition } from "../discovery/list-navigation";
 import { useActiveShop } from "./active-shop";
 import { EditScanShop } from "./picker";
+import { ShopSummary } from "./shop-summary";
 
 function date(value: string) {
   return new Date(value).toLocaleDateString(undefined, { dateStyle: "medium" });
@@ -170,14 +171,28 @@ function ShopHistory({ branch, want, page }: { branch: Branch; want: boolean; pa
   </>;
 }
 
-export function DiscoveredAt({ albumId }: { albumId: string }) {
-  const list = useQuery({
+function useAlbumShops(albumId: string) {
+  return useQuery({
     queryKey: ["shops", "album", albumId],
     queryFn: ({ signal }) => request("/api/albums/" + albumId + "/shops", albumShops, { signal }),
   });
+}
+
+export function AlbumShopSummary({ albumId }: { albumId: string }) {
+  const list = useAlbumShops(albumId);
+  const branches = list.data?.flatMap(group => group.shop ? [group.shop] : []);
+  if (list.isError || !branches?.length) return null;
+  return <button type="button" className="-mt-2 mb-5 block max-w-full py-1 hover:underline"
+    onClick={() => document.getElementById("discovered-at")?.focus()}>
+    <ShopSummary name={branches[0].name} others={branches.length - 1} />
+  </button>;
+}
+
+export function DiscoveredAt({ albumId }: { albumId: string }) {
+  const list = useAlbumShops(albumId);
   if (list.isError) return <Button variant="link" onClick={() => list.refetch()}>Couldn’t load shop history. Retry</Button>;
   if (!list.data?.length) return null;
-  return <section className="mt-8 border-t pt-6">
+  return <section id="discovered-at" tabIndex={-1} className="mt-8 border-t pt-6">
     <h2 className="text-xl font-bold">Discovered at</h2>
     <ul className="divide-y">
       {list.data.map(({ shop, scans }) => {

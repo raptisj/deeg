@@ -548,7 +548,9 @@ test("Discover opens a branch, restores Want from an album and starts a shop ses
     await page.getByRole("button", { name: "Want", exact: true }).click();
     await expect(scans).toHaveCount(1);
     await scans.click();
-    await expect(page.getByRole("heading", { name: "Discovered at" })).toBeVisible();
+    const summary = page.getByRole("button", { name, exact: true });
+    await summary.click();
+    await expect(page.getByRole("heading", { name: "Discovered at" })).toBeInViewport();
     await expect(page.getByRole("link", { name: name + " · North" })).toHaveCount(1);
     await page.getByText("Edit shop · 2 scans").click();
     const older = page.getByRole("button", { name: "Edit shop", exact: true }).last();
@@ -579,6 +581,11 @@ test("Discover opens a branch, restores Want from an album and starts a shop ses
     await expect(active).toBeVisible();
     await page.reload();
     await expect(active).toBeVisible();
+    await page.getByRole("link", { name: "Library", exact: true }).click();
+    const card = page.getByRole("link", { name: /Night Sky/ });
+    await expect(card.getByText(name, { exact: true })).toBeVisible();
+    await card.click();
+    await expect(summary).toBeVisible();
   } finally {
     await pool.end();
   }

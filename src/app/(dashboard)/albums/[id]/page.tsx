@@ -1,4 +1,4 @@
-import { DiscoveredAt } from "@/features/shops/directory";
+import { AlbumShopSummary, DiscoveredAt } from "@/features/shops/directory";
 import { AlbumCredits } from "@/features/discovery/album-credits";
 import { creditFlags } from "@/server/services/credits";
 import { creditRepository } from "@/server/repositories/credits";
@@ -114,6 +114,7 @@ export default async function AlbumDetails({
               </>
             )}
           </p>
+          {album.hasScan && <AlbumShopSummary albumId={album.id} />}
           {album.hasScan || album.insights ? (
             <AlbumInsights
               key={album.id + (album.insights?.revision ?? "")}

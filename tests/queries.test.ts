@@ -29,13 +29,14 @@ test("infinite lists keep search, collection and recent results separate and use
   client.clear();
 });
 
-test("writes invalidate all affected list variants and related albums only", async () => {
+test("scan writes refresh History, Library shop summaries and related albums", async () => {
   const client = createQueryClient();
   const keys = [libraryQuery("scans", "", true).queryKey, libraryQuery("scans", "term", false).queryKey,
-    relatedQuery(randomUUID()).queryKey, libraryQuery("library", "", false).queryKey];
+    relatedQuery(randomUUID()).queryKey, libraryQuery("library", "", false).queryKey,
+    ["shops", "album", randomUUID()], ["settings"]];
   for (const key of keys) client.setQueryData([...key], []);
   await invalidateLibrary(client, "scans");
-  expect(keys.map((key) => client.getQueryState(key)?.isInvalidated)).toEqual([true, true, true, false]);
+  expect(keys.map((key) => client.getQueryState(key)?.isInvalidated)).toEqual([true, true, true, true, true, false]);
   client.clear();
 });
 

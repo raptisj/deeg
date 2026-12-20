@@ -76,7 +76,7 @@ export async function invalidateLibrary(
   collection: Collection,
 ) {
   await Promise.all([
-    client.invalidateQueries({ queryKey: ["library", collection] }),
+    client.invalidateQueries({ queryKey: collection === "scans" ? ["library"] : ["library", collection] }),
     client.invalidateQueries({ queryKey: ["shops"] }),
     client.invalidateQueries({ queryKey: ["related"] }),
   ]);
