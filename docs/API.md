@@ -30,6 +30,15 @@ Use internal album UUIDs for `:id`. Only search accepts query parameters.
 | `GET /albums/:id/related` | Returns `{items}` with categorized `sharedTags`, matching `decade` or null, `sameCredit` and activity dates. |
 | `GET /tags` | Returns tag suggestions by category. |
 
+## Digs
+
+Authenticated `GET /digs` returns `{ digs, nextCursor, now }`. The [validated shapes](../src/lib/digs.ts) include UTC start and last confirmation times, nullable current expiry, shop, scan and distinct album counts, current Want count, matching count and newest-first items. Group all completed scans for this account before applying any filters. A change of branch (including null) or a gap of at least two hours separates visits.
+
+- `view=home` returns the current visit if present and enough summaries for three recent completed visits. Use the first 20 current scans and up to four items per completed summary. Derive recent scans from completed summaries only. No paging.
+- `view=archive` pages all visits. `view=shop&shopId=<uuid>` restricts visits to one branch. Optional `status=want` on shop selects only the latest occurrence per wanted album across that branch. Omit empty summaries. Both views preview up to four items per visit.
+- `view=detail&anchor=<scan UUID>` resolves the visit containing an owned completed scan. Missing, deleted and inaccessible anchors return 404. Optional `status=want` selects the latest occurrence per wanted album within this visit. A valid dig with zero matches still returns its summary.
+- For archive, shop and detail use `limit` (1–20, default 20) and pass `nextCursor` unchanged as `cursor` with the same filters. Archive and shop page visits. Detail pages individual scans. Dig IDs refer to the first scan in the current grouping. Corrections can change membership.
+
 ## History and library
 
 - `GET /shops` lists active branches with the account’s latest confirmed scan time per branch (`lastScan`, null if unused). Recent branches come first. Each row includes the country, a `contacts` object (empty until verified, with optional phone, email, website, Instagram, Facebook and Discogs fields), a stable slug, confirmed scan count (`discoveries`) and distinct currently wanted album count (`wanted`). No query parameters.

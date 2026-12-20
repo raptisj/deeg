@@ -1,9 +1,7 @@
 import { requireUser } from "@/server/session";
 import { Scanner } from "@/features/scanner/scanner";
 import { scanLimits } from "@/server/scanner/limits";
-import { Library } from "@/features/discovery/library";
-import { ArrowUpRight } from "lucide-react";
-import Link from "next/link";
+import { HomeDigs } from "@/features/digs/home";
 
 export const metadata = { title: "Home" };
 
@@ -38,13 +36,7 @@ export default async function Home() {
         </h1>
         <p className="mx-auto mt-2 max-w-xs md:mx-0 md:mt-4">Photograph a vinyl or CD cover, or choose an image from your gallery.</p>
       </Scanner>
-      <div className="mt-9 mb-4 flex items-center justify-between">
-        <h2 className="text-xl font-bold">Recent scans</h2>
-        <Link href="/history" className="flex items-center gap-1 py-2 text-sm font-medium hover:underline">
-          View history <ArrowUpRight aria-hidden size={16} />
-        </Link>
-      </div>
-      <Library collection="scans" recent />
+      <HomeDigs />
     </>
   );
 }

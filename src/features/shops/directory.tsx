@@ -1,15 +1,13 @@
 "use client";
 
 import { useSlidingHighlight } from "@/components/ui/sliding-highlight";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ArrowUpRight, MapPin, Store } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { request } from "@/lib/api";
-import { batchSize, listPage } from "@/lib/discovery";
-import { libraryQuery } from "@/lib/queries";
+import { Archive } from "../digs/previews";
 import {
   albumShops,
   branchLabel,
@@ -17,13 +15,7 @@ import {
   shopList,
   type Branch,
 } from "@/lib/shops";
-import { AlbumThumbnail } from "../discovery/album-thumbnail";
-import {
-  BackToTop,
-  changeView,
-  useAlbumOrigin,
-  useListPosition,
-} from "../discovery/list-navigation";
+import { changeView } from "../discovery/list-navigation";
 import { useActiveShop } from "./active-shop";
 import { EditScanShop } from "./picker";
 import { ShopSummary } from "./shop-summary";
@@ -213,7 +205,7 @@ function ShopDetail({ branch }: { branch: Branch }) {
       </div>
       <ShopContacts branch={branch} />
       <div>
-        <h2 className="text-xl font-bold">Your discoveries here</h2>
+        <h2 id="discoveries" className="text-xl font-bold">Your discoveries here</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Your private scan history. Availability may have changed.
         </p>
@@ -239,103 +231,7 @@ function ShopDetail({ branch }: { branch: Branch }) {
           ))}
         </div>
       </div>
-      <ShopHistory
-        key={branch.id + want}
-        branch={branch}
-        want={want}
-        page={listPage.parse(params.get("page"))}
-      />
-    </>
-  );
-}
-
-function ShopHistory({
-  branch,
-  want,
-  page,
-}: {
-  branch: Branch;
-  want: boolean;
-  page: number;
-}) {
-  const [initial] = useState(page);
-  const remember = useAlbumOrigin(branch.name);
-  const list = useInfiniteQuery(
-    libraryQuery(
-      "scans",
-      "",
-      false,
-      want ? "want" : undefined,
-      initial,
-      branch.id,
-    ),
-  );
-  const items = list.data?.pages.flatMap((page) => page.items) ?? [];
-  useListPosition(
-    true,
-    list.isSuccess,
-    Math.max(1, Math.ceil(items.length / batchSize)),
-  );
-  if (list.isPending) return <p role="status">Loading discoveries…</p>;
-  const days = Map.groupBy(items, (item) => date(item.timestamp));
-  return (
-    <>
-      {!items.length && !list.isError && (
-        <p className="rounded-2xl border border-dashed p-6 text-center">
-          {want
-            ? "No albums from this shop are on your Want list."
-            : "Your confirmed scans at this shop will appear here."}
-        </p>
-      )}
-      {Array.from(days, ([day, rows]) => (
-        <section key={day}>
-          <h3 className="mb-2 text-sm font-semibold text-muted-foreground">
-            {day}
-          </h3>
-          <ul className="divide-y rounded-2xl border bg-card">
-            {rows.map((item) => (
-              <li key={item.id}>
-                <Link
-                  href={"/albums/" + item.albumId}
-                  onNavigate={() => remember("/albums/" + item.albumId)}
-                  className="group flex items-center gap-3 p-4 sm:px-6"
-                >
-                  <AlbumThumbnail key={item.artworkUrl} url={item.artworkUrl} />
-                  <span className="min-w-0 flex-1 wrap-anywhere">
-                    <strong className="block group-hover:underline">
-                      {item.title}
-                    </strong>
-                    {item.artist}
-                    {item.firstReleaseDate &&
-                      " · " + item.firstReleaseDate.slice(0, 4)}
-                  </span>
-                  <ArrowUpRight aria-hidden size={18} />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-      {list.isError ? (
-        <Button
-          variant="outline"
-          onClick={() =>
-            list.isFetchNextPageError ? list.fetchNextPage() : list.refetch()
-          }
-        >
-          Couldn’t load discoveries. Retry
-        </Button>
-      ) : (
-        list.hasNextPage && (
-          <Button
-            disabled={list.isFetching}
-            onClick={() => list.fetchNextPage()}
-          >
-            Load more
-          </Button>
-        )
-      )}
-      <BackToTop />
+      <Archive key={branch.id + want} shop={branch} want={want} />
     </>
   );
 }

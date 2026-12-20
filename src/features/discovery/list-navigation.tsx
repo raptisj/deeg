@@ -17,14 +17,20 @@ const OriginContext = createContext<{
 // The dashboard stays mounted between the list and the album. Direct visits
 // and new tabs have no originating list and keep the Home link.
 export function ListNavigation({ children }: { children: ReactNode }) {
-  const [origin, remember] = useState<Origin | null>(null);
+  const [origin, setOrigin] = useState<Origin | null>(null);
+  const [digOrigin, setDigOrigin] = useState<Origin | null>(null);
+  function remember(next: Origin) {
+    if (next.album.startsWith("/digs/")) setDigOrigin(next);
+    else setOrigin(next);
+  }
   const path = usePathname();
   const [previous, setPrevious] = useState(path);
   if (previous !== path) {
     setPrevious(path);
-    if (path !== origin?.album) remember(null);
+    if (path !== origin?.album) setOrigin(null);
+    if (path !== digOrigin?.album && path !== origin?.album) setDigOrigin(null);
   }
-  return <OriginContext.Provider value={{ origin, remember }}>{children}</OriginContext.Provider>;
+  return <OriginContext.Provider value={{ origin: path === digOrigin?.album ? digOrigin : origin, remember }}>{children}</OriginContext.Provider>;
 }
 
 export function useAlbumOrigin(shopName?: string) {
@@ -43,11 +49,12 @@ export function AlbumBack() {
   const router = useRouter();
   const navigation = useContext(OriginContext);
   const origin = navigation?.origin?.album === pathname ? navigation.origin : null;
-  const label = origin?.label ?? "Home";
+  const dig = pathname.startsWith("/digs/");
+  const label = origin?.label ?? (dig ? "History" : "Home");
   return (
     <>
       <Link
-        href={origin?.href ?? "/home"}
+        href={origin?.href ?? (dig ? "/history?view=digs" : "/home")}
         onNavigate={origin ? (event) => { event.preventDefault(); router.back(); } : undefined}
         aria-label={"Back to " + label}
         className="flex size-11 items-center justify-center rounded-full hover:bg-black/5"
@@ -59,7 +66,7 @@ export function AlbumBack() {
   );
 }
 
-function savePosition() {
+export function savePosition() {
   window.history.replaceState({ ...window.history.state, listY: window.scrollY }, "");
 }
 
@@ -97,7 +104,9 @@ export function useListPosition(enabled: boolean, ready: boolean, batches: numbe
     const entry = z.uuid().safeParse(window.history.state?.listEntry).data ?? crypto.randomUUID();
     if (!restored.current) {
       restored.current = true;
-      window.scrollTo(0, restorePosition(entry));
+      const y = restorePosition(entry);
+      if (!y && location.hash === "#discoveries") document.getElementById("discoveries")?.scrollIntoView();
+      else window.scrollTo(0, y);
     }
     const url = new URL(location.href);
     if (batches > 1) url.searchParams.set("page", String(batches));

@@ -20,7 +20,16 @@
 - If the photo appears unrelated to an album, take another photo or choose a different image. If the cover is unclear or unrecognized, you can also search manually.
 - If MusicBrainz is temporarily unavailable after recognition, Deeg retries automatically. If the lookup still fails, choose **Retry MusicBrainz** to use the saved suggestions without another photo or AI call.
 - If the server response times out, Deeg checks for a saved scan. Choose **Check scan status** if it is still running.
-- The saved scan shows a small album cover when artwork is enabled and available, or a record icon otherwise. Open the matched album or revisit your three most recent scans.
+- The saved scan shows a small album cover when artwork is enabled and available, or a record icon otherwise. Open the matched album or keep scanning.
+- **Current dig** shows your latest visit, its start time and scan count. Scroll through the latest 20 covers, tap one for the album or tap the heading for the whole dig. The shop above the scanner applies to your next cover and can differ from the current dig.
+- **Recent scans** shows up to three scans outside the current dig. **View history** opens Scans. **Recent digs** shows up to three completed visits. Tap a cover mosaic to open the visit or **All** for the Digs archive.
+
+## Digs
+
+- A dig starts with a confirmed scan, with or without a shop. Each new confirmation at the same branch keeps it going, even across midnight or on another device. A different branch, switching between a shop and no shop, or a gap of two hours or more starts a separate visit. Choosing a shop alone leaves your dig unchanged.
+- After two hours without a confirmed scan, the dig leaves **Current dig** and appears in **Recent digs**. Its end time is the last confirmation. History includes both current and past digs. Editing or deleting scans can split or combine visits.
+- Open a dig to see its time range, scan count, different albums and how many are currently on Want. **All** includes repeat scans. **Want** shows each wanted album once at its latest scan in this dig. Switch from the cover grid to **List** for scan times. Tap an album and return with the back arrow.
+- For a listed shop, tap its name to open the branch or **More digs at** to jump to your discoveries there. Digs without a shop use the local date as their title.
 
 ## Album details
 
@@ -37,12 +46,13 @@
 
 - Open **Discover** to browse record shops. Recent shops show your last scan, confirmed scan count and number of different albums currently on your Want list. If the directory is empty, you can still scan on Home.
 - Tap **Start digging** on a row or shop page to select that branch and return to Home. Opening a shop by name leaves your selection alone.
-- **Your discoveries here** groups scans by local date. **All** includes repeat scans. **Want** shows each currently wanted album once under its latest scan at this branch. Tap an album to open it and use the back arrow to return to the same view.
+- **Your discoveries here** groups visits by their local start date. Tap a visit heading for the whole dig or a preview cover for an album. **All** includes repeat scans. **Want** shows each currently wanted album once under its latest scan at this branch. Tap an album to open it and use the back arrow to return to the same view.
 - On album details, **Discovered at** lists each shop and the latest scan date there. Choose **Add shop** for a scan with no shop or **Edit shop** to change or remove one. For repeat scans, expand the group and pick a scan by date and time. This updates only that scan and leaves your active session and Library status unchanged. The section disappears when you delete the last scan. These private memories do not confirm stock.
 
 ## History and Library
 
-- Search either list by artist or album. Both are private and sync across your devices.
+- In **History**, switch between **Scans** and **Digs**. Digs lists visits across all shops, including scans without a shop. Switch back to Scans to resume your search.
+- Search Scans or Library by artist or album. Both are private and sync across your devices.
 - Choose **Load more** to see another 20 results. The count shows how many matching scans or albums are visible. **Back to top** returns to the list heading.
 - Refresh the list or go back from an album to resume browsing. The URL keeps the submitted search, Library filter and number of batches loaded. The scroll position stays in your browser history. A new search or filter starts at the first batch. Shared URLs include your search words and show only the recipient’s own results.
 - When artwork is enabled, both lists show available album covers. A record icon appears if a cover is unavailable or fails to load.

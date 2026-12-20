@@ -31,3 +31,9 @@ The browser harness enables the three credit switches with an empty MusicBrainz 
 Test file structure with `pnpm shops --check PATH`. Cover generated slug collisions, invalid links, UUID patches, explicit removal, cancellation, concurrent changes and status changes. Verify multiple links leave discovery counts unchanged.
 
 Production registration tests mock Keychain and database access. Local integration tests register temporary branches and check identity conflicts, attribution, account isolation and Want counts. Playwright uses the disposable suite database for the picker, draft restoration, History corrections, Discover, album return and session activation. On a real phone, try switching between two branches and scanning without a shop after ending the session.
+
+## Automatic digs
+
+- [Grouping tests](../tests/integration/dig-scenarios.ts) exercise PostgreSQL with private accounts, gap boundaries, repeated albums, shop changes, corrections, cursors and a 10,000-scan timeline. The synthetic fixture uses the disposable integration database.
+- [Browser scenarios](../tests/e2e/discovery.spec.ts) cover Home expiry, failed reads, History view changes, detail paging, list layout, album return and shop links on desktop and mobile.
+- When changing grouping, check a visit that crosses local midnight and a same-day return to a branch. Confirm the scanner selection is independent, a new confirmation refreshes Home and browsing digs creates no AI usage.

@@ -1,3 +1,4 @@
+import { digScenarios } from "./dig-scenarios";
 import { manageShops, registerShop } from "../../scripts/register-shop.mjs";
 import { creditScenarios } from "./credit-scenarios";
 import { relatedScenarios } from "./related-scenarios";
@@ -264,5 +265,6 @@ metadataScenarios(db);
 scanScenarios(db);
 albumScenarios(db);
 discoveryScenarios(db);
+digScenarios(db);
 relatedScenarios(db);
 creditScenarios(db);

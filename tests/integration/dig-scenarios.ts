@@ -1,0 +1,114 @@
+import { randomUUID } from "node:crypto";
+import { eq, sql } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { expect, test } from "vitest";
+import { scans, shops } from "../../src/db/schema/app";
+import { user } from "../../src/db/schema/auth";
+import { homeSections, inactivityMs, type DigQuery } from "../../src/lib/digs";
+import { digStatement, readDigs } from "../../src/server/repositories/digs";
+import { discoveryRepository } from "../../src/server/repositories/discovery";
+import { metadataRepository } from "../../src/server/repositories/metadata";
+
+export function digScenarios(db: NodePgDatabase) {
+  async function fixture() {
+    const owner = { id: randomUUID() };
+    await db.insert(user).values({ ...owner, name: "Digger", email: owner.id + "@example.com" });
+    const album = await metadataRepository(db).save({
+      title: "Test", artist: "Example", firstReleaseDate: "1980", musicbrainzId: randomUUID(),
+    }, new Date());
+    const scan = async (ms: number, shopId: string | null = null) => {
+      const id = randomUUID();
+      await db.insert(scans).values({ id, userId: owner.id, albumId: album.id, shopId,
+        scannedAt: new Date(ms), status: "completed", idempotencyKey: randomUUID() });
+      return id;
+    };
+    return { owner, album, scan, repo: discoveryRepository(db, owner),
+      read: (query: DigQuery) => readDigs(db, owner, query) };
+  }
+
+  test("elapsed time across midnight, DST and long visits, exact cutoff, ties and independent pages", async () => {
+    const { scan, read, repo } = await fixture();
+    const t = Date.parse("2025-03-08T23:30:00-05:00");
+    const start = await scan(t);
+    const middle = await scan(t + inactivityMs - 1);
+    const end = await scan(Date.parse("2025-03-09T04:00:00-04:00"));
+    const last = t + 5 * 3600000;
+    await scan(last);
+    const ties = [await scan(last + inactivityMs), await scan(last + inactivityMs)].sort();
+    await scan(last + 2 * inactivityMs + 1);
+    const page = await read({ view: "archive", limit: 2 });
+    expect(page.digs.map(d => d.scans)).toEqual([1, 2]);
+    expect(page.digs[1].id).toBe(ties[0]);
+    expect((await read({ view: "archive", limit: 2, cursor: page.nextCursor! })).digs)
+      .toMatchObject([{ id: start, scans: 4, albums: 1 }]);
+    const query = { view: "detail", anchor: end, limit: 2 } as const;
+    const first = await read(query);
+    expect(first.nextCursor).toBe(end);
+    expect((await read({ ...query, cursor: end })).digs[0].items.map(i => i.id)).toEqual([middle, start]);
+    await repo.removeScan(middle);
+    expect((await read(query)).digs[0].scans).toBe(2);
+    await repo.removeScan(end);
+    await expect(read(query)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  test("A → B → A, corrections, inactive shops, branch and dig Want, private anchors", async () => {
+    const { scan, read, repo, album } = await fixture();
+    const foreign = await fixture();
+    const [a, b] = [randomUUID(), randomUUID()];
+    await db.insert(shops).values([a,b].map(id => ({
+      id, slug: id, name: id, active: id === a, address: "Road", city: "City", neighbourhood: "North", country: "GR",
+    })));
+    const t = Date.now() - 60000;
+    const anchor = await scan(t, a);
+    await foreign.scan(t + 1, b);
+    await scan(t + 2, a);
+    const between = await scan(t + 3, b);
+    const latest = await scan(t + 4, a);
+    const detail = { view: "detail", anchor, limit: 20, status: "want" } as const;
+    await expect(foreign.read(detail)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect((await read(detail)).digs[0].items).toEqual([]);
+    const { row } = await repo.save(album.id);
+    expect((await read(detail)).digs[0]).toMatchObject({ scans: 2, wanted: 1, matches: 1 });
+    const shop = { view: "shop", shopId: a, limit: 20 } as const;
+    expect((await read(shop)).digs.map(d => d.scans)).toEqual([1, 2]);
+    expect((await read({ ...shop, status: "want" })).digs).toMatchObject([{ id: latest }]);
+    const home = homeSections((await read({ view: "home" })).digs);
+    expect(home.current?.id).toBe(latest);
+    expect(home.recent[0].shop?.active).toBe(false);
+    expect(home.scans).toHaveLength(3);
+    await repo.updateStatus(row.id, "have");
+    expect((await read({ ...shop, status: "want" })).digs).toEqual([]);
+    await db.update(scans).set({ shopId: a }).where(eq(scans.id, between));
+    expect((await read(shop)).digs).toMatchObject([{ scans: 4 }]);
+  });
+
+  test("only completion joins a pending attempt to the timeline and viewing leaves usage unchanged", async () => {
+    const { owner, album, read, scan } = await fixture();
+    const id = randomUUID();
+    await scan(Date.now() - inactivityMs - 1000);
+    await db.insert(scans).values({ id, userId: owner.id, status: "needs_confirmation", idempotencyKey: randomUUID() });
+    expect(homeSections((await read({ view: "home" })).digs).current).toBeUndefined();
+    await db.update(scans).set({ status: "completed", albumId: album.id, scannedAt: new Date() }).where(eq(scans.id, id));
+    const { current, recent } = homeSections((await read({ view: "home" })).digs);
+    expect(current?.id).toBe(id);
+    expect(recent).toHaveLength(1);
+    await read({ view: "archive", limit: 20 });
+    await read({ view: "detail", anchor: id, limit: 20 });
+    expect((await db.execute(sql`select id from ai_usage where user_id = ${owner.id}`)).rows).toEqual([]);
+  });
+
+  test("large histories return bounded previews and detail pages", async () => {
+    const { owner, album, read } = await fixture();
+    await db.execute(sql`insert into scans (user_id, album_id, status, scanned_at, idempotency_key)
+      select ${owner.id}, ${album.id}, 'completed', now() - i * interval '1 minute', i::text
+      from generate_series(0, 9999) i`);
+    const home = { view: "home" } as const;
+    const plan = await db.execute(sql`explain (analyze, format json) ${digStatement(owner, home)}`);
+    expect(plan.rows[0]["QUERY PLAN"]).toMatchObject([{ Plan: { "Actual Rows": 20 } }]);
+    const { current, recent } = homeSections((await read(home)).digs);
+    expect(current?.scans).toBe(10000);
+    expect(current?.items).toHaveLength(20);
+    expect(recent).toEqual([]);
+    expect((await read({ view: "detail", anchor: current!.id, limit: 20 })).nextCursor).toBeTruthy();
+  });
+}

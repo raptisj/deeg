@@ -1,5 +1,5 @@
 import { requireUser } from "@/server/session";
-import { Library } from "@/features/discovery/library";
+import { HistoryViews } from "@/features/digs/history";
 
 export const metadata = { title: "History" };
 
@@ -8,7 +8,7 @@ export default async function History() {
   return (
     <>
       <h1 id="list-title" tabIndex={-1}>History</h1>
-      <Library collection="scans" />
+      <HistoryViews />
     </>
   );
 }

@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { testAuth } from "../test-auth";
 
 test("personal discovery rejects anonymous requests before validation", async ({ request }) => {
-  for (const [method, path] of [["GET", "shops"], ["GET", "shops/bad/scans"], ["GET", "albums/bad/shops"], ["PATCH", "scans/bad"], ["GET", "scans"], ["DELETE", "scans/bad"], ["GET", "library"],
+  for (const [method, path] of [["GET", "digs?view=home"], ["GET", "shops"], ["GET", "shops/bad/scans"], ["GET", "albums/bad/shops"], ["PATCH", "scans/bad"], ["GET", "scans"], ["DELETE", "scans/bad"], ["GET", "library"],
     ["POST", "library"], ["PATCH", "library/bad"], ["DELETE", "library/bad"]]) {
     const response = await request.fetch("/api/" + path, { method });
     expect(response.status()).toBe(401);
@@ -88,6 +88,8 @@ test("distinct sessions sync history and library while another account stays iso
     const { rows } = await pool.query(`insert into scans (user_id,album_id,status,scanned_at,idempotency_key)
       select id,$1,'completed',now(),gen_random_uuid() from "user" where email=$2 returning id`, [albumId, email]);
     const scan = "/api/scans/" + rows[0].id;
+    expect((await foreign.request.get("/api/digs?view=detail&anchor=" + rows[0].id)).status()).toBe(404);
+    expect((await page.request.get("/api/digs?view=home&userId=x")).status()).toBe(400);
     const api = "/api/library";
     const data = { albumId, status: "want" };
     expect((await foreign.request.patch(scan, { headers, data: { shopId: null } })).status()).toBe(404);
@@ -686,6 +688,107 @@ test("a gateway timeout recovers saved recognition and retries only MusicBrainz"
     // The test server has no MusicBrainz contact configured.
     expect(await response.json()).toMatchObject({ id, retry: "metadata", error: { code: "METADATA_UNAVAILABLE" } });
     expect(uploads).toBe(1);
+  } finally {
+    await pool.end();
+  }
+});
+
+test("digs preserve visits, layout, loaded records and origins on mobile and desktop", async ({ page, baseURL }) => {
+  const { pool, auth, register } = testAuth();
+  const email = randomUUID() + "@example.com";
+  const password = randomUUID();
+  const branch = randomUUID();
+  const album = randomUUID();
+  const group = randomUUID();
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const link = (name: string) => page.getByRole("link", { name, exact: true });
+  try {
+    await (await register(email, password))();
+    await pool.query(`insert into shops (id,slug,name,address,neighbourhood,city,country)
+      values ($1::uuid,$1::uuid::text,'Vinyl Room','1 Road','North','City','GR')`, [branch]);
+    await pool.query(`insert into albums (id,musicbrainz_release_group_id,title,artist_credit,metadata,provenance,fetched_at)
+      values ($1,$2,'Daylight','Quartet','{}',$3,now())`, [album, group,
+      { source: "musicbrainz", entity: "release-group", url: "https://musicbrainz.org/release-group/" + group }]);
+    await pool.query(`insert into scans (user_id,album_id,status,scanned_at,idempotency_key,shop_id)
+      select id,$1,'completed',now()-n*interval '1 minute',gen_random_uuid(),$2
+      from "user", generate_series(0,21) n where email=$3`, [album, branch, email]);
+    await login(page, email, password, baseURL!, auth);
+    const current = page.getByRole("region", { name: "Current dig" });
+    const recent = page.getByRole("region", { name: "Recent digs" });
+    await expect(current).toContainText("22 scans");
+    await expect(recent).toHaveCount(0);
+    await current.getByText("Current dig").click();
+    await expect(page.getByText("22 scans · 1 album · 0 Want")).toBeVisible();
+    await button("Want").click();
+    await expect(page.getByText(/No albums in this dig/)).toBeVisible();
+    await button("All").click();
+    await button("List").click();
+    await button("Load more").click();
+    const records = page.getByRole("link", { name: /Daylight/ });
+    await expect(records).toHaveCount(22);
+    await records.last().click();
+    await link("Back to Dig").click();
+    await expect(button("List")).toHaveAttribute("aria-pressed", "true");
+    await expect(records).toHaveCount(22);
+    await expect(records.last()).toBeInViewport();
+    await link("Back to Home").click();
+    await expect(current).toBeVisible();
+    await pool.query(`insert into scans (user_id,album_id,status,scanned_at,idempotency_key)
+      select id,$1,'completed',now(),gen_random_uuid() from "user" where email=$2`, [album, email]);
+    await page.reload();
+    await expect(current).toContainText("1 scan");
+    await recent.getByText("Vinyl Room").click();
+    await page.getByText("More digs at Vinyl Room").click();
+    await expect(page.getByText("Your discoveries here")).toBeInViewport();
+    await page.getByText("22 scans", { exact: true }).click();
+    await link("Back to Vinyl Room").click();
+    await expect(page.getByText("Your discoveries here")).toBeVisible();
+    await page.goto("/home");
+    await recent.getByText("All").click();
+    await expect(button("Digs")).toHaveAttribute("aria-pressed", "true");
+    await page.getByText("1 scan", { exact: true }).click();
+    await expect(page.getByText("1 scan · 1 album · 0 Want")).toBeVisible();
+    await expect(page.getByText(/More digs at/)).toHaveCount(0);
+    await link("Back to History").click();
+    await button("Scans").click();
+    await page.getByLabel("Artist or album").fill("Daylight");
+    await button("Search").click();
+    await button("Digs").click();
+    await button("Scans").click();
+    await expect(page.getByLabel("Artist or album")).toHaveValue("Daylight");
+  } finally {
+    await pool.end();
+  }
+});
+
+test("Home refreshes at the server deadline and keeps scanning available after a failed read", async ({ page, baseURL }) => {
+  const { pool, auth, register } = testAuth();
+  const email = randomUUID() + "@example.com";
+  const password = randomUUID();
+  try {
+    await (await register(email, password))();
+    const now = new Date();
+    const id = randomUUID();
+    let reads = 0;
+    await page.route("**/api/digs?view=home", route => {
+      reads++;
+      if (reads > 2) return route.fulfill({ status: 503 });
+      return route.fulfill({ json: {
+        now: now.toISOString(), nextCursor: null, digs: [{
+          id, start: now.toISOString(), end: now.toISOString(), scans: 1, albums: 1, matches: 1, wanted: 0,
+          expiresAt: reads === 1 ? new Date(now.getTime() + 1500).toISOString() : null, shop: null,
+          items: [{ id, albumId: id, title: "Test", artist: "Example", timestamp: now.toISOString(),
+            firstReleaseDate: null, artworkUrl: null }],
+        }],
+      } });
+    });
+    await login(page, email, password, baseURL!, auth);
+    await expect(page.getByText("Current dig")).toBeVisible();
+    await expect(page.getByText("Recent digs")).toBeVisible();
+    await expect(page.getByText("Current dig")).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByText("Couldn’t load digs. Retry")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Take photo" })).toBeEnabled();
   } finally {
     await pool.end();
   }
