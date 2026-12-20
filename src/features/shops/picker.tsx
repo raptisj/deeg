@@ -171,7 +171,11 @@ export function ShopControl() {
   );
 }
 
-export function EditScanShop({ id, shop }: { id: string; shop?: Shop | null }) {
+export function EditScanShop({ id, shop, label = "Edit shop" }: {
+  id: string;
+  shop?: Shop | null;
+  label?: string;
+}) {
   const client = useQueryClient();
   const toast = useToast();
   const edit = useMutation({
@@ -190,7 +194,7 @@ export function EditScanShop({ id, shop }: { id: string; shop?: Shop | null }) {
   return (
     <ShopPicker
       mode="history"
-      label="Edit shop"
+      label={label}
       current={shop}
       disabled={edit.isPending}
       onSelect={edit.mutate}

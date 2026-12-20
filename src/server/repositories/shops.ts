@@ -41,12 +41,17 @@ export function shopRepository(db: NodePgDatabase, owner: { id: string }) {
       })));
     },
     async forAlbum(albumId: string) {
-      const latest = max(scans.scannedAt);
-      const rows = await db.select({ ...shopFields, slug: shops.slug, active: shops.active, latest })
-        .from(scans).innerJoin(shops, eq(scans.shopId, shops.id))
+      const rows = await db.select({
+        id: scans.id, scannedAt: scans.scannedAt,
+        shop: { ...shopFields, slug: shops.slug, active: shops.active },
+      }).from(scans).leftJoin(shops, eq(scans.shopId, shops.id))
         .where(and(scope.scans, eq(scans.status, "completed"), eq(scans.albumId, albumId)))
-        .groupBy(shops.id).orderBy(desc(latest), asc(shops.name));
-      return albumShops.parse(rows.map(({ latest, ...shop }) => ({ ...shop, lastScan: latest?.toISOString() })));
+        .orderBy(desc(scans.scannedAt), desc(scans.id));
+      const groups = Map.groupBy(rows, row => row.shop?.id);
+      return albumShops.parse(Array.from(groups.values(), group => ({
+        shop: group[0].shop,
+        scans: group.map(({ id, scannedAt }) => ({ id, scannedAt: scannedAt?.toISOString() })),
+      })));
     },
     async edit(id: string, shopId: string | null) {
       await db.transaction(async tx => {

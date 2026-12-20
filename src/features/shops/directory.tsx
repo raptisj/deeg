@@ -13,6 +13,7 @@ import { albumShops, branchLabel, shopList, type Branch } from "@/lib/shops";
 import { AlbumThumbnail } from "../discovery/album-thumbnail";
 import { BackToTop, changeView, useAlbumOrigin, useListPosition } from "../discovery/list-navigation";
 import { useActiveShop } from "./active-shop";
+import { EditScanShop } from "./picker";
 
 function date(value: string) {
   return new Date(value).toLocaleDateString(undefined, { dateStyle: "medium" });
@@ -179,12 +180,35 @@ export function DiscoveredAt({ albumId }: { albumId: string }) {
   return <section className="mt-8 border-t pt-6">
     <h2 className="text-xl font-bold">Discovered at</h2>
     <ul className="divide-y">
-      {list.data.map(branch => <li key={branch.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-        {branch.active ? <Link className="font-semibold underline" href={"/discover/shops/" + branch.slug}>
-          {branch.name} · {branch.neighbourhood}
-        </Link> : <span>{branch.name} · {branch.neighbourhood}</span>}
-        <time dateTime={branch.lastScan} className="text-sm">{date(branch.lastScan)}</time>
-      </li>)}
+      {list.data.map(({ shop, scans }) => {
+        const latest = scans[0];
+        const label = shop ? "Edit shop" : "Add shop";
+        const name = shop ? shop.name + " · " + shop.neighbourhood : "No shop";
+        return <li key={shop?.id ?? "unassigned"} className="py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0 flex-1 wrap-anywhere">
+              {shop?.active ? <Link className="font-semibold underline" href={"/discover/shops/" + shop.slug}>
+                {name}
+              </Link> : <span>{name}</span>}
+              <time dateTime={latest.scannedAt} className="block text-sm text-muted-foreground">
+                {date(latest.scannedAt)}
+              </time>
+            </div>
+            {scans.length === 1 && <EditScanShop id={latest.id} shop={shop} label={label} />}
+          </div>
+          {scans.length > 1 && <details className="mt-1">
+            <summary className="cursor-pointer py-2 text-sm font-semibold">{label} · {scans.length} scans</summary>
+            <ul className="divide-y">
+              {scans.map(scan => <li key={scan.id} className="flex items-center justify-between gap-2 py-2">
+                <time dateTime={scan.scannedAt} className="text-sm">
+                  {new Date(scan.scannedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "medium" })}
+                </time>
+                <EditScanShop id={scan.id} shop={shop} label={label} />
+              </li>)}
+            </ul>
+          </details>}
+        </li>;
+      })}
     </ul>
   </section>;
 }

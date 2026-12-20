@@ -51,7 +51,10 @@ export function scanScenarios(db: NodePgDatabase) {
     const find = async (id: string) => (await directory.list()).find(item => item.id === id);
     expect(await find(a)).toMatchObject({ discoveries: 2, wanted: 1 });
     expect(await find(b)).toMatchObject({ discoveries: 1, wanted: 1 });
-    expect(await directory.forAlbum(albumId)).toHaveLength(2);
+    const groups = await directory.forAlbum(albumId);
+    expect(groups).toHaveLength(2);
+    expect(groups.find(group => group.shop?.id === a)?.scans.map(scan => scan.id).sort())
+      .toEqual([first.id, second.id].sort());
     expect(await shopRepository(db, other).forAlbum(albumId)).toEqual([]);
     expect((await discoveryRepository(db, other).list("scans", { limit: 1 }, a)).items).toEqual([]);
     const wanted = { limit: 1, status: "want", total: "1" } as const;
@@ -66,9 +69,15 @@ export function scanScenarios(db: NodePgDatabase) {
     await history.updateStatus(saved.row.id, "want");
     await directory.edit(elsewhere.id, null);
     expect(await find(b)).toMatchObject({ lastScan: null, discoveries: 0, wanted: 0 });
-    expect(await directory.forAlbum(albumId)).toMatchObject([{ id: a }]);
+    expect(await directory.forAlbum(albumId)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ shop: expect.objectContaining({ id: a }) }),
+      { shop: null, scans: [{ id: elsewhere.id, scannedAt: expect.any(String) }] },
+    ]));
+    expect(await shopRepository(db, other).forAlbum(albumId)).toEqual([]);
     await history.removeScan(first.id);
     await history.removeScan(second.id);
+    expect(await directory.forAlbum(albumId)).toMatchObject([{ shop: null, scans: [{ id: elsewhere.id }] }]);
+    await history.removeScan(elsewhere.id);
     expect(await directory.forAlbum(albumId)).toEqual([]);
     expect((await history.list("library", { limit: 1 })).items[0].status).toBe("want");
   });

@@ -51,7 +51,7 @@ Use the existing empty **Discover** page for **Record shops**. Show recent and o
 - **Discover → Start digging** beside a shop activates it and returns to Home in two taps from the main navigation.
 - Tapping the shop name opens `/discover/shops/[slug]` without activating it. Include **Start digging** on this page too.
 - **Your discoveries here** groups confirmed scans by local calendar date, newest first. **All** includes repeat scans. **Want** shows each currently wanted album once, at its latest scan here. Open the existing album page from either view.
-- On album details, **Discovered at** lists each associated branch once with its latest scan date. Hide the section when no associations remain.
+- On album details, **Discovered at** lists each associated branch once with its latest scan date. Group unassigned scans under **No shop**. Allow adding, changing or removing a shop for one confirmed scan at a time. Hide the section when no confirmed scans remain.
 
 Count discoveries as confirmed scans and wanted albums as distinct albums currently marked Want. A record scanned at two shops can appear in both Want views. Changing Library status updates both views. Deleting a scan removes only its evidence of discovery and preserves Library membership. A date group is not a verified visit, and historical scans say nothing about stock.
 

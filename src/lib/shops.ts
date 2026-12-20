@@ -16,8 +16,9 @@ export const shopList = z.array(shopLabel.extend({
   discoveries: z.int().nonnegative(), wanted: z.int().nonnegative(),
 }));
 export type Branch = z.infer<typeof shopList>[number];
-export const albumShops = z.array(shopLabel.extend({
-  slug: shopSlug, active: z.boolean(), lastScan: z.iso.datetime(),
+export const albumShops = z.array(z.strictObject({
+  shop: shopLabel.extend({ slug: shopSlug, active: z.boolean() }).nullable(),
+  scans: z.array(z.strictObject({ id: z.uuid(), scannedAt: z.iso.datetime() })).min(1),
 }));
 
 export function branchLabel({ id, name, address, neighbourhood, city }: Shop): Shop {

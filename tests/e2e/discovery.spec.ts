@@ -550,6 +550,21 @@ test("Discover opens a branch, restores Want from an album and starts a shop ses
     await scans.click();
     await expect(page.getByRole("heading", { name: "Discovered at" })).toBeVisible();
     await expect(page.getByRole("link", { name: name + " · North" })).toHaveCount(1);
+    await page.getByText("Edit shop · 2 scans").click();
+    const older = page.getByRole("button", { name: "Edit shop", exact: true }).last();
+    await older.click();
+    await page.getByRole("button", { name: "Remove shop" }).click();
+    const add = page.getByRole("button", { name: "Add shop", exact: true });
+    await expect(add).toBeVisible();
+    await expect(page.getByRole("button", { name: "Edit shop", exact: true })).toHaveCount(1);
+    const assignments = async () => (await pool.query(
+      "select shop_id from scans where album_id=$1 order by scanned_at desc", [album],
+    )).rows;
+    expect(await assignments()).toEqual([{ shop_id: id }, { shop_id: null }]);
+    await add.click();
+    await page.getByRole("dialog").getByRole("button", { name: new RegExp(name) }).click();
+    await expect(page.getByText("Edit shop · 2 scans")).toBeVisible();
+    expect(await assignments()).toEqual([{ shop_id: id }, { shop_id: id }]);
     await page.getByRole("link", { name: "Back to " + name }).click();
     await expect(scans).toHaveCount(1);
     await expect(page.getByRole("button", { name: "Want", exact: true })).toHaveAttribute("aria-pressed", "true");
