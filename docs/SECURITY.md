@@ -25,4 +25,6 @@
 
 ## Shop privacy
 
+Only register public business contacts. The [operator workflow](guides/shops.md) requires human confirmation of destinations before display. Validate HTTPS URLs and platform hosts, keep research notes out of the database and use external links without referrers. The browser sends the public destination address to Google Maps when Directions is opened.
+
 The registry is shared among signed-in users. Registration is an operator command with no browser write endpoint. Shop recency, counts, Want results and album associations use only the authenticated account’s completed scans and Library status. Keep shop identifiers out of provider requests. Clearing a scan association preserves the scan. Ending an active selection leaves earlier associations intact.

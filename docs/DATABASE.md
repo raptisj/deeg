@@ -4,6 +4,8 @@ See the [application schema](../src/db/schema/app.ts) for columns, constraints a
 
 ## Shared catalog
 
+- Migration 0010 adds optional phone, email and verification time plus an update timestamp to shops. Existing branches begin unverified. `shop_links` stores a URL and verification date per branch and platform. Management preserves branch UUIDs and slugs.
+
 - Migration 0009 adds `shops` with a stable UUID and unique slug per physical branch, plus nullable `scans.shop_id`. Existing scans stay unassigned. Mark closed branches inactive to preserve history. The picker derives recency from the signed-in account’s completed scans.
 
 - `albums` stores one record per MusicBrainz release group. Metadata refreshes preserve artwork state. `album_links` allows one link per album and platform.

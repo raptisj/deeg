@@ -1,0 +1,91 @@
+# Manage the record shop registry
+
+Use the operator CLI for branches and public business contacts. Every signed-in user sees the same active shops. The CLI has no access to personal scans through its menus. No account allowlist, admin web page or recurring AI job is required.
+
+## Choose a database
+
+| Task | Local Compose | Production |
+| --- | --- | --- |
+| Management menu | `pnpm shops` | `pnpm shops:prod` |
+| Quick registration, five required fields only | `pnpm shop:register` | `pnpm shop:register:prod` |
+| Review and import a file | `pnpm shops --file shop-reviews/branches.json` | `pnpm shops:prod --file shop-reviews/branches.json` |
+
+Both registration shortcuts also accept `--file PATH`. Use a terminal from the repository root. Each invocation performs one action. No branch is installed automatically.
+
+**Local** — Follow [setup](../SETUP.md) and apply migrations through `0010_shop_contacts` with `pnpm db:migrate`. The CLI uses the Compose password at 127.0.0.1 port 5433. Type **y** at each confirmation to save.
+
+**Production** — Follow [operator setup](database-migrations.md#production-setup-on-macos), [temporary network access](database-migrations.md#manual-network-access) and [migration review](database-migrations.md#manual-production-execution). Apply 0009 and 0010 if pending before releasing schema-dependent code. Run from a trusted checkout. The command uses the configured host, pinned CA and Keychain migration credential. Check the displayed production host and role. Confirm each operation by typing the exact action and slug displayed, for example `update velona-records-skg`. A plain **y** cancels. Remove temporary network access afterwards. Never share credentials with the research skill.
+
+Local and production registries are independent. Use the UUID from the intended database for every update.
+
+## Menu
+
+| Option | Behaviour |
+| --- | --- |
+| 1 List | Prints all branches, including inactive ones, as JSON with UUIDs, slugs, contact fields and timestamps. Copy the relevant rows for research. |
+| 2 Register | Enter five required fields, then optional contacts and links. Review the generated slug and all fields. |
+| 3 Edit | Select by UUID or slug. Enter keeps a value. Type `-` to remove an optional value. Review the changes and full result before confirming. |
+| 4 Import JSON | Enter a path to a file in the format below. |
+| 5 Deactivate | Hide a closed branch from new selections and Discover. Preserve previous discoveries and references. |
+| 6 Reactivate | Restore the original branch with its existing UUID and slug. |
+| 7 Verify | After checking the full listing, refresh verification dates without editing the details or changing active status. |
+| 0 Exit | Leave without saving. |
+
+Keep one record per physical branch. Edit a relocation or rename and register a separate new location. Always check alternative spellings and inactive entries. The CLI checks address, city and country, but cannot infer that two spellings represent the same site. Include a unit number for shared buildings. An exact repeat leaves the record alone. Resolve suspected duplicates manually. No delete or merge action is provided.
+
+Slugs use normalized names with Greek transliteration and a city suffix. For Greece, Athens uses `ath` and Thessaloniki uses `skg`. Other cities use their normalized name. A collision adds the neighbourhood and then a number if necessary. Existing slugs never change.
+
+## Research and review
+
+Use the [repository skill](../../.agents/skills/deeg-shop-research/SKILL.md) in a Codex session opened in this repository. If it is absent from an existing session, start a new one or reference the file directly.
+
+> $deeg-shop-research Prepare registrations for Velona Records and Lotus Record Shop in Thessaloniki, Greece. Include sources and flag ambiguous social profiles.
+
+> $deeg-shop-research Refresh the attached branch list. Keep the UUIDs, propose only verified changes and identify stale contacts separately.
+
+For refreshes, supply the relevant rows from **List**. The skill prepares JSON and separate Markdown notes in the Git-ignored `shop-reviews/` directory. It does not import, approve or publish anything. Review the sources, shop identity and contacts. Avoid private addresses, personal contact details, unconfirmed seller identities and unverified redirects.
+
+Check a file without connecting to any database or opening Keychain.
+
+```sh
+pnpm shops --check shop-reviews/branches.json
+```
+
+This checks structure and field formats. Branch identity, UUID existence and duplicates are checked against the selected database at import. Review all previews before confirming. An unexpected answer cancels the entire batch. All changes commit together after the final confirmation. If the registry changed during review, rerun and check the new preview.
+
+## JSON contract
+
+Use one object or an array of 1–100 objects, up to one million characters in UTF-8. These examples are illustrative.
+
+```json
+[
+  {
+    "name": "Example Records",
+    "address": "1 Example Street",
+    "neighbourhood": "Centre",
+    "city": "Thessaloniki",
+    "country": "Greece",
+    "website": "https://records.example.org/",
+    "email": "hello@records.example.org"
+  }
+]
+```
+
+Without an ID, all five location and name fields are required. To change an existing branch, provide its actual UUID and only changed fields.
+
+```json
+{
+  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "website": "https://new.example.org/"
+}
+```
+
+- **Required fields** — `name`, `address`, `neighbourhood`, `city`, `country`. Each accepts 1–200 characters.
+- **Optional contacts** — `phone` in international format with a leading plus and 7–15 digits, and `email` as a business email address.
+- **Optional links** — `website` accepts a reviewed HTTPS domain. `instagram` and `facebook` accept direct HTTPS profile URLs. `discogs` accepts an HTTPS seller URL such as `https://www.discogs.com/seller/Example/profile`. Use the platform domain with or without www. Remove tracking parameters and fragments from profiles.
+- **Updates** — Omitted fields and null optional values preserve existing information. Use Edit for deliberate removal. A branch UUID can appear only once per file. Unknown IDs, unknown fields, manual slugs, timestamps and status changes are rejected. The complete List output is for research, not direct import.
+- **Verification** — Registration, changes to details and Verify attest that the operator reviewed the entire resulting listing and all links. Status changes alone do not renew verification. Use Verify for an unchanged listing. An import never silently reactivates a branch.
+
+## Check the result
+
+Open Discover and select the shop. Directions uses the public branch address with [Google Maps URLs](https://developers.google.com/maps/documentation/urls/get-started). Other actions appear only when verified information exists. Links open externally. The app does not fetch profiles, check inventory or send personal scan history. A shop with no contacts still supports directions, scanning and private history.

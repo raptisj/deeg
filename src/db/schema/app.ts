@@ -94,8 +94,23 @@ export const shops = pgTable("shops", {
   city: text("city").notNull(),
   country: text("country").notNull(),
   active: boolean("active").notNull().default(true),
+  phone: text("phone"),
+  email: text("email"),
+  verifiedAt: time("verified_at"),
+  updatedAt: updated(),
   createdAt: created(),
 });
+
+export const shopLinks = pgTable("shop_links", {
+  id: id(),
+  shopId: uuid("shop_id").notNull().references(() => shops.id),
+  platform: text("platform").notNull(),
+  url: text("url").notNull(),
+  verifiedAt: time("verified_at").notNull(),
+}, t => [
+  unique().on(t.shopId, t.platform),
+  check("shop_platform", sql`${t.platform} in ('website', 'instagram', 'facebook', 'discogs')`),
+]);
 
 export const scans = pgTable("scans", {
   shopId: uuid("shop_id").references(() => shops.id),

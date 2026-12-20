@@ -1,3 +1,4 @@
+import { contacts } from "./shop-links.mjs";
 import { z } from "zod";
 
 export const shopLabel = z.strictObject({
@@ -10,6 +11,7 @@ export const shopLabel = z.strictObject({
 export type Shop = z.infer<typeof shopLabel>;
 export const shopSlug = z.string().max(200).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 export const shopList = z.array(shopLabel.extend({
+  country: z.string().min(1), contacts,
   slug: shopSlug, lastScan: z.iso.datetime().nullable(),
   discoveries: z.int().nonnegative(), wanted: z.int().nonnegative(),
 }));

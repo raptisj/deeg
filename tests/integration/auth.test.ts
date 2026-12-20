@@ -1,4 +1,4 @@
-import { registerShop } from "../../scripts/register-shop.mjs";
+import { manageShops, registerShop } from "../../scripts/register-shop.mjs";
 import { creditScenarios } from "./credit-scenarios";
 import { relatedScenarios } from "./related-scenarios";
 import { discoveryScenarios } from "./discovery-scenarios";
@@ -67,22 +67,60 @@ afterAll(() => pool.end());
 
 test("operator registration is repeatable and rejects conflicting branches", async () => {
   const client = await pool.connect();
-  const shop = { slug: "demo", name: "Demo", address: "123 Road", city: "City", country: "GR", neighbourhood: "Centre" };
+  const shop = { name: "Demo", address: "123 Road", city: "City", country: "GR", neighbourhood: "Centre" };
   try {
-    const first = await registerShop(client, shop);
+    const first = await registerShop(client, shop, "demo-city");
     expect(first.created).toBe(true);
-    expect(await registerShop(client, shop)).toEqual({ id: first.id, created: false });
-    await expect(registerShop(client, { ...shop, slug: "alias", address: "123 ROAD" })).rejects.toThrow("Conflicting");
-    await expect(registerShop(client, { ...shop, address: "Other" })).rejects.toThrow("Conflicting");
-    await expect(registerShop(client, { ...shop, name: " " })).rejects.toThrow();
+    expect(await registerShop(client, shop, "demo-city")).toEqual({ id: first.id, created: false });
+    await expect(registerShop(client, { ...shop, name: "Alias", address: "123 ROAD" }, "alias-city")).rejects.toThrow("Conflicting");
+    await expect(registerShop(client, { ...shop, address: "Other" }, "demo-city")).rejects.toThrow("registry changed");
+    const second = await registerShop(client, { ...shop, address: "Other" }, "demo-city-centre");
+    expect(second.created).toBe(true);
+    expect(second.id).not.toBe(first.id);
+    await expect(registerShop(client, { ...shop, name: " " }, "demo-city")).rejects.toThrow();
   } finally {
     client.release();
   }
 });
 
-test("upgrade and repeat migration preserve identity and produce nineteen tables", async () => {
+test("shop management previews, cancels and applies atomic changes while keeping branch identity", async () => {
+  const client = await pool.connect();
+  const input = { name: "Blue", address: "1 Road", city: "Athens", country: "GR", neighbourhood: "Centre",
+    website: "https://blue.example.org", phone: "+302100000000" };
+  const branch = async () => (await client.query("SELECT * FROM shops WHERE slug='blue-ath'")).rows[0];
+  const run = (answers: string[], entries?: unknown) => manageShops(client, {
+    question: async () => answers.shift() ?? "",
+  }, { production: false, menu: true, entries });
+  try {
+    await run(["y","n"], [input, { ...input, address: "2 Road" }]);
+    expect(await branch()).toBeUndefined();
+    await run(["y"], input);
+    const { id } = await branch();
+    await run(["y"], { id, name: "Renamed", address: "3 Road", phone: null, instagram: "https://instagram.com/demo" });
+    expect(await branch()).toMatchObject({ id, name: "Renamed", address: "3 Road", phone: input.phone, verified_at: expect.any(Date) });
+    const links = async () => (await client.query("SELECT platform FROM shop_links WHERE shop_id=$1 ORDER BY platform", [id])).rows;
+    expect(await links()).toEqual([{ platform: "instagram" }, { platform: "website" }]);
+    await run(["3","blue-ath","","","","","","-","","-","","","","y"]);
+    expect(await links()).toEqual([{ platform: "instagram" }]);
+    expect((await branch()).phone).toBeNull();
+    await run(["5",id,"y"]);
+    expect((await branch()).active).toBe(false);
+    await run(["6","blue-ath","y"]);
+    expect((await branch()).active).toBe(true);
+    await run(["7",id,"y"]);
+    await expect(manageShops(client, { question: async () => {
+      await pool.query("UPDATE shops SET name='Concurrent' WHERE id=$1", [id]);
+      return "y";
+    } }, { production: false, menu: true, entries: { id, name: "Stale" } })).rejects.toThrow("registry changed");
+    expect((await branch()).name).toBe("Concurrent");
+  } finally {
+    client.release();
+  }
+});
+
+test("upgrade and repeat migration preserve identity and produce twenty tables", async () => {
   const tables = await pool.query("select tablename from pg_tables where schemaname='public'");
-  expect(tables.rows).toHaveLength(19);
+  expect(tables.rows).toHaveLength(20);
   const [item] = await db.select().from(libraryItems).where(eq(libraryItems.id, legacyId));
   expect(item).toMatchObject({ userId: "fixture", status: "want", savedAt: new Date("2026-01-01T00:00:00Z") });
   const duplicate = await pool.query(`insert into bookmarks (user_id,album_id)

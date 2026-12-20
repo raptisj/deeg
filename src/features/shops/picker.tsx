@@ -150,7 +150,7 @@ export function ShopControl() {
         <Button
           variant="link"
           size="auto"
-          className="py-2"
+          className="py-1"
           onClick={() => choose(null)}
         >
           End

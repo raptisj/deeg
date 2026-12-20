@@ -84,6 +84,8 @@ Playwright runs the production build at `127.0.0.1:3100` using desktop and mobil
 
 ## Documentation
 
+[Manage record shops](docs/guides/shops.md) covers the operator CLI, research skill and JSON imports.
+
 | Area                | Guides                                                                                                                                   |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | Product             | [User guide](docs/PRODUCT.md) · [AI and related discoveries](docs/AI.md) · [Metadata and licensing](docs/METADATA.md)                    |

@@ -1,0 +1,4 @@
+interface:
+  display_name: "deeg shop research"
+  short_description: "Verify record shops and prepare deeg imports"
+  default_prompt: "Use $deeg-shop-research to check these record shops and prepare a reviewable JSON import for deeg."

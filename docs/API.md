@@ -31,7 +31,7 @@ Use internal album UUIDs for `:id`. Only search accepts query parameters.
 
 ## History and library
 
-- `GET /shops` lists active branches with the account’s latest confirmed scan time per branch (`lastScan`, null if unused). Recent branches come first. Each row includes a stable slug, confirmed scan count (`discoveries`) and distinct currently wanted album count (`wanted`). No query parameters.
+- `GET /shops` lists active branches with the account’s latest confirmed scan time per branch (`lastScan`, null if unused). Recent branches come first. Each row includes the country, a `contacts` object (empty until verified, with optional phone, email, website, Instagram, Facebook and Discogs fields), a stable slug, confirmed scan count (`discoveries`) and distinct currently wanted album count (`wanted`). No query parameters.
 - `GET /shops/:id/scans` takes the branch UUID and accepts `limit`, `cursor`, `total=1` and optional `status=want`. Returns the same private page shape as History. Want selects the latest scan per wanted album at this branch before pagination.
 - `GET /albums/:id/shops` lists the account’s latest confirmed scan date per associated branch, including inactive branches. No query parameters. Returns an empty list without matching scans.
 - `GET /scans` includes the shop label or null on each History entry. `PATCH /scans/:id` takes and returns `{shopId: UUID | null}` for an owned completed scan. Retry and confirmation cannot reassign a shop. A new scan with an unavailable shop returns 400 `INVALID_SHOP` before recognition.

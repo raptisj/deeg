@@ -71,6 +71,13 @@
       "when": 1797709471941,
       "tag": "0009_record_shops",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797758272846,
+      "tag": "0010_shop_contacts",
+      "breakpoints": true
     }
   ]
 }

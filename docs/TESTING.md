@@ -28,4 +28,6 @@ The browser harness enables the three credit switches with an empty MusicBrainz 
 
 ## Record shops
 
+Test file structure with `pnpm shops --check PATH`. Cover generated slug collisions, invalid links, UUID patches, explicit removal, cancellation, concurrent changes and status changes. Verify multiple links leave discovery counts unchanged.
+
 Production registration tests mock Keychain and database access. Local integration tests register temporary branches and check identity conflicts, attribution, account isolation and Want counts. Playwright uses the disposable suite database for the picker, draft restoration, History corrections, Discover, album return and session activation. On a real phone, try switching between two branches and scanning without a shop after ending the session.

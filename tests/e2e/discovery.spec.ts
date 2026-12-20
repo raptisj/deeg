@@ -468,6 +468,9 @@ test("Discover opens a branch, restores Want from an album and starts a shop ses
     await pool.query(`insert into albums (id,musicbrainz_release_group_id,title,artist_credit,metadata,provenance,fetched_at)
       values ($1,$2,'Night Sky','Blue Moon','{}',$3,now())`, [album, group,
       { source: "musicbrainz", entity: "release-group", url: "https://musicbrainz.org/release-group/" + group }]);
+    await pool.query("update shops set verified_at=now(),phone='+302310000000' where id=$1", [id]);
+    await pool.query(`insert into shop_links (shop_id,platform,url,verified_at) values
+      ($1,'website','https://shop.example.com/',now()), ($1,'instagram','https://instagram.com/demo/',now())`, [id]);
     await pool.query(`insert into scans (user_id,album_id,status,scanned_at,idempotency_key,shop_id)
       select id,$1,'completed',now()-n*interval '1 day',gen_random_uuid(),$2
       from "user", generate_series(0,1) n where email=$3`, [album, id, email]);
@@ -485,6 +488,13 @@ test("Discover opens a branch, restores Want from an album and starts a shop ses
     await row.getByRole("link").click();
     const scans = page.getByRole("link", { name: /Night Sky/ });
     await expect(scans).toHaveCount(2);
+    const links = page.getByRole("group", { name: "Shop links" });
+    await expect(links.getByText("Website")).toHaveAttribute("href", "https://shop.example.com/");
+    await expect(links.getByText("Instagram")).toHaveAttribute("rel", "noopener noreferrer");
+    await expect(links.getByText("Call")).toHaveAttribute("href", "tel:+302310000000");
+    await expect(links.getByText("Discogs")).toHaveCount(0);
+    await expect(links.getByText("Directions")).toHaveAttribute("href",
+      "https://www.google.com/maps/dir/?api=1&destination=1+Road%2C+City%2C+GR");
     await expect(discover).toHaveAttribute("aria-current", "page");
     await page.getByRole("button", { name: "Want", exact: true }).click();
     await expect(scans).toHaveCount(1);

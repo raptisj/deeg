@@ -31,6 +31,8 @@
 
 ## Discover
 
+- On a shop page, choose **Directions** to open Google Maps. Verified websites, Instagram, Facebook, Discogs seller profiles, phone and email appear when available.
+
 - Open **Discover** to browse record shops. Recent shops show your last scan, confirmed scan count and number of different albums currently on your Want list. If the directory is empty, you can still scan on Home.
 - Tap **Start digging** on a row or shop page to select that branch and return to Home. Opening a shop by name leaves your selection alone.
 - **Your discoveries here** groups scans by local date. **All** includes repeat scans. **Want** shows each currently wanted album once under its latest scan at this branch. Tap an album to open it and use the back arrow to return to the same view.
