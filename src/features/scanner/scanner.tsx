@@ -239,7 +239,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
     signal: AbortSignal;
   };
   const mutation = useMutation({
-    mutationFn: ({ action, selected, choice, signal }: Write) => {
+    mutationFn: async ({ action, selected, choice, signal }: Write) => {
       const path = action === "scan" ? "" : `/${attempt?.id}/${action}`;
       const options: RequestInit = { method: "POST", signal };
       if (action === "confirm") {
@@ -271,7 +271,21 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
         options.headers = headers;
       }
       // A failed operation may still return a validated, recoverable scan.
-      return request("/api/scans" + path, scanView, options, true);
+      try {
+        return await request("/api/scans" + path, scanView, options, true);
+      } catch (error) {
+        if (signal.aborted || !(error instanceof UnexpectedResponse) ||
+            (error.status !== 408 && error.status !== 504)) throw error;
+        // A gateway can replace the response after recognition has already finished.
+        // Check the existing attempt once, without resending the photo or starting AI.
+        const target = action === "scan" ? { key: photo.current?.key } : { id: attempt?.id };
+        setProgress("Checking saved scan…");
+        const saved = await request("/api/scans/recover", scanView, {
+          method: "POST", ...jsonBody({ status: error.status, target }), signal,
+        }).catch(() => null);
+        if (!saved || saved.revision === attempt?.revision) throw error;
+        return saved;
+      }
     },
   });
 
@@ -282,7 +296,8 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
   ) {
     setRestored(null);
     await run(
-      action === "confirm" ? "Verifying with MusicBrainz…" : "Checking cover…",
+      action === "confirm" || (action === "retry" && attempt?.retry === "metadata")
+        ? "Checking MusicBrainz…" : "Checking cover…",
       async (signal) => {
         const current = photo.current;
         if (current && current.expires <= Date.now()) {
@@ -335,6 +350,13 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
     return "";
   }
 
+  function scanErrorMessage() {
+    if (scan?.retry !== "metadata" || !scan.error) return scan?.error?.message;
+    const code = scan.error.code;
+    if (!["METADATA_UNAVAILABLE", "METADATA_TIMEOUT", "TIMEOUT"].includes(code)) return scan.error.message;
+    const issue = code === "METADATA_UNAVAILABLE" ? "MusicBrainz is temporarily unavailable." : "The album lookup timed out.";
+    return `${issue} Your suggested matches are saved. Retry MusicBrainz without another AI call.`;
+  }
   const waiting =
     scan?.status === "identifying" || scan?.status === "verifying";
   const results = searchResults.data?.candidates ?? scan?.candidates ?? [];
@@ -455,7 +477,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
       <p role="status" aria-live="polite">
         {searchResults.isFetching
           ? "Searching MusicBrainz…"
-          : progress || notice || searchErrorMessage() || scan?.error?.message}
+          : progress || notice || searchErrorMessage() || scanErrorMessage()}
       </p>
       {preview && !busy && !expiry && (
         <p className="text-sm">

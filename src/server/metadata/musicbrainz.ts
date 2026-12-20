@@ -46,6 +46,7 @@ async function json(response: Response): Promise<unknown> {
 }
 
 const temporary = new Set([429, 502, 503, 504]);
+export type ScanTrace = { requestId: string; deadline: number };
 type CreditTrace = {
   requestId: string;
   stage: "browse" | "release";
@@ -69,19 +70,22 @@ function report(trace: CreditTrace, outcome: "retry" | "failed" | "complete" | "
 }
 
 export function musicBrainz(userAgent: string | undefined, throttle = sharedThrottle) {
-  async function get(url: URL, trace?: CreditTrace) {
+  async function get(url: URL, budget?: CreditTrace | ScanTrace) {
     if (!musicBrainzAgent.safeParse(userAgent).success) throw new MetadataError("UNAVAILABLE");
     url.searchParams.set("fmt", "json");
-    const attempts = trace ? 3 : 2;
+    const trace = budget && "stage" in budget ? budget : undefined;
+    const scan = trace ? undefined : budget;
+    const attempts = budget ? 3 : 2;
     for (let attempt = 1; attempt <= attempts; attempt++) {
       let status: number | undefined;
+      let networkFailure = false;
       if (trace) {
         trace.attempt = attempt;
         trace.httpStatus = undefined;
       }
       try {
         return await throttle.run(async () => {
-          const remaining = trace ? Math.min(5000, trace.deadline - Date.now()) : 5000;
+          const remaining = budget ? Math.min(5000, budget.deadline - Date.now()) : 5000;
           if (remaining <= 0) throw new MetadataError("TIMEOUT");
           const signal = AbortSignal.timeout(remaining);
           try {
@@ -97,19 +101,31 @@ export function musicBrainz(userAgent: string | undefined, throttle = sharedThro
             throw new MetadataError(status === 404 ? "NOT_FOUND" : "UNAVAILABLE");
           } catch (error) {
             if (error instanceof MetadataError) throw error;
+            networkFailure = status === undefined || (status >= 200 && status < 300);
             throw new MetadataError(signal.aborted ? "TIMEOUT" : "UNAVAILABLE");
           }
         }, !!trace);
       } catch (error) {
-        const transient = error instanceof MetadataError &&
-          ((trace && error.code === "TIMEOUT") || (error.code === "UNAVAILABLE" &&
-            (status === undefined ? !!trace : temporary.has(status))));
-        if (!transient || attempt === attempts) throw error;
-        if (!trace) continue;
-        // Wait outside the shared queue. Scans can proceed first when the cooldown ends.
-        const delay = Math.max(1500 * attempt, throttle.cooldownMs());
-        if (Date.now() + delay >= trace.deadline) throw error;
-        report(trace, "retry", error, delay);
+        const transient = error instanceof MetadataError && (
+          (budget && error.code === "TIMEOUT") ||
+          (error.code === "UNAVAILABLE" && (
+            (budget && networkFailure) || (status !== undefined && temporary.has(status))
+          ))
+        );
+        // Sleep outside the shared queue. Never schedule a scan retry past its deadline.
+        const delay = budget ? Math.max(1500 * attempt, throttle.cooldownMs()) : 0;
+        const retry = transient && attempt < attempts &&
+          (!budget || Date.now() + delay < budget.deadline) && (!scan || delay <= 5000);
+        if (scan) console.info(JSON.stringify({
+          event: "musicbrainz_scan", requestId: scan.requestId,
+          stage: url.searchParams.has("query") ? "search" : "lookup",
+          attempt, httpStatus: status, outcome: retry ? "retry" : "failed",
+          errorCode: error instanceof MetadataError ? error.code : "UNKNOWN",
+          delayMs: retry ? delay : undefined,
+        }));
+        if (!retry) throw error;
+        if (!budget) continue;
+        if (trace) report(trace, "retry", error, delay);
         await new Promise(resolve => setTimeout(resolve, delay));
       }
     }
@@ -117,22 +133,22 @@ export function musicBrainz(userAgent: string | undefined, throttle = sharedThro
   }
 
   return {
-    async search(input: SearchInput) {
+    async search(input: SearchInput, scan?: ScanTrace) {
       const parsed = searchInput.safeParse(input);
       if (!parsed.success) throw new MetadataError("INVALID_INPUT");
       const url = new URL(endpoint);
       url.searchParams.set("query", query(parsed.data));
       url.searchParams.set("limit", "10");
-      const groups = searchResult.safeParse(await get(url)).data?.["release-groups"];
+      const groups = searchResult.safeParse(await get(url, scan)).data?.["release-groups"];
       if (!groups) throw new MetadataError("INVALID_RESPONSE");
       return [...new Map(groups.map((group) => [group.musicbrainzId, group])).values()];
     },
-    async lookup(id: string) {
+    async lookup(id: string, scan?: ScanTrace) {
       const key = mbid.safeParse(id).data;
       if (!key) throw new MetadataError("INVALID_INPUT");
       const url = new URL(key, endpoint);
       url.searchParams.set("inc", "artist-credits");
-      const raw = await get(url);
+      const raw = await get(url, scan);
       const result = releaseGroup.safeParse(raw).data;
       if (!result || result.musicbrainzId !== key) throw new MetadataError("INVALID_RESPONSE");
       const artists = z.object({

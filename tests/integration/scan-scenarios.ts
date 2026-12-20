@@ -237,7 +237,7 @@ export function scanScenarios(db: NodePgDatabase) {
     const attempts = await Promise.all([service.start(key, image(), deadline()), service.start(key, image(), deadline())]);
     expect(attempts[0].row.id).toBe(attempts[1].row.id);
     expect(execute).toHaveBeenCalledTimes(1);
-    expect(lookup).toHaveBeenCalledWith(match.musicbrainzId);
+    expect(lookup).toHaveBeenCalledWith(match.musicbrainzId, expect.objectContaining({ deadline: expect.any(Number) }));
     const completed = await service.read(attempts[0].row.id);
     expect(view(completed)).toMatchObject({ status: "completed", verified: match, candidates: [] });
     expect(onCompleted.mock.calls).toEqual([[match.musicbrainzId]]);
@@ -323,8 +323,14 @@ export function scanScenarios(db: NodePgDatabase) {
     const { service, execute, search, lookup } = await setup();
     search.mockRejectedValueOnce(new MetadataError("TIMEOUT"));
     lookup.mockRejectedValueOnce(new MetadataError("UNAVAILABLE"));
-    const { row } = await service.start(randomUUID(), image(), deadline());
-    expect(view(row).retry).toBe("metadata");
+    const key = randomUUID();
+    const { row } = await service.start(key, image(), deadline());
+    const other = await setup();
+    await expect(other.service.readByKey(key)).rejects.toMatchObject({ status: 404 });
+    expect(view(await service.readByKey(key))).toMatchObject({
+      id: row.id, retry: "metadata", error: { code: "METADATA_TIMEOUT" },
+    });
+    expect((await service.start(key, image(), deadline())).created).toBe(false);
     const result = await service.retry(row.id, row.revision, deadline());
     expect(view(result)).toMatchObject({ retry: "metadata", error: { code: "METADATA_UNAVAILABLE" } });
     const done = await service.retry(row.id, result.revision, deadline());

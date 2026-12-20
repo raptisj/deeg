@@ -18,6 +18,8 @@
 - A clear, verified match saves automatically. For ambiguous matches, choose a suggestion or search by artist or album. When artwork is enabled, suggestions and search results show available covers, with a record icon as the fallback.
 - If there’s no confirmed match, try scanning the back cover if it shows the artist, album title or tracklist. You can also search by artist or album.
 - If the photo appears unrelated to an album, take another photo or choose a different image. If the cover is unclear or unrecognized, you can also search manually.
+- If MusicBrainz is temporarily unavailable after recognition, Deeg retries automatically. If the lookup still fails, choose **Retry MusicBrainz** to use the saved suggestions without another photo or AI call.
+- If the server response times out, Deeg checks for a saved scan. Choose **Check scan status** if it is still running.
 - The saved scan shows a small album cover when artwork is enabled and available, or a record icon otherwise. Open the matched album or revisit your three most recent scans.
 
 ## Album details

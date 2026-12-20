@@ -630,3 +630,60 @@ test("Discover opens a branch, restores Want from an album and starts a shop ses
     await pool.end();
   }
 });
+
+test("a gateway timeout recovers saved recognition and retries only MusicBrainz", async ({ page, baseURL }) => {
+  const { pool, auth, register } = testAuth();
+  const email = randomUUID() + "@example.com";
+  const password = randomUUID();
+  const id = randomUUID();
+  const revision = randomUUID();
+  try {
+    await (await register(email, password))();
+    await page.route("**/api/settings", route => route.fulfill({
+      json: { preferredProvider: "openai", billingMode: "hosted" },
+    }));
+    await login(page, email, password, baseURL!, auth);
+    await expect(page.getByText("1 scan left today")).toBeVisible();
+    const recovery = { status: 504, target: { id } };
+    const endpoint = "/api/scans/recover";
+    expect((await page.request.post(endpoint, {
+      headers: { origin: "https://example.invalid" }, data: recovery,
+    })).status()).toBe(403);
+    expect((await page.request.post(endpoint, {
+      headers: { origin: baseURL! }, data: { ...recovery, userId: randomUUID() },
+    })).status()).toBe(400);
+
+    let uploads = 0;
+    await page.route("**/api/scans", async route => {
+      uploads++;
+      const key = route.request().headers()["idempotency-key"];
+      const progress = {
+        revision, recognitionProvider: "openai",
+        hints: [{ artist: "Example", title: "Test", year: null, confidence: "high" }],
+        failure: { status: 503, error: {
+          code: "METADATA_UNAVAILABLE", message: "MusicBrainz unavailable", retryable: true,
+        } },
+      };
+      await pool.query(`insert into scans (id,user_id,status,idempotency_key,candidates)
+        select $1,id,'failed',$2,$3 from "user" where email=$4`, [id, key, progress, email]);
+      await route.fulfill({ status: 504, body: "Gateway timeout" });
+    });
+    const buffer = await sharp({ create: { width: 48, height: 48, channels: 3, background: "blue" } }).png().toBuffer();
+    await page.getByLabel("Gallery image").setInputFiles({ name: "test.png", mimeType: "image/png", buffer });
+    const recovered = page.waitForResponse(response => response.url().endsWith(endpoint));
+    await page.getByRole("button", { name: "Scan cover" }).click();
+    expect((await recovered).status()).toBe(200);
+    await expect(page.getByText(/MusicBrainz is temporarily unavailable.*without another AI call/)).toBeVisible();
+    await expect(page.getByAltText("Selected cover")).toHaveCount(0);
+    const retry = page.waitForResponse(response => response.url().endsWith("/scans/" + id + "/retry"));
+    await page.getByRole("button", { name: "Retry MusicBrainz" }).click();
+    const response = await retry;
+    expect(response.request().postDataBuffer()?.length ?? 0).toBe(0);
+    expect(response.request().headers()["idempotency-key"]).toBe(revision);
+    // The test server has no MusicBrainz contact configured.
+    expect(await response.json()).toMatchObject({ id, retry: "metadata", error: { code: "METADATA_UNAVAILABLE" } });
+    expect(uploads).toBe(1);
+  } finally {
+    await pool.end();
+  }
+});

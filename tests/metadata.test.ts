@@ -150,3 +150,53 @@ test.each([
     expect.objectContaining({ method: "HEAD", redirect: "manual", cache: "no-store" }),
   );
 });
+
+test("scan searches back off after network and HTTP failures and log only safe fields", async () => {
+  vi.useFakeTimers();
+  const fetch = vi.fn()
+    .mockRejectedValueOnce(new Error("private diagnostic"))
+    .mockResolvedValueOnce(new Response(null, { status: 503, headers: { "Retry-After": "4" } }))
+    .mockResolvedValueOnce(Response.json({ "release-groups": [raw] }));
+  vi.stubGlobal("fetch", fetch);
+  const log = vi.spyOn(console, "info").mockImplementation(() => {});
+  try {
+    const trace = { requestId: crypto.randomUUID(), deadline: Date.now() + 10000 };
+    const pending = client().search({ artist: "private artist", title: "private album" }, trace);
+    await vi.advanceTimersByTimeAsync(1499);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await pending).toHaveLength(1);
+    const common = { event: "musicbrainz_scan", stage: "search", requestId: trace.requestId,
+      outcome: "retry", errorCode: "UNAVAILABLE" };
+    expect(log.mock.calls.map(([line]) => JSON.parse(line))).toEqual([
+      { ...common, attempt: 1, delayMs: 1500 },
+      { ...common, attempt: 2, delayMs: 4000, httpStatus: 503 },
+    ]);
+  } finally {
+    log.mockRestore();
+  }
+});
+
+test("scan lookups retry a timeout but never overrun the deadline or retry a missing album", async () => {
+  vi.useFakeTimers();
+  const fetch = vi.fn()
+    .mockRejectedValueOnce(new Error("timeout"))
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(new Response(null, { status: 404 }));
+  vi.stubGlobal("fetch", fetch);
+  const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(AbortSignal.abort());
+  try {
+    const trace = { requestId: crypto.randomUUID(), deadline: Date.now() + 2000 };
+    const pending = expect(client().lookup(id, trace)).rejects.toMatchObject({ code: "UNAVAILABLE" });
+    await vi.advanceTimersByTimeAsync(1500);
+    await pending;
+    expect(timeout).toHaveBeenLastCalledWith(500);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    await expect(client().lookup(id, trace)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(fetch).toHaveBeenCalledTimes(3);
+  } finally {
+    timeout.mockRestore();
+  }
+});

@@ -14,6 +14,10 @@ doctl apps logs "$DEEG_APP_ID" web --type run --tail 100
 
 Filter runtime logs for `scan_stage` and group by `requestId`. Recognition reports the provider when known, the outcome and the number of AI suggestions. A successful `musicbrainz_search` with `matchCount` of zero means none of those suggestions returned a match. It cannot establish whether the suggestion was inaccurate or the catalog lacked the album. Failed stages include an error code. Manual text searches are excluded.
 
+Filter for `scan_request` to see upload results, elapsed milliseconds and response status. A `gateway` event records a browser-reported unexpected 408 or 504 only if the recovery request reaches Deeg. It cannot identify which intermediary produced the response. The `recovery` event shares that request ID. The original scan has a separate request ID.
+
+Filter for `musicbrainz_scan` for failed search and lookup attempts, including upstream HTTP status when available and the next retry delay. Match the request ID to `scan_stage`. Shared concurrent lookups log upstream attempts under the initiating request.
+
 Filter for `musicbrainz_credits` to diagnose enrichment. Group by the refresh request ID. Each retry logs the stage, attempt, HTTP status when available and delay. The final adapter outcome distinguishes complete, empty, ambiguous and failed. Validation diagnostics include only the first issue code and a filtered field path. A complete adapter response still needs a successful database write.
 
 Check the intended deployment ID. An older version can remain active after a failed rollout. For failures, set `DEPLOY_ID` from the list and inspect that deployment.

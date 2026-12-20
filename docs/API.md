@@ -9,6 +9,7 @@ Responses include `X-Request-Id`. Errors return `{error: {code, message, retryab
 | Request | Contract |
 | --- | --- |
 | `POST /scans` | Send one multipart `image`, optionally one `shopId` UUID for an active branch, and a UUID `Idempotency-Key`. Replaying the key returns the existing attempt. |
+| `POST /scans/recover` | After an unexpected HTTP 408 or 504, send `{status: 504, target: {key}}` with the original scan UUID idempotency key, or `target: {id}` for a known scan ID. Returns the signed-in account’s current scan state, including recoverable failures, or 404. Requires the application origin and counts toward the scan request limit. No image or provider call. |
 | `GET /scans/:id` | Read the attempt’s status, revision, candidates, album ID and retry instructions. |
 | `POST /scans/:id/confirm` | Send `{musicbrainzId}` for a suggested match. Include `query` for a manual search result. |
 | `POST /scans/:id/retry` | Set `Idempotency-Key` to the failed scan’s current `revision`. Send multipart `image` for an image retry or no body for metadata. |

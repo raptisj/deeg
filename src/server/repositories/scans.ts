@@ -98,6 +98,12 @@ export function scanRepository(db: NodePgDatabase, owner: { id: string }) {
       if (!existing) throw new ScanError("CONFLICT");
       return { created: false, row: unpack(existing) };
     },
+    async readByKey(key: string) {
+      const [row] = await db.select().from(scans)
+        .where(and(scope.scans, eq(scans.idempotencyKey, key)));
+      if (!row) throw new ScanError("NOT_FOUND");
+      return unpack(row);
+    },
     async read(id: string) {
       const [row] = await db
         .select()

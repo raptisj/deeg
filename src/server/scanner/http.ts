@@ -1,4 +1,5 @@
 import "server-only";
+import { z } from "zod";
 import { after } from "next/server";
 import { albumArtwork, candidateArtwork } from "../services/artwork";
 import { randomUUID } from "node:crypto";
@@ -32,8 +33,21 @@ function uuid(value: unknown) {
   return result.data;
 }
 
-export async function scanRoute(request: Request, action: "start" | "read" | "confirm" | "retry", rawId?: string) {
+const recovery = z.strictObject({
+  status: z.union([z.literal(408), z.literal(504)]),
+  target: z.union([z.strictObject({ key: scanId }), z.strictObject({ id: scanId })]),
+});
+
+export async function scanRoute(request: Request, action: "start" | "recover" | "read" | "confirm" | "retry", rawId?: string) {
   const requestId = randomUUID();
+  const started = Date.now();
+  let stage = "request";
+  function log(outcome: string, httpStatus?: number, errorCode?: string) {
+    console.info(JSON.stringify({
+      event: "scan_request", requestId, action, stage, outcome, httpStatus, errorCode,
+      elapsedMs: Date.now() - started,
+    }));
+  }
   const headers = { "Cache-Control": "private, no-store", "X-Request-Id": requestId };
   try {
     const session = await getAppSession(request.headers);
@@ -57,6 +71,18 @@ export async function scanRoute(request: Request, action: "start" | "read" | "co
     const limits = scanLimits(process.env);
     if (!limits) throw new ScanError("DISABLED");
     const deadline = Date.now() + limits.timeout;
+    if (action === "recover") {
+      const input = recovery.safeParse(await readJson(request, deadline));
+      if (!input.success) throw new ScanError("INVALID_INPUT");
+      // A browser-observed status is a hint, not proof of where the timeout occurred.
+      stage = "gateway";
+      log("client_reported", input.data.status);
+      stage = "recovery";
+      const { target } = input.data;
+      const saved = "key" in target ? await service.readByKey(target.key) : await service.read(target.id);
+      log(saved.status, 200, saved.failure?.error.code);
+      return Response.json(await withArtwork(saved), { headers });
+    }
     let status = 200;
     let row: Attempt;
     const provider = request.headers.get("X-Scan-Provider");
@@ -66,8 +92,11 @@ export async function scanRoute(request: Request, action: "start" | "read" | "co
     if (!choice.success || (choice.data && action !== "start")) throw new ScanError("INVALID_INPUT");
     if (action === "start") {
       const key = uuid(request.headers.get("Idempotency-Key"));
+      stage = "upload";
       const { image, shopId } = await readCover(request, limits, deadline);
       try {
+        log("succeeded");
+        stage = "processing";
         const result = await service.start(key, image, deadline, choice.data, shopId);
         row = result.row;
         if (result.created) status = 201;
@@ -80,20 +109,27 @@ export async function scanRoute(request: Request, action: "start" | "read" | "co
         row = await service.confirm(id, await readJson(request, deadline), deadline);
       } else {
         const revision = uuid(request.headers.get("Idempotency-Key"));
-        const image = request.body && request.headers.get("content-length") !== "0"
+        const uploading = request.body && request.headers.get("content-length") !== "0";
+        if (uploading) stage = "upload";
+        const image = uploading
           ? await readImage(request, limits, deadline) : undefined;
         try {
+          if (image) log("succeeded");
+          stage = "processing";
           row = await service.retry(id, revision, deadline, image);
         } finally {
           image?.bytes.fill(0);
         }
       }
     }
+    stage = "response";
     const result = await withArtwork(row);
+    log(row.status, row.failure?.status ?? status, row.failure?.error.code);
     if (row.failure) return Response.json({ ...result, requestId }, { status: row.failure.status, headers });
     return Response.json(result, { status, headers });
   } catch (error) {
     const safe = failure(error);
+    log("failed", safe.status, safe.error.code);
     return Response.json({ error: safe.error, requestId }, { status: safe.status, headers });
   }
 }

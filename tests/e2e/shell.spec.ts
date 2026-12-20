@@ -1577,6 +1577,7 @@ test("scan endpoints reject anonymous requests before parsing any input", async 
   const path = "/api/scans/" + randomUUID();
   for (const [method, url] of [
     ["POST", "/api/scans"],
+    ["POST", "/api/scans/recover"],
     ["GET", path],
     ["POST", path + "/confirm"],
     ["POST", path + "/retry"],

@@ -69,7 +69,7 @@ export function scanService(
     let albumId: string;
     let facts: Candidate;
     try {
-      const album = await bounded(deadline, () => metadata.verify(selected));
+      const album = await bounded(deadline, () => metadata.verify(selected, { requestId, deadline }));
       albumId = album.id;
       facts = candidate.parse({
         musicbrainzId: album.musicbrainzId, artist: album.artist,
@@ -88,7 +88,7 @@ export function scanService(
     const found = new Map<string, Candidate>();
     try {
       for (const { artist, title } of row.hints) {
-        const results = await bounded(deadline, () => metadata.search(owner, { artist, title }));
+        const results = await bounded(deadline, () => metadata.search(owner, { artist, title }, { requestId, deadline }));
         for (const item of results) found.set(item.musicbrainzId, item);
       }
     } catch (error) {
@@ -134,6 +134,9 @@ export function scanService(
     async start(key: string, image: ImageInput, deadline: number, choice?: ScanChoice, shopId?: string) {
       const { created, row } = await repo.create(key, deadline, choice, shopId);
       return { created, row: await (created ? identify(row, image, deadline) : recover(row)) };
+    },
+    async readByKey(key: string) {
+      return recover(await repo.readByKey(key));
     },
     async read(id: string) {
       return recover(await repo.read(id));

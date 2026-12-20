@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getDb } from "../../db";
 import { metadataRepository } from "../repositories/metadata";
 import { candidate, MetadataError, searchInput, type Candidate } from "../metadata/contracts";
-import { musicBrainz } from "../metadata/musicbrainz";
+import { musicBrainz, type ScanTrace } from "../metadata/musicbrainz";
 
 type Repository = ReturnType<typeof metadataRepository>;
 type Album = Awaited<ReturnType<Repository["save"]>>;
@@ -31,7 +31,7 @@ export function metadataService(repo: Repository, provider: Pick<ReturnType<type
   const attempts = new Map<string, number[]>();
 
   return {
-    async search(owner: { id: string }, input: unknown) {
+    async search(owner: { id: string }, input: unknown, scan?: ScanTrace) {
       const parsed = searchInput.safeParse(input);
       if (!parsed.success) throw new MetadataError("INVALID_INPUT");
       const now = Date.now();
@@ -46,7 +46,7 @@ export function metadataService(repo: Repository, provider: Pick<ReturnType<type
       const cached = searches.get(key);
       if (cached && cached.expires > now) return cached.results;
       return singleFlight(pendingSearches, key, async () => {
-        const results = await provider.search(parsed.data);
+        const results = await provider.search(parsed.data, scan);
         if (ttlMs > 0) {
           searches.delete(key);
           if (searches.size >= 100) searches.delete(searches.keys().next().value!);
@@ -57,7 +57,7 @@ export function metadataService(repo: Repository, provider: Pick<ReturnType<type
     },
 
     // Internal only. Selection and personal scan state belong to the scanning phase.
-    async verify(input: unknown): Promise<Album> {
+    async verify(input: unknown, scan?: ScanTrace): Promise<Album> {
       const selected = candidate.safeParse(input).data;
       if (!selected) throw new MetadataError("INVALID_INPUT");
       const id = selected.musicbrainzId;
@@ -68,7 +68,7 @@ export function metadataService(repo: Repository, provider: Pick<ReturnType<type
           checkIdentity(selected, cached);
           return cached;
         }
-        const group = await provider.lookup(id);
+        const group = await provider.lookup(id, scan);
         checkIdentity(selected, group);
         const saved = await repo.save(group, new Date());
         checkIdentity(selected, saved);
