@@ -457,11 +457,9 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
           ? "Searching MusicBrainz…"
           : progress || notice || searchErrorMessage() || scan?.error?.message}
       </p>
-      {preview && !busy && (
+      {preview && !busy && !expiry && (
         <p className="text-sm">
-          {expiry
-            ? <>Saved on this device until {expiry}. You can reopen Home to continue.</>
-            : "Couldn’t save this photo on your device. Keep this page open to retry."}
+          Couldn’t save this photo on your device. Keep this page open to retry.
         </p>
       )}
       {hostedLimit && <PersonalKeyLink />}

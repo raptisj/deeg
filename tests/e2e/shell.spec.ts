@@ -432,6 +432,7 @@ test.describe("verified account", () => {
         });
       });
       await page.goto("/home");
+      await expect(page.getByText("2 scans left today")).toBeVisible();
       const buffer = await sharp({
         create: { width: 48, height: 48, channels: 3, background: "blue" },
       }).png().toBuffer();
@@ -443,7 +444,8 @@ test.describe("verified account", () => {
       const resume = banner.getByRole("button", { name: "Try again" });
       const thumbnail = banner.getByAltText("Saved cover");
       const saved = page.getByText(/Saved on this device until/);
-      await expect(saved).toBeVisible();
+      await expect(preview).toBeVisible();
+      await expect(saved).toHaveCount(0);
       await page.reload();
       await expect(thumbnail).toBeVisible();
       expect(keys).toHaveLength(0);
@@ -466,7 +468,7 @@ test.describe("verified account", () => {
       await expect(preview).toBeVisible();
       await retry.click();
       await expect(page.getByText(/Gemini is temporarily unavailable/)).toBeVisible();
-      await expect(saved).toBeVisible();
+      await expect(saved).toHaveCount(0);
       await page.reload();
       await expect(banner.getByText(/may incur charges/)).toBeVisible();
       const src = await thumbnail.getAttribute("src");
@@ -482,8 +484,9 @@ test.describe("verified account", () => {
 
       const file = { name: "cover.png", mimeType: "image/png", buffer };
       await page.reload();
+      await expect(page.getByText("2 scans left today")).toBeVisible();
       await page.getByLabel("Gallery image").setInputFiles(file);
-      await expect(saved).toBeVisible();
+      await expect(preview).toBeVisible();
       await page.reload();
       await banner.getByRole("button", { name: "Discard" }).click();
       await expect(banner).toHaveCount(0);
@@ -492,8 +495,9 @@ test.describe("verified account", () => {
 
       const other = await page.context().newPage();
       await other.goto("/home");
+      await expect(other.getByText(/scans? left today/)).toBeVisible();
       await other.getByLabel("Gallery image").setInputFiles(file);
-      await expect(other.getByText(/Saved on this device until/)).toBeVisible();
+      await expect(other.getByAltText("Selected cover")).toBeVisible();
       await other.close();
       await page.reload();
       await expect(thumbnail).toBeVisible();
@@ -517,7 +521,7 @@ test.describe("verified account", () => {
       await expect(banner).toHaveCount(0);
 
       await page.getByLabel("Gallery image").setInputFiles(file);
-      await expect(saved).toBeVisible();
+      await expect(preview).toBeVisible();
       await page.clock.setFixedTime(new Date(Date.now() + 25 * 60 * 60 * 1000));
       await page.reload();
       await expect.poll(() => hasDraft(page)).toBe(false);
@@ -526,6 +530,7 @@ test.describe("verified account", () => {
         Object.defineProperty(window, "indexedDB", { value: undefined });
       });
       await page.reload();
+      await expect(page.getByText("2 scans left today")).toBeVisible();
       await page.getByLabel("Camera image").setInputFiles(file);
       await expect(page.getByText(/Couldn’t save this photo on your device/)).toBeVisible();
       await expect(preview).toBeVisible();

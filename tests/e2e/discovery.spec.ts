@@ -480,7 +480,7 @@ test("switch shops without reassigning an unfinished cover and correct History i
     }
     const buffer = await sharp({ create: { width: 48, height: 48, channels: 3, background: "blue" } }).png().toBuffer();
     await page.getByLabel("Gallery image").setInputFiles({ name: "cover.png", mimeType: "image/png", buffer });
-    await expect(page.getByText(/Saved on this device until/)).toBeVisible();
+    await expect(page.getByAltText("Selected cover")).toBeVisible();
     await page.reload();
     await button("Digging at " + first).click();
     await branch(second).click();
