@@ -1,5 +1,6 @@
 "use client";
 
+import { useSlidingHighlight } from "@/components/ui/sliding-highlight";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ArrowUpRight, MapPin, Store } from "lucide-react";
 import Link from "next/link";
@@ -112,6 +113,7 @@ function ShopContacts({ branch }: { branch: Branch }) {
 function ShopDetail({ branch }: { branch: Branch }) {
   const params = useSearchParams();
   const want = params.get("status") === "want";
+  const highlight = useSlidingHighlight(want);
   return <>
     <div className="flex flex-wrap items-center justify-between gap-5 rounded-2xl bg-accent p-6 md:p-9">
       <div className="min-w-0 wrap-anywhere">
@@ -124,10 +126,12 @@ function ShopDetail({ branch }: { branch: Branch }) {
     <div>
       <h2 className="text-xl font-bold">Your discoveries here</h2>
       <p className="mt-1 text-sm text-muted-foreground">Your private scan history. Availability may have changed.</p>
-      <div role="group" aria-label="Filter discoveries" className="mt-4 inline-flex gap-1 rounded-full border bg-card p-1">
+      <div role="group" aria-label="Filter discoveries" className="mt-4 isolate inline-flex gap-1 rounded-full border bg-card p-1">
         {[false, true].map(value => <Button key={String(value)} size="sm" aria-pressed={want === value}
-          variant={want === value ? "default" : "plain"}
+          variant="plain"
+          className="relative rounded-full font-semibold aria-pressed:text-primary-foreground motion-safe:transition-colors motion-safe:duration-200"
           onClick={() => { if (value !== want) changeView("", value ? "want" : undefined); }}>
+          {highlight(want === value)}
           {value ? "Want" : "All"}
         </Button>)}
       </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useSlidingHighlight } from "@/components/ui/sliding-highlight";
 import { EditScanShop } from "../shops/picker";
 import { ShopSummary } from "../shops/shop-summary";
 import { useToast } from "@/components/ui/toast";
@@ -54,6 +55,7 @@ export function Library({
 }) {
   const params = useSearchParams();
   const status = collection === "library" ? libraryStatus.safeParse(params.get("status")).data : undefined;
+  const highlight = useSlidingHighlight(status);
   const query = recent ? "" : listSearch.parse(params.get("q"));
   const page = recent ? 1 : listPage.parse(params.get("page"));
   const client = useQueryClient();
@@ -61,16 +63,17 @@ export function Library({
   return (
     <>
       {collection === "library" && (
-        <div role="group" aria-label="Filter library" className="mt-5 inline-flex gap-1 rounded-full border bg-card p-1">
+        <div role="group" aria-label="Filter library" className="mt-5 isolate inline-flex gap-1 rounded-full border bg-card p-1">
           {([undefined, "want", "have"] as const).map((value) => (
             <Button
               key={value ?? "all"}
               size="sm"
-              variant={status === value ? "default" : "plain"}
+              variant="plain"
               aria-pressed={status === value}
-              className="rounded-full px-5 font-semibold hover:underline"
+              className="relative rounded-full font-semibold aria-pressed:text-primary-foreground motion-safe:transition-colors motion-safe:duration-200 px-5 hover:underline"
               onClick={() => { if (status !== value) changeView(query, value); }}
             >
+              {highlight(status === value)}
               {value === "want" ? "Want" : value === "have" ? "Have" : "All"}
             </Button>
           ))}

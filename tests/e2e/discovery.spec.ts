@@ -27,6 +27,44 @@ async function login(device: Page, address: string, password: string, origin: st
   await expect(device).toHaveURL(/\/home$/);
 }
 
+test("navigation and filters slide the active highlight unless motion is reduced", async ({ page, baseURL }) => {
+  const { pool, auth, register } = testAuth();
+  const email = randomUUID() + "@example.com";
+  const password = randomUUID();
+  try {
+    await (await register(email, password))();
+    await login(page, email, password, baseURL!, auth);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    // Inspect at selection time so slow test runners can't miss a short animation.
+    await page.evaluate(() => {
+      new MutationObserver(records => {
+        for (const { target } of records) {
+          if (!(target instanceof HTMLElement) || !target.matches('[aria-current="page"], [aria-pressed="true"]')) continue;
+          const sliding = target.getAnimations({ subtree: true }).some(({ effect }) =>
+            effect instanceof KeyframeEffect && effect.getKeyframes().some(frame => frame.transform),
+          );
+          target.dataset.sliding = String(sliding);
+        }
+      }).observe(document.body, { subtree: true, attributeFilter: ["aria-current", "aria-pressed"] });
+    });
+
+    const library = page.getByRole("link", { name: "Library", exact: true });
+    await library.click();
+    await expect(library).toHaveAttribute("data-sliding", "true");
+    const filters = page.getByRole("group", { name: "Filter library" });
+    const want = filters.getByRole("button", { name: "Want" });
+    await want.click();
+    await expect(want).toHaveAttribute("data-sliding", "true");
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const have = filters.getByRole("button", { name: "Have" });
+    await have.click();
+    await expect(have).toHaveAttribute("data-sliding", "false");
+  } finally {
+    await pool.end();
+  }
+});
+
 test("distinct sessions sync history and library while another account stays isolated", async ({ page, browser, baseURL }) => {
   const { pool, auth, register } = testAuth();
   const second = await browser.newPage({ baseURL, viewport: { width: 390, height: 800 } });
