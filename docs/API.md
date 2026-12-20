@@ -32,11 +32,11 @@ Use internal album UUIDs for `:id`. Only search accepts query parameters.
 
 ## Digs
 
-Authenticated `GET /digs` returns `{ digs, nextCursor, now }`. The [validated shapes](../src/lib/digs.ts) include UTC start and last confirmation times, nullable current expiry, shop, scan and distinct album counts, current Want count, matching count and newest-first items. Group all completed scans for this account before applying any filters. A change of branch (including null) or a gap of at least two hours separates visits.
+Authenticated `GET /digs` returns `{ digs, nextCursor, now }`. The [validated shapes](../src/lib/digs.ts) include UTC start and last confirmation times, nullable current expiry, shop, scan and distinct album counts, current Want and Have counts, matching count and newest-first items. Group all completed scans for this account before applying any filters. A change of branch (including null) or a gap of at least two hours separates visits.
 
 - `view=home` returns the current visit if present and enough summaries for three recent completed visits. Use the first 20 current scans and up to four items per completed summary. Derive recent scans from completed summaries only. No paging.
 - `view=archive` pages all visits. `view=shop&shopId=<uuid>` restricts visits to one branch. Optional `status=want` on shop selects only the latest occurrence per wanted album across that branch. Omit empty summaries. Both views preview up to four items per visit.
-- `view=detail&anchor=<scan UUID>` resolves the visit containing an owned completed scan. Missing, deleted and inaccessible anchors return 404. Optional `status=want` selects the latest occurrence per wanted album within this visit. A valid dig with zero matches still returns its summary.
+- `view=detail&anchor=<scan UUID>` resolves the visit containing an owned completed scan. Missing, deleted and inaccessible anchors return 404. Items include the current Library `status` when saved. Optional `status=want` or `status=have` selects the latest occurrence per matching album within this visit. A valid dig with zero matches still returns its summary.
 - For archive, shop and detail use `limit` (1–20, default 20) and pass `nextCursor` unchanged as `cursor` with the same filters. Archive and shop page visits. Detail pages individual scans. Dig IDs refer to the first scan in the current grouping. Corrections can change membership.
 
 ## History and library

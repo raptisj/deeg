@@ -727,12 +727,21 @@ test("digs preserve visits, layout, loaded records and origins on mobile and des
       select id,$1,'completed',now()-n*interval '1 minute',gen_random_uuid(),$2
       from "user", generate_series(0,21) n where email=$3`, [album, branch, email]);
     await login(page, email, password, baseURL!, auth);
+    await pool.query(`insert into library_items (user_id,album_id,status)
+      select id,$1,'have' from "user" where email=$2`, [album, email]);
     const current = page.getByRole("region", { name: "Current dig" });
     const recent = page.getByRole("region", { name: "Recent digs" });
     await expect(current).toContainText("22 scans");
     await expect(recent).toHaveCount(0);
     await current.getByText("Current dig").click();
-    await expect(page.getByText("22 scans · 1 album · 0 Want")).toBeVisible();
+    await expect(page.getByText("22 scans · 1 album · 0 Want · 1 Have")).toBeVisible();
+    const badges = page.getByRole("link", { name: /Have Daylight/ });
+    await expect(badges).toHaveCount(20);
+    await button("Have").click();
+    await expect(badges).toHaveCount(1);
+    await button("List").click();
+    await expect(badges.locator("time")).toBeVisible();
+    await button("Grid").click();
     await button("Want").click();
     await expect(page.getByText(/No albums in this dig/)).toBeVisible();
     await button("All").click();
@@ -789,7 +798,7 @@ test("Home refreshes at the server deadline and keeps scanning available after a
       if (reads > 2) return route.fulfill({ status: 503 });
       return route.fulfill({ json: {
         now: now.toISOString(), nextCursor: null, digs: [{
-          id, start: now.toISOString(), end: now.toISOString(), scans: 1, albums: 1, matches: 1, wanted: 0,
+          id, start: now.toISOString(), end: now.toISOString(), scans: 1, albums: 1, matches: 1, wanted: 0, have: 0,
           expiresAt: reads === 1 ? new Date(now.getTime() + 1500).toISOString() : null, shop: null,
           items: [{ id, albumId: id, title: "Test", artist: "Example", timestamp: now.toISOString(),
             firstReleaseDate: null, artworkUrl: null }],

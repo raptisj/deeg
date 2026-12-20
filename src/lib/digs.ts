@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { discoveryItem } from "./discovery";
+import { discoveryItem, libraryStatus } from "./discovery";
 import { shopSlug } from "./shops";
 
 export const inactivityMs = 2 * 60 * 60 * 1000;
@@ -13,7 +13,7 @@ const query = z.union([
   z.strictObject({ view: z.literal("home") }),
   z.strictObject({ view: z.literal("archive"), ...paging }),
   z.strictObject({ view: z.literal("shop"), shopId: z.uuid(), status: want, ...paging }),
-  z.strictObject({ view: z.literal("detail"), anchor: z.uuid(), status: want, ...paging }),
+  z.strictObject({ view: z.literal("detail"), anchor: z.uuid(), status: libraryStatus.optional(), ...paging }),
 ]);
 export type DigQuery = z.output<typeof query>;
 
@@ -28,7 +28,7 @@ const dig = z.strictObject({
   start: z.iso.datetime(), end: z.iso.datetime(),
   expiresAt: z.iso.datetime().nullable(),
   scans: z.int().positive(), albums: z.int().positive(),
-  wanted: z.int().nonnegative(), matches: z.int().nonnegative(),
+  wanted: z.int().nonnegative(), have: z.int().nonnegative(), matches: z.int().nonnegative(),
   items: z.array(discoveryItem).max(20),
 });
 export const digPage = z.strictObject({

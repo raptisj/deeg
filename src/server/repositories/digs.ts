@@ -11,14 +11,14 @@ export function digStatement(owner: { id: string }, query: DigQuery) {
   const scope = ownedBy(owner);
   const detail = query.view === "detail";
   const home = query.view === "home";
-  const want = (detail || query.view === "shop") && query.status === "want";
+  const status = detail || query.view === "shop" ? query.status : undefined;
   const cursor = !home && query.cursor;
   const groupLimit = home ? 4 : detail ? 1 : query.limit + 1;
   const itemLimit = detail ? sql`${query.limit + 1}` : home
     ? sql`case when g.current_visit then 20 else 4 end` : sql`4`;
   const filter = detail ? sql`visit = (select visit from timeline where id = ${query.anchor})`
     : query.view === "shop" ? sql`shop_id = ${query.shopId}` : sql`true`;
-  // Rank wanted albums across the selected branch or within the selected dig.
+  // Rank matching albums across the selected branch or within the selected dig.
   // Compute counts on the whole visit even when its preview is filtered.
   return sql`
     with boundaries as (
@@ -32,17 +32,18 @@ export function digStatement(owner: { id: string }, query: DigQuery) {
     ), timeline as (
       select *, sum(boundary) over (order by scanned_at, id) as visit from boundaries
     ), selected as (
-      select t.*, l.album_id is not null as wanted,
-        ${want ? sql`l.album_id is not null and row_number() over (partition by t.album_id order by pos desc) = 1` : sql`true`} as visible
+      select t.*, l.status as library_status,
+        ${status ? sql`l.status = ${status} and row_number() over (partition by t.album_id order by pos desc) = 1` : sql`true`} as visible
       from timeline t left join library_items l
-        on l.user_id = ${owner.id} and l.album_id = t.album_id and l.status = 'want'
+        on l.user_id = ${owner.id} and l.album_id = t.album_id
       where ${filter}
     ), groups_page as (
       select visit, shop_id, min(pos) as first_pos, min(scanned_at) as started, max(scanned_at) as ended,
         visit = (select max(visit) from timeline)
           and max(scanned_at) + ${inactivityMs} * interval '1 millisecond' > statement_timestamp() as current_visit,
         count(*)::int as scans, count(distinct album_id)::int as albums,
-        count(distinct album_id) filter (where wanted)::int as wanted,
+        count(distinct album_id) filter (where library_status = 'want')::int as wanted,
+        count(distinct album_id) filter (where library_status = 'have')::int as have,
         count(*) filter (where visible)::int as matches
       from selected
       ${cursor && !detail ? sql`where visit < (select visit from timeline where id = ${cursor})` : sql``}
@@ -56,12 +57,13 @@ export function digStatement(owner: { id: string }, query: DigQuery) {
     )
     select g.*, first_scan.id as anchor, statement_timestamp() as now,
       case when b.id is not null then json_build_object('name', b.name, 'slug', b.slug, 'active', b.active, 'neighbourhood', b.neighbourhood) end as shop,
-      case when r.id is not null then json_build_object(
+      case when r.id is not null then jsonb_build_object(
         'id', r.id, 'albumId', r.album_id, 'title', a.title, 'artist', a.artist_credit,
         'firstReleaseDate', a.first_release_date,
         'artworkUrl', case when ${process.env.COVER_ART_ENABLED === "true"} and a.artwork_status = 'available' then a.artwork_url end,
         'timestamp', to_char(r.scanned_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
-      ) end as item
+      ) || case when r.library_status is null then '{}'::jsonb
+                else jsonb_build_object('status', r.library_status) end end as item
     from groups_page g join timeline first_scan on first_scan.pos = g.first_pos
     left join shops b on b.id = g.shop_id
     left join ranked r on r.visit = g.visit and r.rank <= ${itemLimit}
@@ -73,7 +75,7 @@ export function digStatement(owner: { id: string }, query: DigQuery) {
 export async function readDigs(db: NodePgDatabase, owner: { id: string }, query: DigQuery) {
   const { rows } = await db.execute<{
     anchor: string; started: string; ended: string; current_visit: boolean; now: string;
-    shop: unknown; scans: number; albums: number; wanted: number; matches: number; item: { id: string } | null;
+    shop: unknown; scans: number; albums: number; wanted: number; have: number; matches: number; item: { id: string } | null;
   }>(digStatement(owner, query));
   const groups = Array.from(Map.groupBy(rows, row => row.anchor).values());
   const detail = query.view === "detail";
@@ -93,7 +95,7 @@ export async function readDigs(db: NodePgDatabase, owner: { id: string }, query:
     return {
       id: row.anchor, shop: row.shop, start: new Date(row.started).toISOString(), end: new Date(row.ended).toISOString(),
       expiresAt: row.current_visit ? new Date(Date.parse(row.ended) + inactivityMs).toISOString() : null,
-      scans: row.scans, albums: row.albums, wanted: row.wanted, matches: row.matches,
+      scans: row.scans, albums: row.albums, wanted: row.wanted, have: row.have, matches: row.matches,
       items: group.map(r => r.item).filter(Boolean),
     };
   });

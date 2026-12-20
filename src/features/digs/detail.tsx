@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { LayoutGrid, List } from "lucide-react";
+import { Check, Heart, LayoutGrid, List } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useSlidingHighlight } from "@/components/ui/sliding-highlight";
+import { libraryStatus, type LibraryStatus } from "@/lib/discovery";
 import { ApiError } from "@/lib/api";
 import { AlbumThumbnail } from "../discovery/album-thumbnail";
 import { AlbumBack, BackToTop, useAlbumOrigin } from "../discovery/list-navigation";
@@ -12,20 +14,21 @@ import { useDigs } from "./use-digs";
 
 export function DigDetail({ anchor }: { anchor: string }) {
   const params = useSearchParams();
-  const want = params.get("status") === "want";
+  const status = libraryStatus.safeParse(params.get("status")).data;
   const compact = params.get("layout") === "list";
-  return <Visit key={anchor + want} anchor={anchor} want={want} compact={compact} />;
+  return <Visit key={anchor} anchor={anchor} status={status} compact={compact} />;
 }
 
-function Visit({ anchor, want, compact }: { anchor: string; want: boolean; compact: boolean }) {
-  const { digs, list } = useDigs({ view: "detail", anchor, ...(want && { status: "want" }) });
+function Visit({ anchor, status, compact }: { anchor: string; status?: LibraryStatus; compact: boolean }) {
+  const highlight = useSlidingHighlight(status);
+  const { digs, list } = useDigs({ view: "detail", anchor, ...(status && { status }) });
   const dig = digs[0];
   const remember = useAlbumOrigin("Dig");
   const unavailable = list.error instanceof ApiError && ["NOT_FOUND", "INVALID_INPUT"].includes(list.error.code);
-  function change(filter: boolean, layout: boolean) {
+  function change(filter: LibraryStatus | undefined, layout: boolean) {
     const url = new URL(location.href);
-    if (filter !== want) url.searchParams.delete("page");
-    if (filter) url.searchParams.set("status", "want");
+    if (filter !== status) url.searchParams.delete("page");
+    if (filter) url.searchParams.set("status", filter);
     else url.searchParams.delete("status");
     if (layout) url.searchParams.set("layout", "list");
     else url.searchParams.delete("layout");
@@ -47,14 +50,16 @@ function Visit({ anchor, want, compact }: { anchor: string; want: boolean; compa
         <p className="text-muted-foreground">
           {dig.shop && day(dig.start) + " · "}{range(dig)}
         </p>
-        <p className="font-semibold">{count(dig.scans)} · {count(dig.albums, "album")} · {dig.wanted} Want</p>
+        <p className="font-semibold">{count(dig.scans)} · {count(dig.albums, "album")} · {dig.wanted} Want · {dig.have} Have</p>
       </header>
-      <div className="flex items-center justify-between gap-2">
-        <div role="group" aria-label="Filter dig" className="flex rounded-full border bg-card p-1">
-          {[false, true].map(value => (
-            <Button key={String(value)} size="sm" variant={want === value ? "default" : "plain"}
-              aria-pressed={want === value} onClick={() => change(value, compact)}>
-              {value ? "Want" : "All"}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div role="group" aria-label="Filter dig" className="isolate flex gap-1 rounded-full border bg-card p-1">
+          {([undefined, "want", "have"] as const).map(value => (
+            <Button key={value ?? "all"} size="sm" variant="plain"
+              className="relative rounded-full px-3 font-semibold aria-pressed:text-primary-foreground motion-safe:transition-colors motion-safe:duration-200 sm:px-4"
+              aria-pressed={status === value} onClick={() => { if (status !== value) change(value, compact); }}>
+              {highlight(status === value)}
+              {value === "want" ? "Want" : value === "have" ? "Have" : "All"}
             </Button>
           ))}
         </div>
@@ -62,15 +67,17 @@ function Visit({ anchor, want, compact }: { anchor: string; want: boolean; compa
           {[LayoutGrid, List].map((Icon, index) => (
             <Button key={index} aria-label={index ? "List" : "Grid"} size="icon"
               variant={compact === !!index ? "default" : "plain"} aria-pressed={compact === !!index}
-              onClick={() => change(want, !!index)}>
+              onClick={() => change(status, !!index)}>
               <Icon size={18} aria-hidden />
             </Button>
           ))}
         </div>
       </div>
-      {!dig.matches && <p>No albums in this dig are on your Want list.</p>}
+      {list.isPlaceholderData ? <p role="status">Loading albums…</p> : !dig.matches && (
+        <p>{status === "have" ? "No albums in this dig are marked Have." : "No albums in this dig are on your Want list."}</p>
+      )}
       <ul className={compact ? "divide-y rounded-2xl border bg-card" : "grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5"}>
-        {digs.flatMap(page => page.items).map(item => (
+        {!list.isPlaceholderData && digs.flatMap(page => page.items).map(item => (
           <li key={item.id}>
             <Link href={"/albums/" + item.albumId} onNavigate={() => remember("/albums/" + item.albumId)}
               className={compact ? "group flex items-center gap-3 p-3" : "group block"}>
@@ -78,6 +85,12 @@ function Visit({ anchor, want, compact }: { anchor: string; want: boolean; compa
                 <AlbumThumbnail key={item.artworkUrl} url={item.artworkUrl} />
               </div>
               <div className="min-w-0 flex-1 wrap-anywhere">
+                {item.status && (
+                  <span className="mb-1 inline-flex items-center gap-1 rounded-full bg-primary px-2 py-1 text-xs font-semibold text-primary-foreground">
+                    {item.status === "have" ? <Check size={14} aria-hidden /> : <Heart size={14} aria-hidden />}
+                    {item.status === "have" ? "Have" : "Want"}
+                  </span>
+                )}
                 <strong className="block group-hover:underline">{item.title}</strong>
                 <span className="text-sm text-muted-foreground">{item.artist}</span>
               </div>
@@ -86,7 +99,7 @@ function Visit({ anchor, want, compact }: { anchor: string; want: boolean; compa
           </li>
         ))}
       </ul>
-      <More list={list} />
+      {!list.isPlaceholderData && <More list={list} />}
       {shopUrl && <Link className="block border-t pt-5 font-semibold hover:underline" href={shopUrl + "#discoveries"}>
         More digs at {dig.shop?.name} →
       </Link>}

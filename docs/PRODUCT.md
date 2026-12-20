@@ -28,7 +28,7 @@
 
 - A dig starts with a confirmed scan, with or without a shop. Each new confirmation at the same branch keeps it going, even across midnight or on another device. A different branch, switching between a shop and no shop, or a gap of two hours or more starts a separate visit. Choosing a shop alone leaves your dig unchanged.
 - After two hours without a confirmed scan, the dig leaves **Current dig** and appears in **Recent digs**. Its end time is the last confirmation. History includes both current and past digs. Editing or deleting scans can split or combine visits.
-- Open a dig to see its time range, scan count, different albums and how many are currently on Want. **All** includes repeat scans. **Want** shows each wanted album once at its latest scan in this dig. Switch from the cover grid to **List** for scan times. Tap an album and return with the back arrow.
+- Open a dig to see its time range, scan count, different albums and counts for **Want** and **Have**. Both the grid and list show your current Library status beside each saved album. **All** includes repeat scans. **Want** and **Have** each show matching albums once at their latest scan in this dig. Switch from the cover grid to **List** for scan times. Tap an album and return with the back arrow.
 - For a listed shop, tap its name to open the branch or **More digs at** to jump to your discoveries there. Digs without a shop use the local date as their title.
 
 ## Album details

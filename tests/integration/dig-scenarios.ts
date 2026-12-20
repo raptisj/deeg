@@ -76,7 +76,14 @@ export function digScenarios(db: NodePgDatabase) {
     expect(home.current?.id).toBe(latest);
     expect(home.recent[0].shop?.active).toBe(false);
     expect(home.scans).toHaveLength(3);
+    expect((await read(detail)).digs[0].items[0].status).toBe("want");
     await repo.updateStatus(row.id, "have");
+    const have = await read({ ...detail, status: "have" });
+    expect(have.digs[0]).toMatchObject({ scans: 2, wanted: 0, have: 1, matches: 1, items: [{ status: "have" }] });
+    expect((await read(detail)).digs[0].items).toEqual([]);
+    const all = await read({ view: "detail", anchor, limit: 20 });
+    expect(all.digs[0].items.map(item => item.status)).toEqual(["have", "have"]);
+    expect(have.digs[0].items[0].id).toBe(all.digs[0].items[0].id);
     expect((await read({ ...shop, status: "want" })).digs).toEqual([]);
     await db.update(scans).set({ shopId: a }).where(eq(scans.id, between));
     expect((await read(shop)).digs).toMatchObject([{ scans: 4 }]);

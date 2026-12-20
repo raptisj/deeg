@@ -1,22 +1,27 @@
 "use client";
 
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { request } from "@/lib/api";
 import { digPage, type DigPage } from "@/lib/digs";
-import { listPage } from "@/lib/discovery";
+import { listPage, type LibraryStatus } from "@/lib/discovery";
 import { useListPosition } from "../discovery/list-navigation";
 
 type View = { view: "home" | "archive" }
   | { view: "shop"; shopId: string; status?: "want" }
-  | { view: "detail"; anchor: string; status?: "want" };
+  | { view: "detail"; anchor: string; status?: LibraryStatus };
 
 export function useDigs(view: View) {
   const params = useSearchParams();
-  const [initial] = useState(view.view === "home" ? 1 : listPage.parse(params.get("page")));
+  const filter = view.view === "detail" ? view.status : undefined;
+  const [start, setStart] = useState({ filter, page: view.view === "home" ? 1 : listPage.parse(params.get("page")) });
+  const initial = start.filter === filter ? start.page : 1;
+  if (start.filter !== filter) setStart({ filter, page: 1 });
   const list = useInfiniteQuery({
     queryKey: ["digs", view, initial],
+    // Retain the visit header and controls while switching filters.
+    placeholderData: view.view === "detail" ? keepPreviousData : undefined,
     initialPageParam: null as string | null,
     queryFn: async ({ pageParam, signal }) => {
       const search = new URLSearchParams(view);
@@ -43,6 +48,6 @@ export function useDigs(view: View) {
     const timer = window.setTimeout(() => void refetch(), Math.max(100, Date.parse(expires) - Date.parse(now)));
     return () => clearTimeout(timer);
   }, [expires, now, refetch]);
-  useListPosition(true, list.isSuccess, pages.length);
+  useListPosition(true, list.isSuccess && !list.isPlaceholderData, pages.length);
   return { list, digs };
 }
