@@ -2,6 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { useSlidingHighlight } from "@/components/ui/sliding-highlight";
 import { Library } from "../discovery/library";
 import { savePosition } from "../discovery/list-navigation";
 import { Archive } from "./previews";
@@ -9,6 +10,7 @@ import { Archive } from "./previews";
 export function HistoryViews() {
   const params = useSearchParams();
   const digs = params.get("view") === "digs";
+  const highlight = useSlidingHighlight(digs);
   function switchView() {
     savePosition();
     const url = new URL(location.href);
@@ -27,11 +29,22 @@ export function HistoryViews() {
   }
   return (
     <>
-      <div role="group" aria-label="History view" className="mt-5 mb-4 inline-flex rounded-full border bg-card p-1">
+      <div role="group" aria-label="History view" className="mt-5 mb-4 isolate inline-flex gap-1 rounded-full border bg-card p-1">
         {["Scans", "Digs"].map(label => {
           const selected = digs === (label === "Digs");
-          return <Button key={label} size="sm" variant={selected ? "default" : "plain"} aria-pressed={selected}
-            onClick={() => { if (!selected) switchView(); }}>{label}</Button>;
+          return (
+            <Button
+              key={label}
+              size="sm"
+              variant="plain"
+              aria-pressed={selected}
+              className="relative rounded-full font-semibold aria-pressed:text-primary-foreground motion-safe:transition-colors motion-safe:duration-200 px-5 hover:underline"
+              onClick={() => { if (!selected) switchView(); }}
+            >
+              {highlight(selected)}
+              {label}
+            </Button>
+          );
         })}
       </div>
       {digs ? <Archive /> : <Library collection="scans" />}

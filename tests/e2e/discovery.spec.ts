@@ -60,6 +60,20 @@ test("navigation and filters slide the active highlight unless motion is reduced
     const have = filters.getByRole("button", { name: "Have" });
     await have.click();
     await expect(have).toHaveAttribute("data-sliding", "false");
+
+    await page.getByRole("link", { name: "Profile", exact: true }).click();
+    await page.getByRole("link", { name: "History", exact: true }).click();
+    const views = page.getByRole("group", { name: "History view" });
+    const digs = views.getByRole("button", { name: "Digs" });
+    const scans = views.getByRole("button", { name: "Scans" });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await digs.click();
+    await expect(digs).toHaveAttribute("data-sliding", "true");
+    await scans.click();
+    await expect(scans).toHaveAttribute("data-sliding", "true");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await digs.click();
+    await expect(digs).toHaveAttribute("data-sliding", "false");
   } finally {
     await pool.end();
   }
