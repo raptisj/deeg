@@ -47,8 +47,15 @@ export function ShopDirectory({ slug }: { slug?: string }) {
   const others = list.data?.filter(branch => !branch.lastScan) ?? [];
 
   return <div className="space-y-6">
-    {slug && <Link href="/discover" className="inline-flex items-center gap-2 py-2 font-semibold hover:underline">
-      <ArrowLeft size={18} aria-hidden /> Record shops
+    {slug && <Link
+      href="/discover"
+      aria-label="Back to Record shops"
+      className="grid grid-cols-[1fr_auto_1fr] items-center max-md:-mx-2.5 max-md:-mt-4 max-md:mb-3 md:inline-flex md:gap-2 md:py-2 md:font-semibold md:hover:underline"
+    >
+      <span className="flex items-center justify-center max-md:size-11 max-md:rounded-full max-md:hover:bg-black/5">
+        <ArrowLeft aria-hidden className="md:size-[18px]" />
+      </span>
+      <span className="max-md:text-xl max-md:font-bold">Record shops</span>
     </Link>}
     {list.isPending ? <p role="status" className="py-5">Loading shops…</p>
       : list.isError ? <Button variant="link" onClick={() => list.refetch()}>Couldn’t load shops. Retry</Button>

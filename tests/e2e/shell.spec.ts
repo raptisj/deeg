@@ -1071,6 +1071,12 @@ test.describe("verified account", () => {
       await expect(back).toHaveAttribute("href", "/home");
       await expect(addButton).toBeInViewport();
       const desktop = page.viewportSize()!.width >= 768;
+      const banner = page.getByRole("banner");
+      for (const name of ["deeg", "Profile"]) {
+        await expect(banner.getByRole("link", { name, exact: true })).toBeVisible({
+          visible: desktop,
+        });
+      }
       await expect(addButton.getByText("Add")).toBeVisible({
         visible: desktop,
       });

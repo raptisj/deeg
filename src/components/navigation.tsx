@@ -13,11 +13,15 @@ const items = [
 
 export function Navigation() {
   const current = usePathname();
+  const hideMobileHeader = current.startsWith("/albums/") || current.startsWith("/discover/shops/");
   const path = current.startsWith("/discover/") ? "/discover" : current;
   return (
-    <header className="border-b">
+    <header className={cn("border-b", hideMobileHeader && "max-md:border-b-0")}>
       <div className="mx-auto flex max-w-6xl items-center justify-between px-5 sm:px-10">
-        <Link href="/home" className="flex items-center gap-1.5 py-4 text-3xl font-black tracking-tighter">
+        <Link href="/home" className={cn(
+          "flex items-center gap-1.5 py-4 text-3xl font-black tracking-tighter",
+          hideMobileHeader && "max-md:hidden",
+        )}>
           <Disc3 aria-hidden className="size-8 fill-accent" />deeg
         </Link>
         <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-10 flex border-t bg-background px-1 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:static md:ml-auto md:gap-1 md:border-0 md:p-0">
@@ -37,6 +41,7 @@ export function Navigation() {
           aria-current={path === "/profile" ? "page" : undefined}
           className={cn(
             "rounded-full border p-3 md:ml-3",
+            hideMobileHeader && "max-md:hidden",
             path === "/profile" ? "bg-primary text-primary-foreground" : "hover:bg-black/5",
           )}
         >

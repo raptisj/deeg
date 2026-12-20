@@ -108,14 +108,23 @@ export function ShopPicker(props: PickerProps) {
               : "inline-flex min-w-0 items-center gap-2 text-left hover:bg-white/40"
           }
         >
-          {session && <Store size={16} aria-hidden />}
-          <span className="wrap-anywhere">{props.label}</span>
-          {session && <ChevronDown size={16} aria-hidden />}
+          {session && <Store size={16} className="shrink-0" aria-hidden />}
+          {session && props.current ? (
+            <span className="min-w-0 py-1 md:py-0">
+              <span className="max-md:block max-md:text-xs max-md:font-normal">Digging at</span>{" "}
+              <span className="max-md:block max-md:truncate md:wrap-anywhere">
+                {props.current.name}
+              </span>
+            </span>
+          ) : (
+            <span className="wrap-anywhere">{props.label}</span>
+          )}
+          {session && <ChevronDown size={16} className="shrink-0" aria-hidden />}
         </Button>
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
-        <Dialog.Content className="fixed inset-x-0 bottom-0 z-50 grid max-h-[90dvh] gap-4 overflow-auto rounded-t-2xl bg-card p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-xl motion-safe:animate-[library-slide-up_240ms_ease-out] md:inset-auto md:top-1/2 md:left-1/2 md:w-md md:-translate-1/2 md:rounded-2xl md:motion-safe:animate-[library-dialog-in_180ms_ease-out]">
+        <Dialog.Content className="fixed inset-x-0 bottom-0 z-50 grid max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)_auto] gap-4 overflow-hidden rounded-t-2xl bg-card p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-xl motion-safe:animate-[library-slide-up_240ms_ease-out] md:inset-auto md:top-1/2 md:left-1/2 md:w-md md:-translate-1/2 md:rounded-2xl md:motion-safe:animate-[library-dialog-in_180ms_ease-out]">
           <div>
             <Dialog.Title className="text-xl font-bold">
               {session ? "Where are you digging?" : props.label}
@@ -126,7 +135,9 @@ export function ShopPicker(props: PickerProps) {
                 : "This changes only this scan. Your active shop stays the same."}
             </Dialog.Description>
           </div>
-          <Choices {...props} />
+          <div className="-mx-1 grid content-start gap-4 overflow-y-auto overscroll-contain px-1 py-1">
+            <Choices {...props} />
+          </div>
           <Dialog.Close asChild>
             <Button variant="outline">Cancel</Button>
           </Dialog.Close>
@@ -142,7 +153,7 @@ export function ShopControl() {
     <div className="flex items-center justify-center gap-3 pb-2 md:justify-start">
       <ShopPicker
         mode="session"
-        label={shop ? "Digging at " + shop.name : "Choose shop"}
+        label="Choose shop"
         current={shop}
         onSelect={choose}
       />
@@ -150,7 +161,7 @@ export function ShopControl() {
         <Button
           variant="link"
           size="auto"
-          className="py-1"
+          className="shrink-0 py-1"
           onClick={() => choose(null)}
         >
           End

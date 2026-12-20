@@ -380,7 +380,7 @@ test("switch shops without reassigning an unfinished cover and correct History i
   const password = randomUUID();
   const a = randomUUID();
   const b = randomUUID();
-  const first = "First " + info.project.name;
+  const first = "First Independent Records and Rare Vinyl " + info.project.name;
   const second = "Second " + info.project.name;
   try {
     await (await register(email, password))();
@@ -403,10 +403,43 @@ test("switch shops without reassigning an unfinished cover and correct History i
       expect(camera!.y - shop!.y - shop!.height).toBeCloseTo(24);
     }
     await checkShopControl("Choose shop");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("**/api/shops", route => route.fulfill({
+      json: Array.from({ length: 30 }, (_, i) => ({
+        id: randomUUID(), slug: "shop-" + i, name: "Shop " + i, address: "Street " + i,
+        neighbourhood: "Centre", city: "City", country: "GR", contacts: {},
+        lastScan: null, discoveries: 0, wanted: 0,
+      })),
+    }), { times: 1 });
+    await button("Choose shop").click();
+    const heading = page.getByRole("heading", { name: "Where are you digging?" });
+    const cancel = button("Cancel");
+    await expect(branch("Shop 0")).toBeInViewport();
+    await expect(branch("Shop 29")).not.toBeInViewport();
+    const top = await heading.boundingBox();
+    const bottom = await cancel.boundingBox();
+    await branch("Shop 29").scrollIntoViewIfNeeded();
+    await expect(branch("Shop 29")).toBeInViewport();
+    await expect(branch("Shop 0")).not.toBeInViewport();
+    expect(await heading.boundingBox()).toEqual(top);
+    expect(await cancel.boundingBox()).toEqual(bottom);
+    await cancel.click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
     await button("Choose shop").press("Enter");
     await branch(first).click();
     await expect(button("Digging at " + first)).toBeVisible();
     await checkShopControl("Digging at " + first);
+    if (page.viewportSize()!.width < 768) {
+      const active = button("Digging at " + first);
+      const name = active.getByText(first, { exact: true });
+      await expect(name).toHaveCSS("white-space", "nowrap");
+      await expect(name).toHaveCSS("text-overflow", "ellipsis");
+      expect((await name.boundingBox())!.y).toBeGreaterThan(
+        (await active.getByText("Digging at").boundingBox())!.y,
+      );
+      await expect(button("End")).toBeInViewport({ ratio: 1 });
+    }
     const buffer = await sharp({ create: { width: 48, height: 48, channels: 3, background: "blue" } }).png().toBuffer();
     await page.getByLabel("Gallery image").setInputFiles({ name: "cover.png", mimeType: "image/png", buffer });
     await expect(page.getByText(/Saved on this device until/)).toBeVisible();
@@ -483,11 +516,27 @@ test("Discover opens a branch, restores Want from an album and starts a shop ses
     const discover = page.getByRole("link", { name: "Discover", exact: true });
     await discover.click();
     await expect(page.getByRole("heading", { name: "Record shops" })).toBeVisible();
+    const banner = page.getByRole("banner");
+    const logo = banner.getByRole("link", { name: "deeg", exact: true });
+    const profile = banner.getByRole("link", { name: "Profile" });
+    await expect(logo).toBeVisible();
+    await expect(profile).toBeVisible();
     const row = page.getByRole("listitem").filter({ hasText: name });
     await expect(row).toContainText("2 discoveries · 1 wanted");
     await row.getByRole("link").click();
     const scans = page.getByRole("link", { name: /Night Sky/ });
     await expect(scans).toHaveCount(2);
+    const desktop = page.viewportSize()!.width >= 768;
+    await expect(logo).toBeVisible({ visible: desktop });
+    await expect(profile).toBeVisible({ visible: desktop });
+    await expect(discover).toBeInViewport();
+    const shopBack = page.getByRole("link", { name: "Back to Record shops" });
+    await expect(shopBack).toHaveAttribute("href", "/discover");
+    if (!desktop) {
+      const title = (await shopBack.getByText("Record shops").boundingBox())!;
+      expect(title.x + title.width / 2).toBeCloseTo(page.viewportSize()!.width / 2, 0);
+      await expect(shopBack.locator("svg")).toHaveCSS("width", "24px");
+    }
     const links = page.getByRole("group", { name: "Shop links" });
     await expect(links.getByText("Website")).toHaveAttribute("href", "https://shop.example.com/");
     await expect(links.getByText("Instagram")).toHaveAttribute("rel", "noopener noreferrer");
