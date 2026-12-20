@@ -438,7 +438,7 @@ test("switch shops without reassigning an unfinished cover and correct History i
       expect((await name.boundingBox())!.y).toBeGreaterThan(
         (await active.getByText("Digging at").boundingBox())!.y,
       );
-      await expect(button("End")).toBeInViewport({ ratio: 1 });
+      await expect(button("Clear")).toBeInViewport({ ratio: 1 });
     }
     const buffer = await sharp({ create: { width: 48, height: 48, channels: 3, background: "blue" } }).png().toBuffer();
     await page.getByLabel("Gallery image").setInputFiles({ name: "cover.png", mimeType: "image/png", buffer });
@@ -474,7 +474,7 @@ test("switch shops without reassigning an unfinished cover and correct History i
     await button("Digging at " + second).click();
     await expect(branch(first)).toContainText("Last scan");
     await page.keyboard.press("Escape");
-    await button("End").click();
+    await button("Clear").click();
     await page.reload();
     await expect(button("Choose shop")).toBeVisible();
     await page.goto("/history");
@@ -576,7 +576,7 @@ test("Discover opens a branch, restores Want from an album and starts a shop ses
     await start.click();
     const active = page.getByRole("button", { name: "Digging at " + name });
     await expect(active).toBeVisible();
-    await page.getByRole("button", { name: "End", exact: true }).click();
+    await page.getByRole("button", { name: "Clear", exact: true }).click();
     await discover.click();
     await expect(page.getByRole("heading", { name: "Record shops" })).toBeVisible();
     await row.getByRole("button", { name: "Start digging" }).click();

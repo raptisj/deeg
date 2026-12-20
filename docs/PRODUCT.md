@@ -8,9 +8,9 @@
 
 ## Home
 
-- Optionally tap **Choose shop**, then a branch. **Digging at** shows your active shop. Tap it to switch, or choose **End**. Scanning without a shop works as usual.
-- The selection lasts in this browser until you end it, sign out or go two hours without choosing a shop or starting a cover. An unfinished cover keeps its original shop even if you switch. If that shop closes before submission, choose **Change cover shop** to select another branch or **Use no shop**.
-- Shops with confirmed scans appear first in the picker, most recent first. Your associations are private.
+- Optionally tap **Choose shop**, then a branch. **Digging at** shows your active shop. Tap it to switch, or choose **Clear**. Scanning without a shop works as usual.
+- The selection lasts in this browser until you clear it, sign out or go two hours without choosing a shop or starting a cover. An unfinished cover keeps its original shop even if you switch. If that shop closes before submission, choose **Change cover shop** to select another branch or **Use no shop**.
+- In the picker and Discover, **Recent shops** shows up to three branches ordered by your latest confirmed scan at each. Other branches remain available alphabetically. Your associations are private.
 
 - Photograph a record or CD cover, or choose an image. Preview it, then discard it or scan it with your default provider.
 - Retry a failed scan in place. If you refresh or reopen Home in the same browser and account within 24 hours, **Unfinished scan** appears above the scanner. Choose **Try again** or **Discard**. For a photo you haven’t submitted, choose **Scan cover**. Selecting a new cover replaces the saved one. Discarding the cover, signing out or finishing recognition clears the local copy. If device storage is unavailable, keep the page open to retry.

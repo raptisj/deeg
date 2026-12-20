@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { jsonBody, request } from "@/lib/api";
 import { invalidateLibrary } from "@/lib/queries";
-import { branchLabel, editShop, shopList, type Shop } from "@/lib/shops";
+import { branchLabel, editShop, groupShops, shopList, type Shop } from "@/lib/shops";
 import { useActiveShop } from "./active-shop";
 
 type PickerProps = {
@@ -23,17 +23,10 @@ function Choices({ current, onSelect, mode }: PickerProps) {
     queryKey: ["shops"],
     queryFn: ({ signal }) => request("/api/shops", shopList, { signal }),
   });
+  const { recent, others } = groupShops(list.data);
   const groups = [
-    {
-      title: "Recent shops",
-      items: list.data?.filter((item) => item.lastScan),
-    },
-    {
-      title: list.data?.some((item) => item.lastScan)
-        ? "Other shops"
-        : "Record shops",
-      items: list.data?.filter((item) => !item.lastScan),
-    },
+    { title: "Recent shops", items: recent },
+    { title: recent.length ? "Other shops" : "Record shops", items: others },
   ];
   return (
     <>
@@ -47,7 +40,7 @@ function Choices({ current, onSelect, mode }: PickerProps) {
         <p>No shops listed yet. You can scan without a shop.</p>
       )}
       {groups.map(({ title, items }) =>
-        items?.length ? (
+        items.length ? (
           <section key={title}>
             <h3 className="mb-1 text-sm font-semibold text-muted-foreground">
               {title}
@@ -131,7 +124,7 @@ export function ShopPicker(props: PickerProps) {
             </Dialog.Title>
             <Dialog.Description className="mt-1 text-sm text-muted-foreground">
               {session
-                ? "New scans will include this shop privately until you end, switch or take a two-hour break."
+                ? "New scans will include this shop privately until you clear your selection, switch shops or take a two-hour break."
                 : "This changes only this scan. Your active shop stays the same."}
             </Dialog.Description>
           </div>
@@ -164,7 +157,7 @@ export function ShopControl() {
           className="shrink-0 py-1"
           onClick={() => choose(null)}
         >
-          End
+          Clear
         </Button>
       )}
     </div>

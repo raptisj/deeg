@@ -13,7 +13,7 @@ This personal trial comes before the acquisition pilot in [Record shop partnersh
 | Navigation | Keep Home, Library and Discover. Put the shop picker beside the scanner and the shop list in Discover. |
 | Identity | deeg maintains one shared entry per physical branch. Every selection resolves to its stable ID. |
 | Personal history | Associate each scan with zero or one shop. Derive recent shops from confirmed scans. |
-| Active selection | Remember the shop in this browser for this account until End, sign-out or two hours of inactivity. |
+| Active selection | Remember the shop in this browser for this account until Clear, sign-out or two hours of inactivity. |
 | Access | All signed-in users share the registry. Only the owner can see or change their scan associations. |
 | Scope | Ship in two independently testable increments. Test both together after registering the initial branches. |
 
@@ -24,9 +24,9 @@ This personal trial comes before the acquisition pilot in [Record shop partnersh
 On Home, place **Choose shop** immediately above the photo controls. Keep the existing no-shop flow available without an extra tap or prompt.
 
 1. Tap **Choose shop**. A bottom sheet asks **Where are you digging?** and explains that the shop will be saved privately with subsequent scans.
-2. Tap a shop. Close the sheet and show **Digging at [shop]** with a dropdown and **End**. Keep the camera and gallery controls ready.
+2. Tap a shop. Close the sheet and show **Digging at [shop]** with a dropdown and **Clear**. Keep the camera and gallery controls ready.
 
-Show each active branch once, with its neighbourhood or address. On first use, show all shops alphabetically. After a confirmed scan, put that branch in **Recent shops**, ordered by latest scan first. List the remaining branches alphabetically under **Other shops**. Omit empty sections. With five shops, the list needs neither search nor favourites.
+Show each active branch once, with its neighbourhood or address. On first use, show all shops alphabetically. In the picker and Discover, show up to three branches in **Recent shops**, ordered by latest confirmed scan first. List the remaining branches alphabetically under **Other shops**. Omit empty sections. With five shops, the list needs neither search nor favourites.
 
 A selection takes effect immediately. Opening the picker, selecting a shop or following a future referral without confirming a scan creates no lasting visit history.
 
@@ -36,7 +36,7 @@ A selection takes effect immediately. Opening the picker, selecting a shop or fo
 | --- | --- |
 | Browse albums, switch tabs within deeg or refresh | Keep the unexpired selection visible on return to Home. |
 | Select a cover | Capture the current shop or no shop with the draft. Show that choice on the preview and any restored draft. |
-| Switch shops or tap End | Apply the change to future covers. Leave pending and completed scans unchanged. |
+| Switch shops or tap Clear | Apply the change to future covers. Leave pending and completed scans unchanged. |
 | Retry, restore, confirm manually or replay a request | Keep the original association, even after expiry or a switch. Older drafts without a shop stay unassigned. |
 | Two hours pass without selecting a shop or starting a new cover there | Clear the active selection. Check on return to Home and before accepting a new cover. Browsing alone does not extend it. |
 | Sign out or change accounts | Clear active selection and isolate private caches. Never activate a shop on another device from synced history. |

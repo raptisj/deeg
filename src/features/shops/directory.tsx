@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { request } from "@/lib/api";
 import { batchSize, listPage } from "@/lib/discovery";
 import { libraryQuery } from "@/lib/queries";
-import { albumShops, branchLabel, shopList, type Branch } from "@/lib/shops";
+import { albumShops, branchLabel, groupShops, shopList, type Branch } from "@/lib/shops";
 import { AlbumThumbnail } from "../discovery/album-thumbnail";
 import { BackToTop, changeView, useAlbumOrigin, useListPosition } from "../discovery/list-navigation";
 import { useActiveShop } from "./active-shop";
@@ -45,8 +45,7 @@ export function ShopDirectory({ slug }: { slug?: string }) {
     queryFn: ({ signal }) => request("/api/shops", shopList, { signal }),
   });
   const selected = list.data?.find(branch => branch.slug === slug);
-  const recent = list.data?.filter(branch => branch.lastScan) ?? [];
-  const others = list.data?.filter(branch => !branch.lastScan) ?? [];
+  const { recent, others } = groupShops(list.data);
 
   return <div className="space-y-6">
     {slug && <Link

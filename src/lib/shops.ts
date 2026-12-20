@@ -16,6 +16,15 @@ export const shopList = z.array(shopLabel.extend({
   discoveries: z.int().nonnegative(), wanted: z.int().nonnegative(),
 }));
 export type Branch = z.infer<typeof shopList>[number];
+
+export function groupShops(branches: Branch[] = []) {
+  // The directory returns one row per branch, latest confirmed scan first, nulls last.
+  const recent = branches.slice(0, 3).filter(branch => branch.lastScan);
+  const others = branches.slice(recent.length).sort((a, b) =>
+    a.name.localeCompare(b.name) || a.address.localeCompare(b.address));
+  return { recent, others };
+}
+
 export const albumShops = z.array(z.strictObject({
   shop: shopLabel.extend({ slug: shopSlug, active: z.boolean() }).nullable(),
   scans: z.array(z.strictObject({ id: z.uuid(), scannedAt: z.iso.datetime() })).min(1),
