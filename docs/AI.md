@@ -7,7 +7,7 @@
 
 ## Insights
 
-- Opening a scanned album requests missing insights from verified metadata. Keep the generation source in the response metadata. Show the provider name for fallback genres. Never claim audio analysis or send Spotify content to AI.
+- Opening a scanned album requests missing insights from verified metadata. Keep the generation source in the response metadata. Omit the provider name from the Genre heading. Never claim audio analysis or send Spotify content to AI.
 - Reuse saved insights within the same account, album, selected provider and configured model. Cached results remain readable without a working key. New generation uses `enrich_v2`. Both SDKs use the same [instructions and compact lists](../src/server/ai/enrichment.mts) and a five-item schema for each of the five sections. The twelve-item reader remains for saved history.
 - The [repository](../src/server/repositories/insights.ts) considers the current prompt and explicitly reviewed compatible prompts. The compatible historical prompt is `enrich_v1`. Before changing the generator, review compatibility again. Unknown versions and ownerless rows remain inaccessible.
 - Prefer a personal version, then the current prompt, then the most recently created compatible record. Break ties by ascending record UUID. Album details, edit, restore, generation and Related discoveries use the same selection. Restore clears the selected edit and repeats selection.

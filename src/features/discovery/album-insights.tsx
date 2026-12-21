@@ -47,21 +47,18 @@ function TagList({ tags, label }: { tags: string[]; label: string }) {
 }
 
 function InsightDisplay({ data, source }: { data: Interpretation; source: string }) {
-  const saved = data.savedTags;
-  const overflow = saved ? groups.reduce(
-    (total, [field]) => total + Math.max(0, saved[field].length - 5), 0
-  ) : 0;
   return (
     <>
       <p className="text-lg leading-snug">{data.summary}</p>
       <dl className="mt-4 space-y-4">
-        {groups.map(([field, label]) => {
+        {groups.map(([field, groupLabel]) => {
+          const label = field === "genres" ? "Genre" : groupLabel;
           if (!data[field].length) return null;
           return (
             <div key={field}>
               <dt className="mb-1.5 font-semibold">
                 <span>{label}</span>
-                {field === "genres" && data.genreSource && (
+                {field === "genres" && (data.genreSource === "musicbrainz" || data.genreSource === "personal") && (
                   <span className="ml-2 text-sm font-normal text-muted-foreground">
                     {data.genreSource === "musicbrainz" ? (
                       <>
@@ -71,7 +68,7 @@ function InsightDisplay({ data, source }: { data: Interpretation; source: string
                         <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/" className="underline"
                           target="_blank" rel="noopener noreferrer">CC BY-NC-SA 3.0</a>
                       </>
-                    ) : data.genreSource === "personal" ? "Your selection" : data.provider === "openai" ? "OpenAI" : "Gemini"}
+                    ) : "Your selection"}
                   </span>
                 )}
               </dt>
@@ -86,14 +83,6 @@ function InsightDisplay({ data, source }: { data: Interpretation; source: string
           </div>
         )}
       </dl>
-      {saved && (
-        <details className="mt-3 text-sm text-muted-foreground">
-          <summary className="cursor-pointer">All saved tags{overflow ? ` (${overflow} beyond the limit)` : ""}</summary>
-          {groups.map(([field, label]) => saved[field].length > 0 && (
-            <p className="wrap-anywhere" key={field}>{label} · {saved[field].join(", ")}</p>
-          ))}
-        </details>
-      )}
       {data.aiClassification && (
         <details className="mt-3 text-sm text-muted-foreground">
           <summary className="cursor-pointer">Original AI genres</summary>

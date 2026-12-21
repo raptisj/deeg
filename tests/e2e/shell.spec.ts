@@ -1261,9 +1261,7 @@ test.describe("verified account", () => {
           const { x, y } = range.getBoundingClientRect();
           return { x, y };
         });
-      await page.getByText("All saved tags (1 beyond the limit)").click();
-      await expect(page.getByText(/Musical characteristics · .*legacy texture/)).toBeVisible();
-      await page.getByText("All saved tags (1 beyond the limit)").click();
+      await expect(page.getByText(/All saved tags|legacy texture/)).toHaveCount(0);
       // A reload can restore the sticky heading at the top of the viewport.
       await page.evaluate(() => window.scrollTo(0, 0));
       await heading.evaluate((title) =>
@@ -1278,7 +1276,7 @@ test.describe("verified account", () => {
       );
       await expect(page.getByText(/AI interpretation/i)).toHaveCount(0);
       await expect(page.getByTitle(/AI interpretation/i)).toHaveCount(0);
-      await expect(page.locator("dt").filter({ hasText: "Genres" })).toContainText("OpenAI");
+      await expect(page.locator("dt").filter({ hasText: /^Genre/ })).toHaveText("Genre");
       const normalPosition = await titlePosition();
       await expect(page.getByText("Subgenres", { exact: true })).toHaveCount(0);
       expect(normalPosition.y).toBeGreaterThan(100);
@@ -1388,14 +1386,17 @@ test.describe("verified account", () => {
       ).toBeVisible();
       await expect(connections).toContainText("No close matches yet");
       await page.reload();
-      await expect(page.getByText("All saved tags (1 beyond the limit)")).toBeVisible();
+      await expect(page.getByText(/All saved tags|legacy texture/)).toHaveCount(0);
+      await edit.click();
+      await expect(page.getByText(/Saved musical characteristics · .*legacy texture/)).toBeVisible();
+      await page.getByRole("button", { name: "Cancel", exact: true }).click();
       await expect(page.getByText("unselected private text")).toHaveCount(0);
       await expect(page.locator("dl > div").filter({ has: page.locator("dd") }).filter({ hasText: "Syncopated" })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       if (mobile) await page.getByRole("button", { name: "Expand Moods" }).tap();
       await expect(page.getByText("Playful", { exact: true })).toBeVisible();
       for (const [label, tag] of [
-        ["Genres", "shoegaze"],
+        ["Genre", "shoegaze"],
         ["Subgenres", "noise pop"],
       ]) {
         const group = page.locator("dl > div").filter({
