@@ -723,19 +723,21 @@ test("digs preserve visits, layout, loaded records and origins on mobile and des
     await expect(recent).toHaveCount(0);
     await current.getByText("Current dig").click();
     await expect(page.getByText("22 scans · 1 album · 0 Want · 1 Have")).toBeVisible();
-    const badges = page.getByRole("link", { name: /Have Daylight/ });
+    const records = page.getByRole("link", { name: /Daylight/ });
+    const badges = records.getByText("Have", { exact: true });
     await expect(badges).toHaveCount(20);
     await button("Have").click();
-    await expect(badges).toHaveCount(1);
+    await expect(records).toHaveCount(1);
+    await expect(badges).toHaveCount(0);
     await button("List").click();
-    await expect(badges.locator("time")).toBeVisible();
+    await expect(records.locator("time")).toBeVisible();
+    await expect(badges).toHaveCount(0);
     await button("Grid").click();
     await button("Want").click();
     await expect(page.getByText(/No albums in this dig/)).toBeVisible();
     await button("All").click();
     await button("List").click();
     await button("Load more").click();
-    const records = page.getByRole("link", { name: /Daylight/ });
     await expect(records).toHaveCount(22);
     await records.last().click();
     await page.getByText("22 encounters").click();
@@ -795,6 +797,19 @@ test("digs preserve visits, layout, loaded records and origins on mobile and des
       await button("List").click();
       await expect(badge).toHaveCSS("position", "static");
       await expect(badge).toHaveCSS("font-size", "12px");
+
+      await pool.query(`insert into library_items (user_id,album_id,status)
+        select id,$1,'want' from "user" where email=$2`, [second, email]);
+      await page.reload();
+      const wantBadge = other.getByText("Want", { exact: true });
+      await expect(wantBadge).toBeVisible();
+      await button("Want").click();
+      await expect(records).toHaveCount(0);
+      await expect(other).toBeVisible();
+      await expect(wantBadge).toHaveCount(0);
+      await button("Grid").click();
+      await expect(other.locator("time")).toHaveCount(0);
+      await expect(wantBadge).toHaveCount(0);
     });
   } finally {
     await pool.end();

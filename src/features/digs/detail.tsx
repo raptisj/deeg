@@ -85,7 +85,7 @@ function Visit({ anchor, status, compact }: { anchor: string; status?: LibrarySt
                 <AlbumThumbnail key={item.artworkUrl} url={item.artworkUrl} />
               </div>
               <div className="min-w-0 flex-1 wrap-anywhere">
-                {item.status && (
+                {!status && item.status && (
                   <span className={`inline-flex items-center gap-1 rounded-full bg-primary px-2 font-semibold text-primary-foreground ${
                     compact ? "mb-1 py-1 text-xs" : "absolute top-2 left-2 py-0.5 text-[11px] leading-4 shadow-sm"
                   }`}>
