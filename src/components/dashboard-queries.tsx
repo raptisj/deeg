@@ -35,6 +35,7 @@ export function DashboardQueries({ owner, children }: { owner: string; children:
     channel.current = updates;
     updates.onmessage = event => {
       if (event.data !== "completed") return;
+      window.dispatchEvent(new Event("deeg:scan-completed"));
       void invalidateLibrary(client, "scans");
       void client.invalidateQueries({ queryKey: ["scan-options"] });
     };
@@ -45,6 +46,7 @@ export function DashboardQueries({ owner, children }: { owner: string; children:
   }, [client, owner]);
 
   function completed() {
+    window.dispatchEvent(new Event("deeg:scan-completed"));
     void invalidateLibrary(client, "scans");
     channel.current?.postMessage("completed");
   }

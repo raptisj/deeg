@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { expect, test, vi } from "vitest";
@@ -14,9 +14,9 @@ import { albumService } from "../../src/server/services/albums";
 
 const config = readAIConfig(process.env);
 const output = {
-  provider: "openai" as const, model: "test-model", promptVersion: "enrich_v1", usage: { inputTokens: 10 },
+  provider: "openai" as const, model: "test-model", promptVersion: "enrich_v2", usage: { inputTokens: 10 },
   data: { summary: "Loose, syncopated grooves.", context: null, genres: ["funk"],
-    subgenres: [], moods: [], instrumentation: ["bass"], characteristics: [] },
+    subgenres: [], moods: [], instrumentation: ["Bass guitar"], characteristics: [] },
 };
 
 export function albumScenarios(db: NodePgDatabase) {
@@ -95,6 +95,28 @@ export function albumScenarios(db: NodePgDatabase) {
     await expect(a.service.generate(a.album.id, randomUUID())).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
+  test("pausing enrichment blocks automatic and manual reservations but keeps cache hits", async () => {
+    const { owner, service, album, client, confirm } = await fixture();
+    await confirm();
+    try {
+      vi.stubEnv("AI_ENRICHMENT_PAUSED", "true");
+      for (const key of ["automatic", randomUUID()]) {
+        await expect(service.generate(album.id, key)).rejects.toMatchObject({ code: "ENRICHMENT_PAUSED" });
+      }
+      const usage = () => db.select().from(aiUsage).where(eq(aiUsage.userId, owner.id));
+      expect((await usage()).filter(r => r.operation === "enrich")).toHaveLength(0);
+      expect(client.enrichAlbum).not.toHaveBeenCalled();
+      vi.stubEnv("AI_ENRICHMENT_PAUSED", "false");
+      const saved = await service.generate(album.id, "automatic");
+      vi.stubEnv("AI_ENRICHMENT_PAUSED", "true");
+      expect(await service.generate(album.id, randomUUID())).toEqual(saved);
+      expect(client.enrichAlbum).toHaveBeenCalledTimes(1);
+      expect((await usage()).filter(r => r.operation === "enrich")).toHaveLength(1);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   test("concurrent generation, replay and repeat scans share one validated result and one charge per account", async () => {
     const { service, owner, album, client, confirm, ai } = await fixture();
     const scanId = await confirm();
@@ -105,10 +127,15 @@ export function albumScenarios(db: NodePgDatabase) {
     const [one, two] = await Promise.all([service.generate(id, key), service.generate(id, randomUUID())]);
     expect(one).toEqual(two);
     expect(one).toMatchObject({ ...output.data, label: "AI interpretation", model: "test-model",
-      provider: "openai", promptVersion: "enrich_v1", createdAt: expect.any(String) });
+      provider: "openai", promptVersion: "enrich_v2", createdAt: expect.any(String) });
     expect(client.enrichAlbum).toHaveBeenCalledWith({
       musicbrainzReleaseGroupId: album.musicbrainzId, artist: "Example", title: "Test", firstReleaseDate: null,
-    });
+    }, expect.objectContaining({ moods: expect.arrayContaining(["Dreamy"]) }));
+    const [, lists] = client.enrichAlbum.mock.calls[0];
+    expect(Object.keys(lists).sort()).toEqual(["characteristics", "instrumentation", "moods"]);
+    expect(lists.instrumentation).toHaveLength(180);
+    expect(lists.moods).toHaveLength(120);
+    expect(lists.characteristics).toHaveLength(200);
     await confirm();
     await ai.remove("openai");
     expect(await service.generate(id, key)).toEqual(one);
@@ -127,6 +154,20 @@ export function albumScenarios(db: NodePgDatabase) {
     expect((await albumService(db, owner, changed).read(id))?.insights).toBeNull();
     await db.update(albumInsights).set({ promptVersion: "obsolete" }).where(eq(albumInsights.userId, owner.id));
     expect((await service.read(id))?.insights).toBeNull();
+  });
+
+  test("a failed v1 reservation cannot silently become a paid v2 retry", async () => {
+    const { owner, service, album, client, confirm } = await fixture();
+    const scanId = await confirm();
+    const key = JSON.stringify([owner.id, album.id, { provider: "openai", model: "test-model", promptVersion: "enrich_v1" }]);
+    const hex = createHash("sha256").update("deeg:album-insights:" + key).digest("hex");
+    const requestId = [hex.slice(0, 8), hex.slice(8, 12), "8" + hex.slice(13, 16),
+      "a" + hex.slice(17, 20), hex.slice(20, 32)].join("-");
+    await db.insert(aiUsage).values({ requestId, scanId, userId: owner.id, operation: "enrich",
+      status: "unknown", provider: "openai", model: "test-model", billingMode: "byok" });
+    await expect(service.generate(album.id, "automatic")).rejects.toMatchObject({ code: "DUPLICATE_REQUEST" });
+    expect(client.enrichAlbum).not.toHaveBeenCalled();
+    expect((await service.generate(album.id, randomUUID())).promptVersion).toBe("enrich_v2");
   });
 
   test("automatic generation shares a reservation across reloads and waits for a deliberate retry", async () => {
@@ -189,6 +230,35 @@ export function albumScenarios(db: NodePgDatabase) {
     }
     await expect(service.generate(album.id, randomUUID())).rejects.toMatchObject({ code: "RATE_LIMIT" });
     expect(client.enrichAlbum).toHaveBeenCalledTimes(10);
+  });
+
+  test("v2 filters unsupported terms and resolves reviewed aliases in relevance order", async () => {
+    const { service, album, client, confirm } = await fixture();
+    await confirm();
+    client.enrichAlbum.mockResolvedValueOnce({ ...output, data: { ...output.data,
+      genres: ["unlisted imaginary genre", "shoe gaze", "shoegaze", "soul"],
+      moods: ["Joy", "JOYFUL", "unlisted imaginary mood", "Dreamlike"],
+      instrumentation: ["Drums", "drum kit", "Synth"], characteristics: ["Syncopation"] } });
+    expect(await service.generate(album.id, "automatic")).toMatchObject({
+      genres: ["shoegaze", "soul"], moods: ["Joyful", "Dreamy"], instrumentation: ["Drum kit", "Synthesizer"],
+      characteristics: ["Syncopated"], promptVersion: "enrich_v2",
+    });
+    const [row] = await db.select().from(albumInsights).where(eq(albumInsights.albumId, album.id));
+    expect(row.moods).toEqual(["Joyful", "Dreamy"]);
+    expect(client.enrichAlbum).toHaveBeenCalledTimes(1);
+  });
+
+  test("malformed paid enrichment is recorded once and never retried automatically", async () => {
+    const { service, album, client, confirm, owner } = await fixture();
+    await confirm();
+    client.enrichAlbum.mockResolvedValueOnce({ ...output, data: { ...output.data,
+      moods: ["Warm", "Fun", "Dreamy", "Joyful", "Tense", "Playful"] } });
+    await expect(service.generate(album.id, "automatic")).rejects.toMatchObject({ code: "INVALID_RESPONSE" });
+    await expect(service.generate(album.id, "automatic")).rejects.toMatchObject({ code: "DUPLICATE_REQUEST" });
+    expect(client.enrichAlbum).toHaveBeenCalledTimes(1);
+    const usage = await db.select().from(aiUsage).where(eq(aiUsage.userId, owner.id));
+    expect(usage.filter(row => row.operation === "enrich")).toMatchObject([{ status: "failed", inputTokens: 10 }]);
+    expect((await service.read(album.id))?.insights).toBeNull();
   });
 
   test("invalid content cannot populate the cache and missing keys never trigger hosted generation", async () => {

@@ -53,8 +53,11 @@ The application origin must match `BETTER_AUTH_URL` exactly, including the port,
 
 ### Start the application
 
+For a fresh local database, install the vocabulary after migrations. For an existing installation, review [status and changes](docs/guides/vocabulary.md#local-workflow) before seeding.
+
 ```sh
 pnpm db:migrate
+pnpm vocabulary:seed
 pnpm dev
 ```
 
@@ -64,7 +67,7 @@ Open [Sign in](http://localhost:3000/sign-in). For live scans, configure [an AI 
 
 Compose runs PostgreSQL 18.7 with the database and user `deeg`. Run `pnpm db:psql` to connect and `\q` to exit. To stop the database and preserve its volume, run `docker compose --env-file .env.local stop db`.
 
-For schema changes, follow the [migration guide](docs/guides/database-migrations.md#local-workflow).
+For schema changes, follow the [migration guide](docs/guides/database-migrations.md#local-workflow). After migrating, follow the [local vocabulary workflow](docs/guides/vocabulary.md#local-workflow) to check the dictionary and backfill saved interpretations.
 
 ### Checks
 
@@ -83,6 +86,8 @@ pnpm test:e2e
 Playwright runs the production build at `127.0.0.1:3100` using desktop and mobile Chromium viewports. Rebuild after application changes.
 
 ## Documentation
+
+[Controlled vocabulary operations](docs/guides/vocabulary.md) covers [local setup](docs/guides/vocabulary.md#local-workflow), [production rollout and provider measurement](docs/guides/vocabulary.md#phase-6-rollout), read-only comparison, seeding, backfill and automatic MusicBrainz genre retrieval.
 
 [Manage record shops](docs/guides/shops.md) covers the operator CLI, research skill and JSON imports.
 

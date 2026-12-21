@@ -18,12 +18,16 @@ Expect `127.0.0.1:5433 /deeg` for local Compose. If it differs, check your shell
 
 ## AI providers
 
+For a staged rollout set `AI_ENRICHMENT_PAUSED=true` and `VOCABULARY_LEGACY_SCORING=true` in the server environment and restart. Both default to false. See [verification and recovery](guides/vocabulary.md#phase-7-verification-and-recovery).
+
 Automated tests need no live keys. For live recognition, configure [MusicBrainz](#musicbrainz), set `AI_REQUEST_TIMEOUT_MS` to a positive integer and supply a bare vision model ID in `OPENAI_MODEL` or `GEMINI_MODEL`. Choose a model that supports structured JSON.
 
 - **Personal keys** — Set `SHOW_BYOK=true`. In [Settings](http://localhost:3000/settings), validate a key from [OpenAI](https://platform.openai.com/api-keys) or [Google AI Studio](https://aistudio.google.com/apikey). Hiding these controls leaves saved keys and billing selections active.
 - **Hosted scans** — Keep `HOSTED_AI_ENABLED=false` until [approved](PROD.md). Enabling requires `OPENAI_API_KEY` or `GEMINI_API_KEY` and three positive integers. Set `HOSTED_SCAN_LIMIT_PER_DAY` per account. Set `HOSTED_DAILY_BUDGET_MICRO_USD` and `HOSTED_REQUEST_MAX_MICRO_USD` in millionths of a dollar. The request maximum must cover the most expensive allowed call without exceeding the daily budget.
 
 Select the provider and billing mode in Settings and choose **Save default**.
+
+New enrichment and tag search use the active PostgreSQL dictionary. Follow the [local vocabulary workflow](guides/vocabulary.md#local-workflow) before starting the application. Check the prompt size offline with `pnpm vocabulary:measure`. See [Phase 6 rollout](guides/vocabulary.md#phase-6-rollout) for the separate live measurement procedure.
 
 ## MusicBrainz
 
@@ -46,6 +50,10 @@ Set `MUSICBRAINZ_USER_AGENT` to the app name, version and a monitored contact, f
 - **Sign-in fails** — Check for incomplete credential pairs. Use the same hostname and port in the browser, `BETTER_AUTH_URL` and Google redirect settings.
 - **Provider unavailable** — Check the model ID, timeout and billing configuration. Personal keys require a valid `AI_CREDENTIALS_ENCRYPTION_KEY`. Preserve the original secret to keep saved keys readable.
 - **Stale offline page** — Test with `pnpm build` then `pnpm start` in a separate browser profile. To reset it, unregister the worker and remove only the test origin’s `deeg-offline-` caches.
+
+## MusicBrainz genres
+
+Apply migration 0014 and synchronize the 0.2.0 vocabulary. MusicBrainz genres are included automatically during uncached album verification. See the [rollout checks](guides/vocabulary.md#phase-4-rollout).
 
 ## Optional album credits
 

@@ -18,7 +18,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { AudioLines, Check, Pencil, X } from "lucide-react";
 import {
   interpretation,
-  type InsightContent,
+  type Changes,
   type Interpretation,
 } from "@/lib/insights";
 import { ApiError, jsonBody, request } from "@/lib/api";
@@ -27,7 +27,30 @@ import { isHostedLimit, PersonalKeyLink } from "../settings/hosted-usage";
 import { groups, InsightEditor } from "./insight-editor";
 import { InsightTag } from "./insight-tag";
 
-function InsightDisplay({ data }: { data: InsightContent }) {
+function TagList({ tags, label }: { tags: string[]; label: string }) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <dd className="flex flex-wrap gap-2">
+      {tags.map((tag, i) => (
+        <span key={tag} className={i >= 3 && !expanded ? "hidden max-w-full md:inline-flex" : "inline-flex max-w-full"}>
+          <InsightTag tag={tag} />
+        </span>
+      ))}
+      {tags.length > 3 && (
+        <button type="button" className="min-h-10 px-2 text-sm underline md:hidden" aria-expanded={expanded}
+          aria-label={`${expanded ? "Collapse" : "Expand"} ${label}`} onClick={() => setExpanded(!expanded)}>
+          {expanded ? "Less" : `+${tags.length - 3} more`}
+        </button>
+      )}
+    </dd>
+  );
+}
+
+function InsightDisplay({ data, source }: { data: Interpretation; source: string }) {
+  const saved = data.savedTags;
+  const overflow = saved ? groups.reduce(
+    (total, [field]) => total + Math.max(0, saved[field].length - 5), 0
+  ) : 0;
   return (
     <>
       <p className="text-lg leading-snug">{data.summary}</p>
@@ -36,12 +59,23 @@ function InsightDisplay({ data }: { data: InsightContent }) {
           if (!data[field].length) return null;
           return (
             <div key={field}>
-              <dt className="mb-1.5 font-semibold">{label}</dt>
-              <dd className="flex flex-wrap gap-2">
-                {Array.from(new Set(data[field])).map((tag) => (
-                  <InsightTag key={tag} tag={tag} />
-                ))}
-              </dd>
+              <dt className="mb-1.5 font-semibold">
+                <span>{label}</span>
+                {field === "genres" && data.genreSource && (
+                  <span className="ml-2 text-sm font-normal text-muted-foreground">
+                    {data.genreSource === "musicbrainz" ? (
+                      <>
+                        <a href={source} className="underline" target="_blank" rel="noopener noreferrer">
+                          MusicBrainz community
+                        </a>{" · "}
+                        <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/" className="underline"
+                          target="_blank" rel="noopener noreferrer">CC BY-NC-SA 3.0</a>
+                      </>
+                    ) : data.genreSource === "personal" ? "Your selection" : data.provider === "openai" ? "OpenAI" : "Gemini"}
+                  </span>
+                )}
+              </dt>
+              <TagList tags={data[field]} label={label} />
             </div>
           );
         })}
@@ -52,15 +86,32 @@ function InsightDisplay({ data }: { data: InsightContent }) {
           </div>
         )}
       </dl>
+      {saved && (
+        <details className="mt-3 text-sm text-muted-foreground">
+          <summary className="cursor-pointer">All saved tags{overflow ? ` (${overflow} beyond the limit)` : ""}</summary>
+          {groups.map(([field, label]) => saved[field].length > 0 && (
+            <p className="wrap-anywhere" key={field}>{label} · {saved[field].join(", ")}</p>
+          ))}
+        </details>
+      )}
+      {data.aiClassification && (
+        <details className="mt-3 text-sm text-muted-foreground">
+          <summary className="cursor-pointer">Original AI genres</summary>
+          <p>Genres · {data.aiClassification.genres.join(", ") || "None"}</p>
+          <p>Subgenres · {data.aiClassification.subgenres.join(", ") || "None"}</p>
+        </details>
+      )}
     </>
   );
 }
 
 export function AlbumInsights({
   albumId,
+  source,
   initial,
 }: {
   albumId: string;
+  source: string;
   initial: Interpretation | null;
 }) {
   const router = useRouter();
@@ -72,6 +123,13 @@ export function AlbumInsights({
   const formId = useId();
   const [validationError, setValidationError] = useState("");
   const [editing, setEditing] = useState(false);
+  useEffect(() => {
+    if (!data?.genreSource || editing) return;
+    const refresh = () => router.refresh();
+    window.addEventListener("deeg:scan-completed", refresh);
+    return () => window.removeEventListener("deeg:scan-completed", refresh);
+  }, [data?.genreSource, editing, router]);
+
   function saved(result: Interpretation) {
     setData(result);
     setEditing(false);
@@ -107,10 +165,13 @@ export function AlbumInsights({
   }, [initial, start]);
 
   const edit = useMutation({
-    mutationFn: (personal: InsightContent | null): Promise<Interpretation> =>
+    mutationFn: (personal: Changes | null): Promise<Interpretation> =>
       request(`/api/albums/${albumId}/insights`, interpretation, {
         method: "PATCH",
-        ...jsonBody({ personal, revision: data?.revision }),
+        ...jsonBody({
+          revision: data?.revision,
+          ...(personal ? { changes: personal } : { personal: null }),
+        }),
       }),
     onSuccess: (result, personal) => {
       toast(personal ? "Changes saved." : "Original insights restored.");
@@ -231,7 +292,7 @@ export function AlbumInsights({
     }
     return (
       <>
-        <InsightDisplay data={data} />
+        <InsightDisplay data={data} source={source} />
         {data.original && (
           <div className="border-t pt-3">
             <AlertDialog>
@@ -247,7 +308,7 @@ export function AlbumInsights({
               </AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogTitle className="text-xl font-bold">
-                  Restore the original AI interpretation?
+                  Restore original insights?
                 </AlertDialogTitle>
                 <AlertDialogDescription>
                   Your personal changes will be removed.
@@ -277,9 +338,7 @@ export function AlbumInsights({
       <div className="sticky top-0 z-[1] bg-background pt-2 pb-1">
         <div className="flex flex-wrap items-center justify-between gap-1 md:gap-2">
           <h2 className="flex min-h-11 items-center gap-2 text-xl font-bold">
-            <span title="AI interpretation">
-              <AudioLines className="text-accent" aria-hidden />
-            </span>
+            <AudioLines className="text-accent" aria-hidden />
             About the sound
           </h2>
           {data && (

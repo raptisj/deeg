@@ -8,6 +8,7 @@ import { provider } from "../src/lib/ai-settings";
 const secret = randomBytes(32);
 const image = { mimeType: "image/png", bytes: new Uint8Array([0, 1, 2]) } as const;
 const album = { musicbrainzReleaseGroupId: randomUUID(), artist: "Example", title: "Test", firstReleaseDate: null };
+const lists = { moods: ["Dreamy"], instrumentation: ["Guitar"], characteristics: ["Melodic"] };
 const insights = {
   summary: "Short description.", genres: [], subgenres: [], moods: [], instrumentation: [],
   characteristics: [], context: null,
@@ -69,8 +70,15 @@ for (const name of provider.options) {
       data: { coverIssue: "unrecognized", candidates: [] }, provider: name, model: "fixture", promptVersion: "identify_v2",
       usage: { inputTokens: 7, outputTokens: 2 },
     });
-    expect((await adapter.enrichAlbum(album)).data).toEqual(insights);
+    expect((await adapter.enrichAlbum(album, lists)).data).toEqual(insights);
     expect(fetch).toHaveBeenCalledTimes(3);
+    const enrichment = JSON.parse(fetch.mock.calls[2][1].body);
+    const content = isOpenAI ? enrichment.input[0].content[0].text : enrichment.contents[0].parts[0].text;
+    expect(JSON.parse(content)).toEqual({ album, vocabulary: lists });
+    const schema = isOpenAI ? enrichment.text.format.schema : enrichment.generationConfig.responseJsonSchema;
+    for (const field of ["genres", "subgenres", "moods", "characteristics", "instrumentation"]) {
+      expect(schema.properties[field].maxItems).toBe(5);
+    }
     const body = JSON.parse(fetch.mock.calls[1][1].body);
     expect(JSON.stringify(body).includes("AAEC")).toBe(true);
     if (isOpenAI) expect(body).toMatchObject({ store: false, text: { format: { strict: true } } });
@@ -102,14 +110,14 @@ for (const name of provider.options) {
         code: "INVALID_RESPONSE", usage: { inputTokens: 7 },
       });
     }
-    await expect(adapter.enrichAlbum(album)).rejects.toMatchObject({ code: "REFUSED" });
+    await expect(adapter.enrichAlbum(album, lists)).rejects.toMatchObject({ code: "REFUSED" });
   });
 
   test(name + " rejects empty interpretation and unsupported metadata", async () => {
     const fetch = vi.fn().mockResolvedValueOnce(output(JSON.stringify({ ...insights, summary: "   " })));
     vi.stubGlobal("fetch", fetch);
-    await expect(client().enrichAlbum({ ...album, firstReleaseDate: "2025-13" })).rejects.toMatchObject({ code: "INVALID_INPUT" });
-    await expect(client().enrichAlbum(album)).rejects.toMatchObject({ code: "INVALID_RESPONSE" });
+    await expect(client().enrichAlbum({ ...album, firstReleaseDate: "2025-13" }, lists)).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(client().enrichAlbum(album, lists)).rejects.toMatchObject({ code: "INVALID_RESPONSE" });
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
@@ -118,9 +126,9 @@ for (const name of provider.options) {
     vi.stubGlobal("fetch", fetch);
     const adapter = client();
     const untrusted = { ...album, spotify: "ignored" };
-    await expect(adapter.enrichAlbum(untrusted)).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(adapter.enrichAlbum(untrusted, lists)).rejects.toMatchObject({ code: "INVALID_INPUT" });
     expect(fetch).not.toHaveBeenCalled();
-    await expect(adapter.enrichAlbum(album)).rejects.toMatchObject({ code: "RATE_LIMIT" });
+    await expect(adapter.enrichAlbum(album, lists)).rejects.toMatchObject({ code: "RATE_LIMIT" });
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 

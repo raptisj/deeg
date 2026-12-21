@@ -1,12 +1,15 @@
-import type { Interpretation } from "../../lib/insights";
+import type { Interpretation, Selections, TagOption } from "../../lib/insights";
 
 export type Profile = {
   artist: string;
   firstReleaseDate: string | null;
-  insights: Pick<Interpretation, "genres" | "subgenres" | "moods" | "characteristics" | "instrumentation">;
+  insights: Selections | Pick<Interpretation, "genres" | "subgenres" | "moods" | "characteristics" | "instrumentation">;
 };
 
+// Include the original 0006 tag_aliases, since rollback reads saved strings directly.
 const aliases = new Map([
+  ["shoe gaze", "shoegaze"], ["shoe-gaze", "shoegaze"],
+  ["dreampop", "dream pop"], ["dream-pop", "dream pop"],
   ["hip hop", "hip-hop"], ["hiphop", "hip-hop"], ["trip hop", "trip-hop"],
   ["r&b", "rhythm and blues"], ["rnb", "rhythm and blues"], ["rhythm & blues", "rhythm and blues"],
   ["synth-pop", "synthpop"], ["synth pop", "synthpop"], ["post punk", "post-punk"],
@@ -19,23 +22,34 @@ function normalize(value: string) {
   return value.normalize("NFC").toLowerCase().trim().replace(/\s+/gu, " ");
 }
 
-function tags(values: string[]) {
+// Only rollback and legacy fixtures use strings. Canonical matching uses IDs.
+function tags(values: (string | TagOption)[], labels: Map<string, string>) {
   const result = new Set<string>();
   for (const value of values) {
+    if (typeof value !== "string") {
+      labels.set(value.id, value.label);
+      result.add(value.id);
+      continue;
+    }
     const tag = normalize(value);
     if (!unknown.has(tag) && !/\p{Cc}/u.test(tag)) result.add(aliases.get(tag) ?? tag);
   }
   return result;
 }
 
-export function prepare({ artist, firstReleaseDate, insights }: Profile) {
+export function prepare({ artist, firstReleaseDate, insights }: Profile, capGenres = false) {
+  const labels = new Map<string, string>();
+  const union = capGenres ? insights.genres.flatMap((genre, i) =>
+    [genre, ...insights.subgenres.slice(i, i + 1)] as (string | TagOption)[])
+    .concat(insights.subgenres.slice(insights.genres.length)) : [...insights.genres, ...insights.subgenres];
+  const genres = tags(union, labels);
   const credit = normalize(artist);
   const year = Number(firstReleaseDate?.slice(0, 4));
   return {
-    genres: tags([...insights.genres, ...insights.subgenres]),
-    moods: tags(insights.moods),
-    characteristics: tags(insights.characteristics),
-    instrumentation: tags(insights.instrumentation),
+    labels, genres: capGenres ? new Set([...genres].slice(0, 5)) : genres,
+    moods: tags(insights.moods, labels),
+    characteristics: tags(insights.characteristics, labels),
+    instrumentation: tags(insights.instrumentation, labels),
     decade: year >= 1000 ? Math.floor(year / 10) * 10 : null,
     credit: unknown.has(credit) || genericCredits.has(credit) || /^\[.*\]$/.test(credit) ? null : credit,
   };
@@ -54,7 +68,7 @@ export function compare(left: Prepared, right: Prepared) {
   for (const [field, weight, label] of categories) {
     const a = left[field];
     const b = right[field];
-    const common = [...a].filter((tag) => b.has(tag)).sort();
+    const common = [...a].filter(tag => b.has(tag)).map(tag => left.labels.get(tag) ?? tag).sort();
     if (!common.length) continue;
     score += weight * common.length / (a.size + b.size - common.length);
     sharedTags.push({ category: label, name: common[0] });

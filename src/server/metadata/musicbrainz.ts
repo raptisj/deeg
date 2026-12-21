@@ -2,6 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { mbid, MetadataError, releaseGroup, searchInput, searchResult, type SearchInput } from "./contracts";
+import { parseGenres } from "./genres";
 import { parseRelease, reference } from "./credits";
 import { candidate, text, type Candidate } from "../../lib/metadata";
 import { sharedThrottle } from "./throttle";
@@ -147,14 +148,19 @@ export function musicBrainz(userAgent: string | undefined, throttle = sharedThro
       const key = mbid.safeParse(id).data;
       if (!key) throw new MetadataError("INVALID_INPUT");
       const url = new URL(key, endpoint);
-      url.searchParams.set("inc", "artist-credits");
+      url.searchParams.set("inc", "artist-credits genres");
       const raw = await get(url, scan);
       const result = releaseGroup.safeParse(raw).data;
       if (!result || result.musicbrainzId !== key) throw new MetadataError("INVALID_RESPONSE");
       const artists = z.object({
         "artist-credit": z.array(z.object({ name: text, artist: z.object({ id: mbid }) })).min(1).max(100),
       }).safeParse(raw).data?.["artist-credit"];
-      return artists ? { ...result, artists: artists.map(a => ({ id: a.artist.id, name: a.name })) } : result;
+      const genres = parseGenres(raw);
+      return {
+        ...result,
+        ...(artists && { artists: artists.map(a => ({ id: a.artist.id, name: a.name })) }),
+        ...(genres && { genres }),
+      };
     },
     async credits(input: Candidate) {
       const trace: CreditTrace = {

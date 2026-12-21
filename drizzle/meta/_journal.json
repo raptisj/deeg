@@ -85,6 +85,27 @@
       "when": 1797847600235,
       "tag": "0011_capture_time",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797875485523,
+      "tag": "0012_vocabulary",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797876666994,
+      "tag": "0013_insight_vocabulary",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797880758647,
+      "tag": "0014_album_genres",
+      "breakpoints": true
     }
   ]
 }

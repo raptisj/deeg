@@ -33,6 +33,7 @@ export const albums = pgTable("albums", {
   artworkStatus: text("artwork_status", { enum: ["unknown", "available", "missing", "suppressed"] })
     .notNull().default("unknown"),
   artworkCheckedAt: time("artwork_checked_at"),
+  genresFetchedAt: time("genres_fetched_at"),
   metadata: jsonb().notNull(),
   provenance: jsonb().notNull(),
   fetchedAt: time("fetched_at").notNull(),
@@ -49,6 +50,18 @@ export const albums = pgTable("albums", {
   `),
 ]);
 
+// Release-group evidence remains independent of editions and private interpretations.
+export const albumGenres = pgTable("album_genres", {
+  albumId: uuid("album_id").notNull().references(() => albums.id, { onDelete: "cascade" }),
+  genreId: uuid("genre_id").notNull(),
+  support: integer().notNull(),
+  source: text().notNull().default("musicbrainz"),
+  fetchedAt: time("fetched_at").notNull(),
+}, (t) => [
+  unique("album_genre_identity").on(t.albumId, t.genreId),
+  check("album_genre_source", sql`${t.source} = 'musicbrainz'`),
+]);
+
 export const albumInsights = pgTable("album_insights", {
   id: id(),
   // Pre-existing unowned entries remain inaccessible.
@@ -56,6 +69,7 @@ export const albumInsights = pgTable("album_insights", {
   albumId: uuid("album_id").notNull().references(() => albums.id),
   revision: uuid("revision").defaultRandom().notNull(),
   personal: jsonb(),
+  genreOverride: boolean("genre_override"),
   summary: text().notNull(),
   context: text(),
   genres: tags("genres"),
@@ -199,7 +213,19 @@ export const dictionary = pgTable("tags", {
   id: id(),
   category: tagCategory().notNull(),
   name: text().notNull(),
+  vocabularyKey: text("vocabulary_key"),
+  vocabularyLabel: text("vocabulary_label"),
+  provenance: text(),
+  active: boolean().default(false).notNull(),
 }, (t) => [
+  unique("vocabulary_identity").on(t.category, t.vocabularyKey),
+  check("vocabulary_membership", sql`(
+    ${t.vocabularyKey} is null and ${t.vocabularyLabel} is null and ${t.provenance} is null and not ${t.active}
+  ) or (
+    ${t.vocabularyKey} is not null and length(${t.vocabularyKey}) > 0
+    and ${t.vocabularyLabel} is not null and length(${t.vocabularyLabel}) between 1 and 80
+    and ${t.provenance} is not null and ${t.provenance} in ('musicbrainz','deeg-curated')
+  )`),
   unique("canonical_tag").on(t.category, t.name),
   unique("tag_category_id").on(t.category, t.id),
   check("valid_tag_name", sql`length(${t.name}) between 1 and 80`),
@@ -212,6 +238,45 @@ export const tagAliases = pgTable("tag_aliases", {
 }, (t) => [
   unique("category_alias").on(t.category, t.alias),
   foreignKey({ columns: [t.category, t.tagId], foreignColumns: [dictionary.category, dictionary.id] }),
+]);
+
+// The legacy trigger still consumes every tag_aliases row. Stage reviewed aliases separately.
+export const vocabularyAliases = pgTable("vocabulary_aliases", {
+  category: tagCategory().notNull(),
+  alias: text().notNull(),
+  vocabularyKey: text("vocabulary_key").notNull(),
+  kind: text().notNull(),
+  provenance: text().notNull(),
+  active: boolean().notNull(),
+}, (t) => [
+  unique("vocabulary_alias").on(t.category, t.alias),
+  foreignKey({ name: "vocabulary_alias_target", columns: [t.category, t.vocabularyKey],
+    foreignColumns: [dictionary.category, dictionary.vocabularyKey] }),
+  check("valid_vocabulary_alias", sql`length(${t.alias}) between 1 and 80
+    and ${t.kind} in ('name','search-hint','untyped','curated','inline')
+    and ${t.provenance} in ('musicbrainz','deeg-curated')`),
+]);
+
+export const vocabularyVersions = pgTable("vocabulary_versions", {
+  version: text().primaryKey(),
+  digest: text().notNull(),
+  appliedAt: time("applied_at").defaultNow().notNull(),
+}, (t) => [
+  check("vocabulary_digest", sql`${t.digest} ~ '^[0-9a-f]{64}$'`),
+]);
+
+// Scoring uses revision-matched projections. Legacy labels remain available for display and editing.
+export const insightVocabulary = pgTable("insight_vocabulary", {
+  insightId: uuid("insight_id").primaryKey().references(() => albumInsights.id, { onDelete: "cascade" }),
+  revision: uuid().notNull(),
+  version: text().notNull().references(() => vocabularyVersions.version),
+  ai: jsonb().notNull(),
+  personal: jsonb(),
+  genreOverride: text("genre_override").notNull(),
+}, (t) => [
+  check("vocabulary_projection", sql`jsonb_typeof(${t.ai}) = 'object'
+    and (${t.personal} is null or jsonb_typeof(${t.personal}) = 'object')
+    and ${t.genreOverride} in ('none', 'changed', 'cleared', 'review')`),
 ]);
 
 export const insightTags = pgTable("insight_tags", {

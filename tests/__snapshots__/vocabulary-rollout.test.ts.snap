@@ -1,0 +1,13 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`freeze sound eligibility, ordered results and independent work reasons on paired fixtures > gemini capped 1`] = `"1/1+sound 1/1+sound 1/1+sound / 1/1+sound 1/1+sound 1/1+sound 1/1+sound / / / / / 1/1+sound / / 1/1+sound / / / / / 1,2,3/1+sound+work,3+sound,4+work 1,2,3/3+sound+work,2+sound,4+work"`;
+
+exports[`freeze sound eligibility, ordered results and independent work reasons on paired fixtures > gemini legacy 1`] = `"1/1+sound 1/1+sound 1/1+sound 1/1+sound 1/1+sound 1/1+sound 1/1+sound 1/1+sound / / / / / / / / 1/1+sound 1/1+sound 1/1+sound / / / 1,2/1+sound+work,2+sound,4+work 1/1+sound,4+work,3+work"`;
+
+exports[`freeze sound eligibility, ordered results and independent work reasons on paired fixtures > gemini normalized 1`] = `"1/1+sound 1/1+sound 1/1+sound / 1/1+sound 1/1+sound 1/1+sound 1/1+sound / / / / / 1/1+sound / / 1/1+sound / / / / / 1,2/1+sound+work,2+sound,4+work 1,2,3/3+sound+work,2+sound,4+work"`;
+
+exports[`freeze sound eligibility, ordered results and independent work reasons on paired fixtures > openai capped 1`] = `"1/1+sound 1/1+sound 1/1+sound / 1/1+sound 1/1+sound 1/1+sound 1/1+sound / / / / / 1/1+sound / / 1/1+sound / / / / / 1,2,3/1+sound+work,3+sound,4+work 1,2,3/3+sound+work,2+sound,4+work"`;
+
+exports[`freeze sound eligibility, ordered results and independent work reasons on paired fixtures > openai legacy 1`] = `"1/1+sound 1/1+sound 1/1+sound 1/1+sound 1/1+sound 1/1+sound 1/1+sound 1/1+sound / / / / / / / / 1/1+sound 1/1+sound 1/1+sound / / / 1,2/1+sound+work,2+sound,4+work 2,3/3+sound+work,2+sound,4+work"`;
+
+exports[`freeze sound eligibility, ordered results and independent work reasons on paired fixtures > openai normalized 1`] = `"1/1+sound 1/1+sound 1/1+sound / 1/1+sound 1/1+sound 1/1+sound 1/1+sound / / / / / 1/1+sound / / 1/1+sound / / / / / 1,2/1+sound+work,2+sound,4+work 1,2,3/3+sound+work,2+sound,4+work"`;

@@ -18,6 +18,14 @@ Deeg keeps the release-group ID, title, artist credit and first release date. Be
 - `Retry-After` delays the entire queue. Delays over five seconds return a temporary failure while the cooldown continues. Retrying metadata reuses the saved suggestions or selected match without calling the AI provider.
 - A failed refresh preserves the stored album but cannot verify a new scan against stale data.
 
+## Release-group genres
+
+Deeg currently uses MusicBrainz for non-commercial discovery. The [MusicBrainz data classification](https://musicbrainz.org/doc/MusicBrainz_Database#Licensing) treats genre names and identifiers as core data and album assignments as supplementary data. Before changing this use, review [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/), including noncommercial use, storage, attribution, redistribution and share-alike, separately from hosted API access. See the [rollout guide](guides/vocabulary.md#phase-4-rollout).
+
+Ordinary uncached [release-group lookups](https://musicbrainz.org/doc/MusicBrainz_API) request `inc=artist-credits+genres`. Search, identity verification, cache lifetime, throttling and credit refreshes keep their existing behavior. There is no separate genre request. A valid list replaces the shared snapshot atomically. Duplicate MBIDs keep the highest count. An empty list clears it. Missing, malformed or oversized lists (over 500 entries) leave the previous snapshot intact. Failed lookups do not write evidence.
+
+Only positive counts with active MusicBrainz genre MBIDs qualify. Take up to five by decreasing support, then ascending MBID. Keep associations flat, even if only broad genres qualify. A private genre or subgenre correction, including a clear, takes precedence over the entire community set. A matching backfill revision marked for review also retains the personal selection. Otherwise use community genres when available and saved AI classification as fallback. No community assignments are sent to AI providers.
+
 ## Optional album artwork
 
 The [Cover Art Archive](https://coverartarchive.org/) may show a different edition. The browser requests artwork directly, exposing the visitor’s IP address and requested cover to external hosts.
@@ -40,7 +48,7 @@ A reference release does not identify a listener's copy. Read its tracklist, rec
 | [Artist–recording](https://musicbrainz.org/relationships/artist-recording) and [artist–release](https://musicbrainz.org/relationships/artist-release) relationships | Explicit performance and production roles for source-linked explanations and optional matching |
 | [Recording–work](https://musicbrainz.org/relationships/recording-work) relationships | Work IDs and titles for comparing performances. Skip partial, medley and unrecognized qualifiers. |
 
-These catalogue fields and relationships fall under the [core data classification](https://musicbrainz.org/doc/MusicBrainz_Database#Licensing). Display source links to MusicBrainz. Hosted API access still requires separate review. No community genre assignments, ratings, annotation text, raw provider responses or additional AI inputs are included.
+These catalogue fields and relationships fall under the [core data classification](https://musicbrainz.org/doc/MusicBrainz_Database#Licensing). Display source links to MusicBrainz. Hosted API access still requires separate review. Credit snapshots exclude community genre assignments, ratings, annotation text, raw provider responses or additional AI inputs.
 
 The database stores the next eligible refresh time in `retry_at`. Only a subsequent visible album visit can start the refresh. There is no timer, scheduled job or automatic rescan. Complete snapshots become eligible after 30 days. Empty or ambiguous catalogues wait seven days. Transient failures back off from five minutes, doubling after each failed refresh up to 128 hours.
 

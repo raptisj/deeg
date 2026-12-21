@@ -2,12 +2,13 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import { editInput, insights, type Interpretation } from "../../lib/insights";
+import { editInput, generatedInsights, type Interpretation } from "../../lib/insights";
 import type { AIConfig } from "../ai/config";
 import type { ProviderFactory } from "../ai/contracts";
 import { AIError } from "../ai/errors";
 import { enrichmentVersion } from "../ai/providers";
 import { confirmedAlbum } from "../repositories/metadata";
+import { scoringProfiles } from "../repositories/insight-scoring";
 import { insightRepository } from "../repositories/insights";
 import { creditFlags } from "./credits";
 import { connectionEvidence } from "../repositories/connections";
@@ -15,7 +16,7 @@ import { combine } from "../similarity/connections";
 import { rank } from "../similarity/rank";
 import { aiService } from "./ai";
 
-// One automatic reservation per account, album and interpretation version, even across reloads.
+// Compatible prompts share the v1 automatic reservation across reloads and upgrades.
 // Format the namespaced digest as a custom UUID (v8) for the existing usage ledger.
 function automaticRequestId(key: string) {
   const hex = createHash("sha256").update("deeg:album-insights:" + key).digest("hex");
@@ -28,7 +29,7 @@ const instance = globalThis as typeof globalThis & { deegEnrichment?: Map<string
 const pending = instance.deegEnrichment ??= new Map<string, Promise<Interpretation>>();
 
 export function albumService(db: NodePgDatabase, owner: { id: string }, config: AIConfig, factory?: ProviderFactory) {
-  const cache = insightRepository(db, owner);
+  const cache = insightRepository(db, owner, enrichmentVersion);
   const ai = aiService(db, owner, config, factory);
 
   async function versionForOwner() {
@@ -42,34 +43,43 @@ export function albumService(db: NodePgDatabase, owner: { id: string }, config: 
     };
   }
 
-  async function read(id: string) {
+  async function load(id: string) {
     if (!z.uuid().safeParse(id).success) return null;
     const record = await confirmedAlbum(db, owner, id);
     if (!record) return null;
     const current = await versionForOwner();
     return { ...record.album, libraryItemId: record.libraryItemId, libraryStatus: record.libraryStatus, hasScan: !!record.scanId,
-      insights: current ? await cache.read(record.album.id, current.version) : null };
+      profile: current ? await cache.read(record.album.id, current.version) : null };
   }
 
   return {
-    read,
+    async read(id: string) {
+      const current = await load(id);
+      if (!current) return null;
+      const { profile, ...album } = current;
+      return { ...album, insights: profile?.display ?? null };
+    },
     async edit(id: string, input: unknown): Promise<Interpretation> {
       const parsed = editInput.safeParse(input);
       if (!parsed.success || !z.uuid().safeParse(id).success) throw new AIError("INVALID_INPUT");
-      const current = await read(id);
-      if (!current?.insights) throw new AIError("NOT_FOUND");
-      const saved = await cache.edit(id, current.insights, parsed.data.revision, parsed.data.personal);
+      const current = await load(id);
+      if (!current?.profile) throw new AIError("NOT_FOUND");
+      const saved = await cache.edit(id, current.profile.display, parsed.data);
       if (!saved) throw new AIError("INSIGHTS_CHANGED");
       return saved;
     },
     async related(id: string) {
-      const current = await read(id);
+      const current = await load(id);
       if (!current) throw new AIError("NOT_FOUND");
       const flags = creditFlags();
-      const sound = current.insights ? rank({
+      const prior = current.profile ? await cache.priorAlbums(id, current.profile.display) : [];
+      // Roll back only sound matching. Keep the same owner, prompt and credit policy.
+      const legacy = process.env.VOCABULARY_LEGACY_SCORING === "true";
+      const profiles = legacy ? prior.map(item => item.profile.raw) : prior.length ? await scoringProfiles(db, prior.map(item => item.profile)) : [];
+      const sound = current.profile && profiles.length ? rank({
         albumId: current.id, artist: current.artist, firstReleaseDate: current.firstReleaseDate,
-        insights: current.insights,
-      }, await cache.priorAlbums(current.id, current.insights)) : { items: [] };
+        insights: legacy ? current.profile.raw : current.profile.display.selections,
+      }, prior.map((item, index) => ({ ...item, insights: profiles[index] }))) : { items: [] };
       if (!flags.display || (!flags.connections && !sound.items.length)) return sound;
       return combine(sound, id, await connectionEvidence(db, owner, id), flags.connections);
     },
@@ -82,13 +92,14 @@ export function albumService(db: NodePgDatabase, owner: { id: string }, config: 
       const current = await versionForOwner();
       if (!current) throw new AIError("NOT_CONFIGURED");
       const { selection, version } = current;
-      const key = JSON.stringify([owner.id, album.id, version]);
+      // An unsuccessful or uncertain v1 call still requires an explicit retry.
+      const key = JSON.stringify([owner.id, album.id, { ...version, promptVersion: "enrich_v1" }]);
       const existing = pending.get(key);
       if (existing) return existing;
 
       const generateOnce = async () => {
         const saved = await cache.read(album.id, version);
-        if (saved) return saved;
+        if (saved) return saved.display;
         const result = await ai.execute({
           operation: "enrich", scanId, requestId: requestId === "automatic" ? automaticRequestId(key) : requestId,
           input: {
@@ -96,7 +107,7 @@ export function albumService(db: NodePgDatabase, owner: { id: string }, config: 
             title: album.title, firstReleaseDate: album.firstReleaseDate,
           },
         }, undefined, selection);
-        const data = insights.safeParse(result.data).data;
+        const data = generatedInsights.safeParse(result.data).data;
         if (!data || result.model !== version.model || result.provider !== version.provider ||
             result.promptVersion !== version.promptVersion) throw new AIError("INVALID_RESPONSE");
         const stored = await cache.save(album.id, version, data);

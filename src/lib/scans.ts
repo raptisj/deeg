@@ -1,3 +1,4 @@
+import { coverIssue } from "./cover-issue";
 import { z } from "zod";
 import { billing, provider } from "./ai-settings";
 import { candidate, mbid } from "./metadata";
@@ -6,7 +7,7 @@ import { candidateArtworkMap } from "./discovery";
 export const scanChoice = z.strictObject({ provider, expectedBillingMode: billing });
 export type ScanChoice = z.infer<typeof scanChoice>;
 
-export const coverIssue = z.enum(["not_a_cover", "unclear", "unrecognized"]);
+export { coverIssue };
 export const scanId = z.uuid();
 export const confirmInput = z.strictObject({
   musicbrainzId: mbid,

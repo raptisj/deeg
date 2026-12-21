@@ -35,6 +35,7 @@ const env = {
   GEMINI_MODEL: process.argv[2] === "e2e" ? "test-model" : "",
   HOSTED_AI_ENABLED: "true", HOSTED_SCAN_LIMIT_PER_DAY: "1",
   HOSTED_DAILY_BUDGET_MICRO_USD: "10", HOSTED_REQUEST_MAX_MICRO_USD: "5",
+  AI_ENRICHMENT_PAUSED: "false", VOCABULARY_LEGACY_SCORING: "false",
   AI_REQUEST_TIMEOUT_MS: "1000",
   DATABASE_URL: `postgresql://deeg:${encodeURIComponent(password)}@127.0.0.1:5433/${db}`,
   BETTER_AUTH_URL: "http://127.0.0.1:3100",
@@ -57,7 +58,7 @@ try {
   await admin.query(`CREATE DATABASE "${db}"`);
   try {
     process.exitCode = localAuth || browser
-      ? await run("db:migrate") || await run("exec", "playwright", "test")
+      ? await run("db:migrate") || await run("vocabulary:seed") || await run("exec", "playwright", "test")
       : await run("exec", "vitest", "run", "tests/integration");
   } finally {
     await admin.query(`DROP DATABASE "${db}" WITH (FORCE)`);

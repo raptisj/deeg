@@ -2,7 +2,8 @@ import "server-only";
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { ownedBy } from "./ownership";
-import { albums, albumLinks, libraryItems, scans } from "../../db/schema/app";
+import type { GenreEvidence } from "../metadata/genres";
+import { albums, albumGenres, albumLinks, libraryItems, scans } from "../../db/schema/app";
 import { candidate, type Candidate } from "../metadata/contracts";
 import { listeningLinks } from "../metadata/links";
 
@@ -46,8 +47,10 @@ export function metadataRepository(db: NodePgDatabase) {
       const [row] = await db.select().from(albums).where(eq(albums.musicbrainzReleaseGroupId, id));
       return row ? fromVerifiedRow(row) : null;
     },
-    async save(group: Candidate & { artists?: { id: string; name: string }[] }, fetchedAt: Date) {
+    async save(group: Candidate & { artists?: { id: string; name: string }[]; genres?: GenreEvidence }, fetchedAt: Date) {
+      const { genres } = group;
       const values = {
+        ...(genres && { genresFetchedAt: fetchedAt }),
         title: group.title, artistCredit: group.artist, firstReleaseDate: group.firstReleaseDate,
         metadata: group.artists ? { artists: group.artists } : {}, provenance: provenance(group.musicbrainzId), fetchedAt,
       };
@@ -61,6 +64,13 @@ export function metadataRepository(db: NodePgDatabase) {
         if (!row) {
           const [latest] = await tx.select().from(albums).where(eq(albums.musicbrainzReleaseGroupId, group.musicbrainzId));
           return album(latest);
+        }
+        // The album upsert locks this release group and rejects stale refreshes.
+        if (genres) {
+          await tx.delete(albumGenres).where(eq(albumGenres.albumId, row.id));
+          if (genres.length) await tx.insert(albumGenres).values(genres.map(({ id, count }) => ({
+            albumId: row.id, genreId: id, support: count, fetchedAt,
+          })));
         }
         const result = album(row);
         await tx.insert(albumLinks).values(result.links.map((link) => ({ ...link, albumId: row.id })))

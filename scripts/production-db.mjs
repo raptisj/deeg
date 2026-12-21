@@ -52,16 +52,16 @@ export function verifyProductionSession(row) {
   z.object({ db: z.literal(database), role: z.literal(user) }).parse(row);
 }
 
-export async function confirmProduction() {
+export async function confirmProduction(phrase = "migrate deeg") {
   if (!process.stdin.isTTY || !process.stdout.isTTY) return false;
   const terminal = createInterface({ input: process.stdin, output: process.stdout });
   const cancel = new AbortController();
   terminal.once("SIGINT", () => cancel.abort());
   terminal.once("close", () => cancel.abort());
   try {
-    return await terminal.question('Type "migrate deeg" to apply to PRODUCTION: ', {
+    return await terminal.question(`Type "${phrase}" to apply to PRODUCTION: `, {
       signal: AbortSignal.any([cancel.signal, AbortSignal.timeout(60000)]),
-    }) === "migrate deeg";
+    }) === phrase;
   } finally {
     terminal.close();
   }

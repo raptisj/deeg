@@ -20,17 +20,37 @@ For a one-cover override, send both `X-Scan-Provider` and `X-Expected-Billing-Mo
 
 ## Albums and insights
 
-Use internal album UUIDs for `:id`. Only search accepts query parameters.
+Use internal album UUIDs for `:id`. Only album and tag searches accept query parameters in this section.
 
 | Request | Contract |
 | --- | --- |
 | `GET /albums/search` | Supply `q` or both `artist` and `title` (1–200 characters each). Returns [MusicBrainz candidates](../src/lib/metadata.ts). |
 | `GET /albums/:id` | Read verified facts, listening links, saved insights, `libraryItemId`, `libraryStatus` and `hasScan`. |
 | `GET /albums/:id/artwork` | Returns `{artworkUrl}` for an album available through a completed scan or Library item. Null when artwork is disabled or unavailable. |
-| `POST /albums/:id/insights` | Send `{}` with `Idempotency-Key: automatic` initially. Use a fresh UUID for a deliberate retry. Library-only access returns 409 `SCAN_REQUIRED`. |
-| `PATCH /albums/:id/insights` | Send `{revision, personal}` with the [complete edit](../src/lib/insights.ts) or `personal: null` to restore. Stale revisions return 409. |
+| `POST /albums/:id/insights` | Send `{}` with `Idempotency-Key: automatic` initially. Use a fresh UUID for a deliberate retry. Library-only access returns 409 `SCAN_REQUIRED`. When paused, a configured cache miss returns 503 `ENRICHMENT_PAUSED` without reserving usage. Compatible hits still succeed. |
+| `PATCH /albums/:id/insights` | Send `{revision, changes}` with [changed fields](../src/lib/insights.ts) or `{revision, personal: null}` to restore. Stale revisions return 409. |
 | `GET /albums/:id/related` | Returns `{items}` with categorized `sharedTags`, matching `decade` or null, `sameCredit` and activity dates. |
-| `GET /tags` | Returns tag suggestions by category. |
+| `GET /tags?category=genres&q=shoe%20gaze&offset=0` | Authenticated search of active labels and aliases. Returns `{items: [{id, label}], next}`. |
+
+Use one required `category` from `genres`, `subgenres`, `moods`, `characteristics` and `instrumentation`. Genres and subgenres share one dictionary. Search text `q` is optional, up to 80 characters. An empty search browses the category. Use the returned `next` offset for the next page of up to 20 options. Null marks the end. IDs are local dictionary UUIDs. Alias queries return the canonical option once. Responses exclude private labels and raw aliases. Unknown or repeated parameters return 400.
+
+Interpretations include the [genre source](METADATA.md#release-group-genres) `genreSource` (`personal`, `musicbrainz` or `ai`). Community selections return an empty `subgenres` array and include `aiClassification` with the original AI genres and subgenres. The five main tag arrays contain canonical display labels. The corresponding `selections` arrays contain `{id, label}` pairs in the same order. Only these IDs can be submitted. When normalization, exclusion or overflow changes a section, `savedTags` supplies the five stored arrays for read-only inspection. Legacy data and `original` can contain up to twelve values per section.
+
+### Editing a saved interpretation
+
+Use the revision returned by the latest read. For example, this request changes the summary, clears moods and preserves every other field.
+
+```json
+{
+  "revision": "02b85466-df3c-4c8f-a429-03eef007798a",
+  "changes": { "summary": "A spare trio recording.", "moods": [] }
+}
+```
+
+- Omit unchanged fields. Use `context: null` to clear context. Each supplied tag array replaces one entire section with zero to five **distinct active tag UUIDs** from this environment. For example, to select the first mood result, send `changes.moods = [items[0].id]`. Labels, aliases, MusicBrainz IDs, unknown IDs, inactive IDs and wrong categories are rejected. An invalid section rejects the complete edit with 400, including otherwise valid prose changes.
+- Send both genre fields when changing a community classification to describe the desired pair. Use two empty arrays for an explicit full clear. Restoring with `personal: null` removes the entire selected personal version and returns the newly selected interpretation.
+- A full `personal` object and `preserveGenres` are no longer accepted. Reload older clients before editing. The only supported `personal` value is null for restore.
+- The server chooses the record from the authenticated account and provider settings. Clients cannot select another prompt, model or account.
 
 ## Digs
 

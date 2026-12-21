@@ -1,0 +1,46 @@
+{
+  "version": "0.1.0",
+  "status": "draft",
+  "created": "2026-12-21",
+  "sourceNotes": "SOURCES.md",
+  "sources": {
+    "musicbrainz": {
+      "retrieved": "2026-12-21",
+      "catalogue": "https://musicbrainz.org/ws/2/genre/all?fmt=json&limit=100&offset=0",
+      "coreExport": "https://data.metabrainz.org/pub/musicbrainz/data/fullexport/20261216-002810/mbdump.tar.bz2",
+      "license": "CC0-1.0"
+    },
+    "deeg-curated": {
+      "licenseFile": "../../LICENSE"
+    }
+  },
+  "counts": {
+    "canonical": 2698,
+    "aliases": 1092
+  },
+  "files": {
+    "genres.json": {
+      "sha256": "89d3d021bc023bf691b2b8b557f4c86c40afd041eb6ddd801e1a07d5bb264b2b",
+      "records": 2232
+    },
+    "genre-aliases.json": {
+      "sha256": "f24c0a56db9093a17ffe040c82bcac46c498653cfcb6ccc767b46348cc7e3a24",
+      "records": 965
+    },
+    "moods.json": {
+      "sha256": "a90b888145add1e69b371c76b94e8b0984906e15f682043908daeb69afa745db",
+      "records": 106,
+      "aliases": 16
+    },
+    "characteristics.json": {
+      "sha256": "2a268bfde9cfc70c2ab49035a57a4ac20c490a2edfcb9927ebb29163ec4b1b0a",
+      "records": 180,
+      "aliases": 40
+    },
+    "instrumentation.json": {
+      "sha256": "9a877b0056bf160e7b3b02424cf74f028b233d372d7ce475280510871b15f895",
+      "records": 180,
+      "aliases": 71
+    }
+  }
+}

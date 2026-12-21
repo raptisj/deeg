@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import { albums, albumLinks } from "../../src/db/schema/app";
+import { albums, albumLinks, albumGenres } from "../../src/db/schema/app";
 import { metadataRepository } from "../../src/server/repositories/metadata";
 import { metadataService } from "../../src/server/services/metadata";
 import { MetadataError } from "../../src/server/metadata/contracts";
@@ -61,6 +61,30 @@ export function metadataScenarios(db: NodePgDatabase) {
     const writes = await Promise.all(Array.from({ length: 5 }, () => repository.save(item, new Date())));
     expect(new Set(writes.map((row) => row.id)).size).toBe(1);
     expect(await db.select().from(albumLinks).where(eq(albumLinks.albumId, writes[0].id))).toHaveLength(3);
+  });
+
+  test("genre evidence shares verification, preserves the last good refresh and distinguishes empty", async () => {
+    const item = group();
+    const id = randomUUID();
+    const artists = [{ id: randomUUID(), name: "Artist" }];
+    const genres = [{ id, count: 7 }];
+    const lookup = vi.fn().mockResolvedValue({ ...item, artists, genres });
+    const service = metadataService(repository, { lookup, search: vi.fn() }, 60000);
+    const [saved] = await Promise.all([service.verify(item), service.verify(item)]);
+    await service.verify(item);
+    expect(lookup).toHaveBeenCalledTimes(1);
+    const rows = () => db.select().from(albumGenres).where(eq(albumGenres.albumId, saved.id));
+    const album = async () => (await db.select().from(albums).where(eq(albums.id, saved.id)))[0];
+    expect(await rows()).toMatchObject([{ genreId: id, support: 7, fetchedAt: saved.fetchedAt, source: "musicbrainz" }]);
+    const next = new Date(saved.fetchedAt.getTime() + 100);
+    await repository.save(item, next);
+    await repository.save({ ...item, genres: [] }, new Date(1));
+    expect(await rows()).toHaveLength(1);
+    expect((await album()).genresFetchedAt).toEqual(saved.fetchedAt);
+    expect((await album()).metadata).toMatchObject({ artists });
+    await repository.save({ ...item, genres: [] }, next);
+    expect(await rows()).toHaveLength(0);
+    expect((await album()).genresFetchedAt).toEqual(next);
   });
 
   test("expired entries survive an outage and refresh in place without older writes winning", async () => {

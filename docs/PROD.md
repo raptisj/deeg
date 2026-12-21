@@ -28,6 +28,7 @@ Record the commit, owner, date, decision and sanitized evidence for each check. 
 ## Release and recovery
 
 - [ ] Review [CI results](TESTING.md) for the exact commit, including skips. Rehearse migrations and restore an isolated backup. Verify credential recovery, recovery time and data loss.
+- [ ] Follow the [Phase 7 staging and recovery procedure](guides/vocabulary.md#phase-7-verification-and-recovery). Set both hold controls before deployment. Review ranking regressions and complete the [provider checks](guides/vocabulary.md#phase-6-rollout) before enabling the respective features.
 - [ ] Confirm the backup, target, previous compatible build and on-call contact. Obtain release approval. Apply [reviewed migrations](guides/database-migrations.md) manually before deploying the tested build. Stop on failure.
 - [ ] Verify health, sign-in, scanning, account isolation and caching. Monitor errors, latency and spending. For unexpected charges, disable hosted billing, restart and verify new reservations stop. For suspected exposure, restrict access and activate incident response.
 - [ ] If checks fail, restore the previous compatible build and settings. Keep `/sw.js` reachable. If the schema prevents rollback, stop writes and follow the approved recovery plan. Reconcile newer records before switching databases.

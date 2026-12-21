@@ -2,6 +2,31 @@
 
 Follow the [local checks](../README.md#checks). Use disposable local databases and mocked external services. Keep production credentials and paid requests out of automated tests.
 
+The [vocabulary CLI](guides/vocabulary.md) has offline checks in `tests/vocabulary.test.ts`. Run `pnpm test:integration` to exercise the 0011 upgrade, read-only previews, concurrent seeds, stable IDs, rollback, retirement and version safeguards in an isolated local database. No production commands or credentials are needed.
+
+The Phase 3 tests in `tests/insight-backfill.test.ts` and `tests/integration/insight-backfill.test.ts` cover ordered matching, caps and duplicates, uncertain aliases, explicit genre clears, malformed input, seeded 0012 upgrades, ownerless rows, separate account edits, dictionary drift, interrupted batches, locked rows, idempotency, invalidation and deletion. They compare original records, associations and usage counts before and after the CLI run.
+
+Phase 3.1 checks the read-only CLI modes, approved drum mapping, candidate isolation, privacy and cross-record recurrence in `tests/vocabulary-diagnostics.test.ts` and the backfill tests. Integration tests exercise multi-page reports before and after projection writes and reject dictionary drift.
+
+Candidate comparison tests verify the original 0.1.0 digest, unchanged genres, alias recovery, five-tag displacement, empty denominators, privacy and read-only flags. The backfill integration fixture compares 101 owned interpretations across versions, checks that the database and source records remain unchanged, and rejects missing seeds and dictionary drift. See the [comparison guide](guides/vocabulary.md#compare-a-candidate-before-seeding).
+
+## Saved interpretation compatibility
+
+Run `pnpm test` for the legacy and replacement schemas and editor change detection. Run `pnpm test:integration` for the seeded, disposable PostgreSQL scenarios. The tests use `enrich_v2` alongside saved `enrich_v1` records and mock both provider SDKs. They check selection order, distinct candidates, restore, stale revisions, account and model isolation, all five mapped sections, missing and malformed mappings, partial edits, and provider and usage counts. Run `pnpm build` then `pnpm test:e2e` to check desktop and mobile overflow, editing and restore against a disposable seeded database.
+
+## Controlled enrichment and editing
+
+Run `pnpm vocabulary:measure` without arguments for an offline preview. Automated checks never use the live measurement option. Unit tests cover the shared provider payload, five-item schemas and UUID-only edits. The browser checks verify genre source text and restore wording. Integration tests exercise active alias search past the former 1,000-row limit, rejected writes, private labels, normalization, compatibility with existing reservations and preservation of independent work connections. The desktop and mobile album test checks paginated browsing, keyboard selection, unselected search text, direct API rejection, the five-tag limit and expansion on narrow screens.
+
+Run `pnpm exec vitest run tests/genre-cap.test.ts --reporter verbose` to reproduce the genre comparison. The same 22 existing synthetic pairs plus four dense pairs are scored twice. Both variants keep the 30-point genre weight, two-category requirement and 33-point cutoff. Alternating starts with Genres and discards duplicates before taking five.
+
+| Genre policy | Expected matches retained | Missed | False positives |
+| --- | ---: | ---: | ---: |
+| Distinct union | 13 | 0 | 0 |
+| Alternating five | 12 | 1 | 0 |
+
+Keep the union. The capped variant lost a match relying on later shared styles. These fixtures test behavior and do not estimate real-world relevance.
+
 ## Coverage by area
 
 | Area | Cases to check |
@@ -43,3 +68,51 @@ Production registration tests mock Keychain and database access. Local integrati
 - [Home browser checks](../tests/e2e/saved-covers.spec.ts) compare immediate scan requests with empty, populated and paused queues. They exercise offline shop changes, interrupted uploads, failed writes, storage upgrades, tab coordination, billing changes, sign-out and metadata recovery.
 - [Timeline scenarios](../tests/integration/dig-scenarios.ts) compare reverse confirmations and tied timestamps across History, Digs, Library and shop views. [Scan scenarios](../tests/integration/scan-scenarios.ts) check that retries and confirmation keep the initial capture time.
 - On real iPhone and Android devices, check camera return, background suspension, expiry and storage pressure on an already loaded Home. Reopening or reconnecting must never submit a photo.
+
+## Release-group genres
+
+Run `pnpm test` for fixture-based lookup and parsing tests and `pnpm test:integration` for disposable PostgreSQL refresh, scoring, privacy, edit and restore scenarios. Run `pnpm build` then `pnpm test:e2e` to check genre attribution and original AI values on desktop and mobile. The browser suite checks genre display with synthetic rows and an empty MusicBrainz User-Agent. No live MusicBrainz or AI credentials are required.
+
+## Ranking review
+
+Run `pnpm vocabulary:evaluate` offline. The [suite](../tests/vocabulary-rollout.test.ts) freezes sound eligibility and ordered results with their sound and work reasons. It uses 22 synthetic calibration and validation pairs plus two four-candidate libraries covering dense tags and a less common style (zeuhl). OpenAI and Gemini are paired **simulated** inputs. The last library varies Drums versus Drum kit. No provider performance can be inferred.
+
+The comparison uses identical candidates, timestamps, distinct recordings, fixed work evidence and expanded connections throughout. It keeps the genre union, weights and cutoff fixed. Legacy uses original spelling rules. Normalized resolves active identities and removes duplicates without truncation. Capped also retains the first five supported identities per section. The separate [genre union benchmark](#controlled-enrichment-and-editing) addresses a different limit.
+
+### Local 0.2.0 results
+
+| Fixture input | Mode | Sound eligible (+/− vs legacy) | Relevant shown | Precision@3 | Missed | False positives | Covered / 24 | Changed lists | Lost evidence |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| OpenAI | Legacy | 15 | 17 | .236 | 1 | 0 | 13 | 0 | 0 |
+| OpenAI | Normalized | 14 (+2/−3) | 14 | .194 | 4 | 1 | 11 | 4 | 9 |
+| OpenAI | Capped | 15 (+3/−3) | 13 | .181 | 5 | 2 | 11 | 5 | 15 |
+| Gemini | Legacy | 14 | 17 | .236 | 1 | 0 | 13 | 0 | 0 |
+| Gemini | Normalized | 14 (+3/−3) | 14 | .194 | 4 | 1 | 11 | 5 | 9 |
+| Gemini | Capped | 15 (+4/−3) | 13 | .181 | 5 | 2 | 11 | 6 | 15 |
+
+Sound eligibility counts all 30 pairs before ranking. Precision divides relevant final recommendations by 72 slots, counting unfilled slots as zero. Most libraries contain only one candidate, so compare deltas within this suite. Missed counts relevant candidates absent from the final list, including displacement at the three-result limit. Coverage counts nonempty lists. Changed lists count membership or order differences. Lost evidence counts distinct shared terms per candidate and category that disappear after accounting for resolved aliases.
+
+**Review before activation.** Normalization loses the ambient/drone atmosphere pair, the sparse fingerpicked/lute pair and the dub/echo pair. It admits a weak period and genre overlap. In the dense library the cap promotes a candidate sharing only jazz and Warm, displacing a relevant candidate while preserving the independent work connection. The zeuhl library has four relevant candidates for three slots. Review the missing descriptors, weak overlaps and ordering with listeners before changing the dictionary or cutoff.
+
+### Using independently reviewed libraries
+
+Prepare a local JSON array outside version control using permitted public examples. Have reviewers label relevance independently of the algorithm for the same candidate sets across both providers. Include sparse, dense, cross-genre and obscure examples with at least three candidates per library for precision review. Use pre-recorded tags only, without private records or credentials. This minimal example demonstrates the format.
+
+```json
+[{
+  "target": {"artist":"A","year":"1970","openai":{"genres":["soul"]},"gemini":{"genres":["soul"]}},
+  "candidates": [
+    {"artist":"B","openai":{},"gemini":{},"work":true,"relevant":true}
+  ]
+}]
+```
+
+```sh
+VOCABULARY_REVIEW_FILE=/absolute/path/review.json pnpm vocabulary:evaluate
+```
+
+Both provider objects and each candidate's boolean `relevant` are required. Omitted tag sections are empty. Each accepts up to twelve historical strings. Optional `artist` and `year` affect sound scoring. Use distinct artist codes for shared works. `work` models a qualifying shared work on different recordings and defaults to false. List candidates oldest first. The additional local reports use one-based library and candidate positions. Review `sound`, `gained`, `dropped`, `lost`, final reasons, misses and false positives against the same positions. Review snapshot differences individually before accepting any future baseline change.
+
+### Phase 7 local checks
+
+Lint, typecheck, Turbopack build, Drizzle check, vocabulary validation and offline prompt measurement passed. Vitest passed 176 unit and 75 integration tests. Playwright passed 73 scenarios with one intentional mobile hover skip. The browser checks include a 360px touch viewport, clipboard paste, alias selection, prose-only saves with overflow, all five populated groups, restoration and refreshed explanations. The integration suite rolls back 0012–0014 in a disposable transaction, checks retained history, exercises repeated seeds and verifies a paused cache miss creates no enrichment usage. The optional JSON workflow was smoke-tested with a synthetic file. No production execution, live measurements or human review took place.

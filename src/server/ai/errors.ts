@@ -6,6 +6,7 @@ const errors = {
   KEY_REQUIRED: [409, "Save a valid key for this provider first."],
   INSIGHTS_CHANGED: [409, "This interpretation changed. Reload the page before editing again."],
   SETTINGS_CHANGED: [409, "AI settings changed. Check your selection and retry."],
+  ENRICHMENT_PAUSED: [503, "New album insights are temporarily paused."],
   NOT_CONFIGURED: [409, "This provider or billing mode is unavailable."],
   DUPLICATE_REQUEST: [409, "This request was already reserved."],
   SCAN_REQUIRED: [409, "Scan this album again to generate insights."],
@@ -21,8 +22,12 @@ const errors = {
 
 export type Usage = { inputTokens?: number; outputTokens?: number; estimatedCost?: string };
 export class AIError extends Error {
-  constructor(readonly code: keyof typeof errors, readonly usage: Usage = {}) {
+  readonly code: keyof typeof errors;
+  readonly usage: Usage;
+  constructor(code: keyof typeof errors, usage: Usage = {}) {
     super(errors[code][1]);
+    this.code = code;
+    this.usage = usage;
   }
   get status() { return errors[this.code][0]; }
   get retryable() { return ["RATE_LIMIT", "TIMEOUT", "UNAVAILABLE"].includes(this.code); }

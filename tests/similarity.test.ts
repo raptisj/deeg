@@ -1,13 +1,13 @@
 import { expect, test } from "vitest";
 import { calibration, validation } from "./similarity-examples";
-import { compare, prepare, type Profile } from "../src/server/similarity/score";
+import { compare, prepare } from "../src/server/similarity/score";
 import { cutoff, rank } from "../src/server/similarity/rank";
 
-const full: Profile = {
+const full = {
   firstReleaseDate: "1980-03", artist: "The Example",
   insights: { genres: ["soul"], subgenres: ["R&B"], moods: ["warm"], characteristics: ["syncopated"], instrumentation: ["sax"] },
 };
-const blank: Profile = {
+const blank = {
   firstReleaseDate: null, artist: "Various Artists",
   insights: { genres: [], subgenres: [], moods: [], characteristics: [], instrumentation: [] },
 };

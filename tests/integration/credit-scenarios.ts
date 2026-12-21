@@ -2,7 +2,7 @@ import { randomUUID as id } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { expect, test, vi } from "vitest";
-import { albumCredits, albums, albumWorks, libraryItems, snapshots } from "../../src/db/schema/app";
+import { aiUsage, albumCredits, albumInsights, userSettings, albums, albumWorks, libraryItems, snapshots } from "../../src/db/schema/app";
 import { user } from "../../src/db/schema/auth";
 import { readAIConfig } from "../../src/server/ai/config";
 import { roles } from "../../src/server/metadata/credits";
@@ -68,7 +68,7 @@ export function creditScenarios(db: NodePgDatabase) {
     const owner = { id: id() };
     await db.insert(user).values({ ...owner, name: "Test", email: owner.id + "@example.org" });
     const factory = vi.fn(() => { throw new Error("No AI"); });
-    const service = albumService(db, owner, readAIConfig(process.env), factory);
+    const service = albumService(db, owner, readAIConfig({ ...process.env, GEMINI_MODEL: "test-model" }), factory);
     const workId = id();
     const load = vi.fn().mockResolvedValueOnce(details(workId)).mockResolvedValueOnce(details(workId));
     const refresh = () => refreshCredits(db, owner, a.album.id, load);
@@ -87,6 +87,45 @@ export function creditScenarios(db: NodePgDatabase) {
       expect(await service.related(a.album.id)).toEqual({ items: [] });
       vi.stubEnv("MUSICBRAINZ_CONNECTIONS", "true");
       expect(await service.related(a.album.id)).toMatchObject({ items: [{ albumId: b.album.id, sharedTags: [] }] });
+      await db.insert(userSettings).values({ userId: owner.id, preferredProvider: "openai", billingMode: "byok" });
+      await db.insert(albumInsights).values([a,b].map(item => ({
+        userId: owner.id, albumId: item.album.id, summary: "Sound", provider: "openai" as const,
+        model: "test-model", promptVersion: "enrich_v1", genres: ["soul"], moods: ["Dreamy"],
+      })));
+      const combined = await service.related(a.album.id);
+      expect(combined.items).toHaveLength(1);
+      expect(combined.items[0].sharedTags).toHaveLength(2);
+      expect(combined.items[0].connection).toBeDefined();
+      const saved = (await service.read(a.album.id))!.insights!;
+      await service.edit(a.album.id, { revision: saved.revision, changes: { moods: [] } });
+      const remaining = await service.related(a.album.id);
+      expect(remaining.items).toHaveLength(1);
+      expect(remaining.items[0]).toMatchObject({
+        albumId: b.album.id, sharedTags: [], decade: null, sameCredit: false, connection: combined.items[0].connection,
+      });
+      vi.stubEnv("VOCABULARY_LEGACY_SCORING", "true");
+      expect(await service.related(a.album.id)).toEqual(remaining);
+      const edited = (await service.read(a.album.id))!.insights!;
+      await service.edit(a.album.id, { revision: edited.revision, personal: null });
+      expect((await service.related(a.album.id)).items[0].sharedTags).toHaveLength(2);
+      // Two matching historical terms have no active mapping. Only rollback may
+      // explain the match with them. Both modes retain the identical work.
+      await db.insert(albumInsights).values([a,b].map(item => ({
+        userId: owner.id, albumId: item.album.id, summary: "Other", provider: "gemini" as const,
+        model: "test-model", promptVersion: "enrich_v1", genres: ["shoe gaze"], moods: ["Unmapped test mood"],
+      })));
+      await db.update(userSettings).set({ preferredProvider: "gemini" }).where(eq(userSettings.userId, owner.id));
+      const legacy = await service.related(a.album.id);
+      expect(legacy.items).toHaveLength(1);
+      expect(legacy.items[0]).toMatchObject({
+        connection: combined.items[0].connection,
+        sharedTags: [{ name: "shoegaze" }, { name: "unmapped test mood" }],
+      });
+      vi.stubEnv("VOCABULARY_LEGACY_SCORING", "false");
+      expect(await service.related(a.album.id)).toEqual(remaining);
+      await db.update(userSettings).set({ preferredProvider: "openai" }).where(eq(userSettings.userId, owner.id));
+      expect(await service.related(a.album.id)).toEqual(combined);
+      expect(await db.select().from(aiUsage).where(eq(aiUsage.userId, owner.id))).toHaveLength(0);
       const other = { id: id() };
       await expect(refreshCredits(db, other, a.album.id, load)).rejects.toMatchObject({ code: "NOT_FOUND" });
       await db.delete(libraryItems).where(eq(libraryItems.albumId, b.album.id));

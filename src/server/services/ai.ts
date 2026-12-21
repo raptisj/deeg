@@ -8,7 +8,12 @@ import { seal, unseal } from "../../lib/encryption";
 import { aiRepository } from "../repositories/ai";
 import { type AIConfig } from "../ai/config";
 import { imageInput, verifiedAlbum, type ProviderFactory } from "../ai/contracts";
-import { createProvider } from "../ai/providers";
+import { eq, and, ne } from "drizzle-orm";
+import { dictionary } from "../../db/schema/app";
+import { generatedInsights } from "../../lib/insights";
+import { compactVocabulary } from "../ai/enrichment.mts";
+import { labelsFor, scoringProfiles } from "../repositories/insight-scoring";
+import { createProvider, enrichmentVersion } from "../ai/providers";
 import { AIError, safeError, type Usage } from "../ai/errors";
 
 const ids = { requestId: z.uuid(), scanId: z.uuid() };
@@ -91,6 +96,9 @@ export function aiService(db: NodePgDatabase, owner: { id: string }, config: AIC
     },
     async execute(input: z.infer<typeof operation>, deadline?: number, expected?: z.infer<typeof selection>) {
       const task = validate(operation, input);
+      if (task.operation === "enrich" && process.env.AI_ENRICHMENT_PAUSED === "true") {
+        throw new AIError("ENRICHMENT_PAUSED");
+      }
       const { preferredProvider, billingMode } = await repo.settings();
       const choice = task.operation === "identify" ? task.choice : undefined;
       const name = choice?.provider ?? preferredProvider;
@@ -101,6 +109,10 @@ export function aiService(db: NodePgDatabase, owner: { id: string }, config: AIC
       }
       const key = await resolve(name, billingMode);
       const model = config[name].model!;
+      // Load only public, active descriptors before reserving any provider spend.
+      const lists = task.operation === "enrich" ? compactVocabulary(await db.select({
+        category: dictionary.category, label: dictionary.vocabularyLabel,
+      }).from(dictionary).where(and(eq(dictionary.active, true), ne(dictionary.category, "genres")))) : null;
       return tracked({
         requestId: task.requestId, scanId: task.scanId, operation: task.operation,
         billingMode, provider: name, model,
@@ -109,7 +121,19 @@ export function aiService(db: NodePgDatabase, owner: { id: string }, config: AIC
         const remaining = deadline === undefined ? config.timeout! : Math.min(config.timeout!, deadline - Date.now());
         if (remaining <= 0) throw new AIError("TIMEOUT");
         const client = factory(name, model, key, remaining);
-        return task.operation === "identify" ? client.identifyAlbum(task.input) : client.enrichAlbum(task.input);
+        if (task.operation === "identify") return client.identifyAlbum(task.input);
+        if (!lists) throw new AIError("UNAVAILABLE");
+        const result = await client.enrichAlbum(task.input, lists);
+        const raw = generatedInsights.safeParse(result.data).data;
+        if (!raw || result.promptVersion !== enrichmentVersion || result.provider !== name || result.model !== model ||
+            raw.summary.includes("\0") || raw.context?.includes("\0") ||
+            Object.values(raw).some(group => Array.isArray(group) && group.some(tag => /\p{Cc}/u.test(tag)))) {
+          throw new AIError("INVALID_RESPONSE", result.usage);
+        }
+        // Unsupported terms do not enter the legacy tag trigger. Keep the
+        // strongest distinct matches in provider order, including fallback genres.
+        const [canonical] = await scoringProfiles(db, [{ raw }]);
+        return { ...result, data: { ...raw, ...labelsFor(canonical) } };
       });
     },
   };

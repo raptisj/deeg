@@ -7,11 +7,17 @@ import { user } from "../../src/db/schema/auth";
 import { readAIConfig } from "../../src/server/ai/config";
 import { metadataRepository } from "../../src/server/repositories/metadata";
 import { discoveryRepository } from "../../src/server/repositories/discovery";
-import { tagSuggestions } from "../../src/server/repositories/insights";
-import { insightTags, dictionary } from "../../src/db/schema/app";
+import { tagSuggestions } from "../../src/server/repositories/vocabulary";
+import { labelsFor, scoringProfiles } from "../../src/server/repositories/insight-scoring";
+import { insightRepository } from "../../src/server/repositories/insights";
+import { insightTags, insightVocabulary, dictionary } from "../../src/db/schema/app";
 import { albumService } from "../../src/server/services/albums";
 
 export function relatedScenarios(db: NodePgDatabase) {
+  async function option(category: string, q: string) {
+    const { items } = await tagSuggestions(db, new URLSearchParams({ category, q }));
+    return items.find(item => item.label.toLowerCase() === q.toLowerCase())!.id;
+  }
   async function fixture() {
     const owner = { id: randomUUID() };
     await db.insert(user).values({ ...owner, name: "Test", email: owner.id + "@example.com" });
@@ -40,6 +46,215 @@ export function relatedScenarios(db: NodePgDatabase) {
     return { owner, service, repo, factory, create, scan, enrich };
   }
 
+  test("search covers the entire active catalogue and hides historical labels", async () => {
+    const a = await fixture();
+    const id = await a.create("Search");
+    await a.scan(id);
+    await a.enrich(id, { moods: ["unique private secret"] });
+    const search = (params: string) => tagSuggestions(db, new URLSearchParams(params));
+    expect((await search("category=moods&q=private+secret")).items).toEqual([]);
+    const first = await search("category=genres");
+    expect(first.items).toHaveLength(20);
+    expect(first.next).toBe(20);
+    const later = await search("category=genres&offset=2100");
+    expect(later.items).toHaveLength(20);
+    expect(later.items.some(tag => first.items.some(other => other.id === tag.id))).toBe(false);
+    const alias = await search("category=subgenres&q=shoe+gaze");
+    expect(alias.items).toContainEqual({ id: await option("genres", "shoegaze"), label: "shoegaze" });
+    for (const query of ["", "category=other", "category=moods&offset=-1", "category=moods&q=x&q=y",
+      "category=moods&userId=x", "category=moods&q=" + "a".repeat(81)]) {
+      await expect(search(query)).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    }
+  });
+
+  test("reject wrong-category, unknown, retired, duplicate and excessive IDs atomically", async () => {
+    const a = await fixture();
+    const id = await a.create("Validation");
+    await a.scan(id);
+    await a.enrich(id);
+    const original = (await a.service.read(id))!.insights!;
+    const warm = await option("moods", "Warm");
+    const [retired] = await db.insert(dictionary).values({ category: "moods", name: "retired test",
+      vocabularyLabel: "Retired test", vocabularyKey: randomUUID(), active: false, provenance: "deeg-curated" }).returning();
+    const before = await db.$count(dictionary);
+    for (const moods of [["private text"], [warm, randomUUID()], [retired.id], [warm, warm],
+      [await option("genres", "rock")], Array.from({ length: 6 }, () => randomUUID())]) {
+      await expect(a.service.edit(id, { revision: original.revision, changes: { summary: "Rejected", moods } }))
+        .rejects.toMatchObject({ code: "INVALID_INPUT" });
+    }
+    await expect(a.service.edit(id, { revision: original.revision, personal: original }))
+      .rejects.toMatchObject({ code: "INVALID_INPUT" });
+    expect((await a.service.read(id))?.insights).toEqual(original);
+    expect(await db.$count(dictionary)).toBe(before);
+    expect(a.factory).not.toHaveBeenCalled();
+  });
+
+  test("a prompt upgrade reuses v1, prefers personal edits, and restores to the current prompt", async () => {
+    const a = await fixture();
+    const id = await a.create("Existing");
+    const prior = await a.create("Prior");
+    await a.scan(id);
+    await a.scan(prior);
+    await a.enrich(id);
+    await a.enrich(prior);
+    const old = await a.service.generate(id, "automatic");
+    expect(old.promptVersion).toBe("enrich_v1");
+    const edited = await a.service.edit(id, { revision: old.revision, changes: { summary: "Mine" } });
+    await a.enrich(id, { promptVersion: "enrich_v2", summary: "Current", createdAt: new Date(1) });
+    await a.enrich(prior, { promptVersion: "enrich_v2", summary: "Current prior" });
+    expect((await a.service.read(id))?.insights).toEqual(edited);
+    expect(await a.service.generate(id, randomUUID())).toEqual(edited);
+    expect((await a.service.related(id)).items.map(item => item.albumId)).toEqual([prior]);
+    const restored = await a.service.edit(id, { revision: edited.revision, personal: null });
+    expect(restored).toMatchObject({ summary: "Current", promptVersion: "enrich_v2" });
+    await expect(a.service.edit(id, { revision: edited.revision, changes: { moods: [] } }))
+      .rejects.toMatchObject({ code: "INSIGHTS_CHANGED" });
+    const rows = await db.select().from(albumInsights).where(eq(albumInsights.albumId, id));
+    expect(rows).toHaveLength(2);
+    expect(rows.every(row => row.personal === null)).toBe(true);
+    expect(a.factory).not.toHaveBeenCalled();
+    expect(await db.select().from(aiUsage).where(eq(aiUsage.userId, a.owner.id))).toHaveLength(0);
+  });
+
+  test("compatible history uses newest then stable ID within the owner's provider and model", async () => {
+    const a = await fixture();
+    const id = await a.create("History");
+    await a.scan(id);
+    const ids = [randomUUID(), randomUUID()].sort();
+    await a.enrich(id, { id: ids[1], promptVersion: "previous", createdAt: new Date(1000) });
+    await a.enrich(id, { id: ids[0], promptVersion: "older", createdAt: new Date(1000) });
+    await a.enrich(id, { promptVersion: "oldest", createdAt: new Date(1) });
+    await a.enrich(id, { promptVersion: "unreviewed" });
+    const repo = insightRepository(db, a.owner, "current", ["older", "oldest", "previous"]);
+    const version = { provider: "openai" as const, model: "test-model", promptVersion: "current" };
+    expect((await repo.read(id, version))?.display.promptVersion).toBe("older");
+    expect(await repo.read(id, { ...version, provider: "gemini" })).toBeNull();
+    expect(await repo.read(id, { ...version, model: "other" })).toBeNull();
+    expect(await insightRepository(db, { id: randomUUID() }, "older").read(id, version)).toBeNull();
+  });
+
+  test("partial edits preserve 12 raw values, reject over-limit replacements, clear and restore", async () => {
+    const a = await fixture();
+    const id = await a.create("Legacy");
+    await a.scan(id);
+    const moods = Array.from({ length: 12 }, (_, i) => "Private " + i);
+    await a.enrich(id, { moods, instrumentation: ["Drums", "Drum kit"] });
+    const original = (await a.service.read(id))!.insights!;
+    expect(original.savedTags?.moods).toEqual(moods);
+    for (const changes of [{ moods: moods.slice(0, 6), summary: "Rejected" }, {}, { userId: a.owner.id }]) {
+      await expect(a.service.edit(id, { revision: original.revision, changes })).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    }
+    const edited = await a.service.edit(id, { revision: original.revision, changes: { summary: "Prose only" } });
+    expect(edited.original?.summary).toBe(original.summary);
+    const [row] = await db.select().from(albumInsights).where(eq(albumInsights.albumId, id));
+    expect(row.personal).toMatchObject({ moods, instrumentation: ["Drums", "Drum kit"], summary: "Prose only" });
+    expect(row.moods).toEqual(moods);
+    expect(row.createdAt.toISOString()).toBe(original.createdAt);
+    const five = await a.service.edit(id, { revision: edited.revision, changes: { moods: await Promise.all(["fun","warm","dreamy","tense","joyful"].map(q => option("moods", q))) } });
+    expect(five.moods).toHaveLength(5);
+    const cleared = await a.service.edit(id, { revision: five.revision, changes: { moods: [] } });
+    expect(cleared.moods).toEqual([]);
+    const restored = await a.service.edit(id, { revision: cleared.revision, personal: null });
+    expect(restored.savedTags?.moods).toEqual(moods);
+    expect(a.factory).not.toHaveBeenCalled();
+  });
+
+  test("all five sections score backfilled keys and fall back safely after invalidation", async () => {
+    const a = await fixture();
+    const id = await a.create("Projection");
+    await a.scan(id);
+    const moods = ["Unknown mood", "Joy", "Joyful", "Fun", "Warmth", "Dreamlike", "Tense", "Epic"];
+    await a.enrich(id, { moods, genres: ["soul"], subgenres: ["jazz"], instrumentation: ["Drums"],
+      characteristics: ["Syncopation"] });
+    const [row] = await db.select().from(albumInsights).where(eq(albumInsights.albumId, id));
+    const repo = insightRepository(db, a.owner, "enrich_v1");
+    const profile = async () => (await repo.read(id, row))!;
+    const expected = { genres: ["soul"], subgenres: ["jazz"], moods: ["Joyful", "Fun", "Warm", "Dreamy", "Tense"],
+      instrumentation: ["Drum kit"], characteristics: ["Syncopated"] };
+    expect((await scoringProfiles(db, [await profile()])).map(labelsFor)).toEqual([expected]);
+    const keys = async (name: string) => (await db.select().from(dictionary).where(eq(dictionary.name, name)))[0].vocabularyKey!;
+    const mapped = { genres: [await keys("soul")], subgenres: [await keys("jazz")], moods: ["warm"],
+      instrumentation: ["drum-kit"], characteristics: ["syncopated"] };
+    const match = eq(insightVocabulary.insightId, row.id);
+    await db.insert(insightVocabulary).values({ insightId: row.id, revision: row.revision, version: "0.2.0",
+      ai: mapped, genreOverride: "none" });
+    expect((await scoringProfiles(db, [await profile()])).map(labelsFor)).toEqual([{ ...expected, moods: ["Warm"] }]);
+    await db.update(insightVocabulary).set({ revision: randomUUID() }).where(match);
+    expect((await scoringProfiles(db, [await profile()])).map(labelsFor)).toEqual([expected]);
+    await db.update(insightVocabulary).set({ revision: row.revision, ai: {} }).where(match);
+    expect((await scoringProfiles(db, [await profile()])).map(labelsFor)).toEqual([expected]);
+    const saved = await a.service.generate(id, "automatic");
+    const edited = await a.service.edit(id, { revision: saved.revision, changes: { moods: [await option("moods", "Joyful")] } });
+    expect((await profile()).mapped).toBeUndefined();
+    expect((await scoringProfiles(db, [await profile()])).map(labelsFor)).toEqual([{ ...expected, moods: ["Joyful"] }]);
+    await db.insert(insightVocabulary).values({ insightId: row.id, revision: edited.revision, version: "0.2.0",
+      ai: mapped, personal: { ...mapped, moods: [] }, genreOverride: "none" });
+    expect((await scoringProfiles(db, [await profile()])).map(labelsFor)).toEqual([{ ...expected, moods: [] }]);
+    expect(a.factory).not.toHaveBeenCalled();
+    expect(await db.select().from(aiUsage).where(eq(aiUsage.userId, a.owner.id))).toHaveLength(0);
+  });
+
+  test("invalid saved content cannot trigger a paid replacement", async () => {
+    const a = await fixture();
+    const id = await a.create("Damaged");
+    await a.scan(id);
+    await a.enrich(id, { summary: "" });
+    await expect(a.service.generate(id, "automatic")).rejects.toMatchObject({ code: "UNAVAILABLE" });
+    expect(a.factory).not.toHaveBeenCalled();
+    expect(await db.select().from(aiUsage).where(eq(aiUsage.userId, a.owner.id))).toHaveLength(0);
+  });
+
+  test("release-group genres drive both sides of sound matching and respect private edits", async () => {
+    const a = await fixture(), b = await fixture();
+    const repo = metadataRepository(db);
+    const ids = Array.from({ length: 8 }, () => randomUUID()).sort();
+    const labels = ids.map((_, i) => "fixture genre " + i);
+    await db.insert(dictionary).values(ids.map((key, i) => ({
+      category: "genres" as const, name: labels[i], vocabularyLabel: labels[i],
+      vocabularyKey: key, active: i !== 7, provenance: "musicbrainz",
+    })));
+    const group = { musicbrainzId: randomUUID(), title: "Test", artist: "Music", firstReleaseDate: "1980" };
+    const genres = ids.map((id, i) => ({ id, count: [2, 2, 2, 2, 2, 6, 0, 100][i] })).reverse();
+    genres.push({ id: randomUUID(), count: 500 });
+    const album = await repo.save({ ...group, genres }, new Date());
+    const other = await repo.save({ ...group, musicbrainzId: randomUUID(), genres }, new Date());
+    await a.scan(album.id);
+    await a.scan(other.id);
+    await a.enrich(album.id, { subgenres: ["legacy"] });
+    await a.enrich(other.id, { genres: ["ambient"] });
+    expect(await b.service.read(album.id)).toBeNull();
+    await b.scan(album.id);
+    await b.enrich(album.id);
+    const first = (await a.service.read(album.id))!.insights!;
+    expect(first).toMatchObject({ genreSource: "musicbrainz", genres: [labels[5], ...labels.slice(0, 4)],
+      subgenres: [], aiClassification: { genres: ["soul"], subgenres: ["legacy"] } });
+    expect((await a.service.related(album.id)).items).toHaveLength(1);
+    const refresh = (genres: { id: string; count: number }[]) => repo.save({ ...group, genres }, new Date());
+    await refresh([{ id: ids[1], count: 3 }]);
+    const edited = await a.service.edit(album.id, { revision: first.revision, changes: { summary: "Private" } });
+    expect(edited).toMatchObject({ genreSource: "musicbrainz", genres: [labels[1]], summary: "Private" });
+    const [stored] = await db.select().from(albumInsights).where(eq(albumInsights.revision, edited.revision));
+    expect(stored.personal).toMatchObject({ genres: ["soul"], subgenres: ["legacy"] });
+    const clear = await a.service.edit(album.id, { revision: edited.revision, changes: { genres: [], subgenres: [] } });
+    expect(clear).toMatchObject({ genreSource: "personal", genres: [], subgenres: [] });
+    expect((await a.service.related(other.id)).items).toHaveLength(0);
+    expect((await b.service.read(album.id))?.insights?.genres).toEqual([labels[1]]);
+    const changed = await a.service.edit(album.id, { revision: clear.revision, changes: { genres: [await option("genres", "rock")] } });
+    expect(changed).toMatchObject({ genreSource: "personal", genres: ["rock"] });
+    const restored = await a.service.edit(album.id, { revision: changed.revision, personal: null });
+    expect(restored).toMatchObject({ genreSource: "musicbrainz", genres: [labels[1]] });
+    await refresh([{ id: ids[6], count: -1 }, { id: ids[7], count: 100 }]);
+    expect((await a.service.read(album.id))?.insights).toMatchObject({
+      genreSource: "ai", genres: ["soul"], subgenres: [], savedTags: { subgenres: ["legacy"] },
+    });
+    const unmapped = await a.create("Unmapped");
+    await a.scan(unmapped);
+    await a.enrich(unmapped, { genres: ["legacy"] });
+    expect((await a.service.related(album.id)).items).toHaveLength(0);
+    expect(a.factory).not.toHaveBeenCalled();
+    expect(b.factory).not.toHaveBeenCalled();
+  });
+
   test("aliases share IDs and private edits affect both sides of matching until restored", async () => {
     const a = await fixture();
     const b = await fixture();
@@ -59,9 +274,10 @@ export function relatedScenarios(db: NodePgDatabase) {
     const original = (await a.service.read(target))!.insights!;
     expect(original.genres).toEqual(["shoegaze"]);
     expect((await a.service.related(target)).items).toHaveLength(1);
-    const change = { revision: original.revision, personal: {
-      summary: "My version", context: "Personal notes", genres: ["Dream-Pop", "dreampop"],
-      subgenres: [], moods: ["private mood"], characteristics: [], instrumentation: ["synth"],
+    const change = { revision: original.revision, changes: {
+      summary: "My version", context: "Personal notes", genres: [await option("genres", "dream pop")],
+      subgenres: [], moods: [await option("moods", "Fun")], characteristics: [],
+      instrumentation: [await option("instrumentation", "Synthesizer")],
     } };
     await expect(b.service.edit(target, change)).rejects.toMatchObject({ code: "NOT_FOUND" });
     await b.scan(target);
@@ -69,12 +285,10 @@ export function relatedScenarios(db: NodePgDatabase) {
     await expect(b.service.edit(target, change)).rejects.toMatchObject({ code: "INSIGHTS_CHANGED" });
     await expect(a.service.edit(target, { ...change, userId: b.owner.id })).rejects.toMatchObject({ code: "INVALID_INPUT" });
     const edited = await a.service.edit(target, change);
-    expect(edited).toMatchObject({ summary: "My version", genres: ["dream pop"], instrumentation: ["synthesizer"],
+    expect(edited).toMatchObject({ summary: "My version", genres: ["dream pop"], instrumentation: ["Synthesizer"],
       original: { summary: "Private summary", genres: ["Shoe gaze", "SHOE-GAZE"] } });
     expect((await a.service.read(target))?.insights).toEqual(edited);
     expect((await b.service.read(target))?.insights?.genres).toEqual(["soul"]);
-    expect((await tagSuggestions(db, a.owner)).map(t => t.name)).toContain("private mood");
-    expect((await tagSuggestions(db, b.owner)).map(t => t.name)).not.toContain("private mood");
     await expect(a.service.edit(target, change)).rejects.toMatchObject({ code: "INSIGHTS_CHANGED" });
     expect((await a.service.related(target)).items).toHaveLength(0);
     expect((await a.service.related(prior)).items).toHaveLength(0);
@@ -98,7 +312,7 @@ export function relatedScenarios(db: NodePgDatabase) {
     await enrich(target);
     expect((await service.related(target)).items).toMatchObject([{
       albumId: prior, scannedAt: "2025-02-01T00:00:00.000000Z", savedAt: expect.any(String),
-      sharedTags: expect.arrayContaining([{ category: "mood", name: "warm" }]),
+      sharedTags: expect.arrayContaining([{ category: "mood", name: "Warm" }]),
     }]);
     await repo.removeScan(latest);
     await repo.removeScan(first);

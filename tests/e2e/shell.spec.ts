@@ -1165,9 +1165,9 @@ test.describe("verified account", () => {
       );
       // Give both viewports enough content to reach the sticky header before editing.
       await pool.query(
-        `insert into album_insights (user_id,album_id,summary,context,genres,moods,provider,model,prompt_version)
+        `insert into album_insights (user_id,album_id,summary,context,genres,moods,characteristics,provider,model,prompt_version)
         values ($1,$2,'A <strong>bright</strong> sound.',repeat('Warm harmonies and layered guitars. ', 30),
-          '["soul"]','["dreamy"]','openai','test-model','enrich_v1')`,
+          '["soul"]','["dreamy"]','["Syncopated","Modal","Melodic","Lush","Rubato","legacy texture"]','openai','test-model','enrich_v1')`,
         [owner, id],
       );
       const prior = randomUUID();
@@ -1198,6 +1198,17 @@ test.describe("verified account", () => {
       await expect(
         page.getByText("A <strong>bright</strong> sound."),
       ).toBeVisible();
+      const { insights: saved } = await (await page.request.get(api)).json();
+      const catalog = await page.request.get("/api/tags?category=subgenres&q=shoe%20gaze");
+      expect(catalog.headers()["cache-control"]).toContain("no-store");
+      expect((await catalog.json()).items).toContainEqual({ id: expect.any(String), label: "shoegaze" });
+      for (const genres of [["custom genre"], [saved.selections.moods[0].id], [randomUUID()]]) {
+        const rejected = await page.request.patch(endpoint, {
+          headers, data: { revision: saved.revision, changes: { summary: "Rejected", genres } },
+        });
+        expect(rejected.status()).toBe(400);
+      }
+      expect((await (await page.request.get(api)).json()).insights.revision).toBe(saved.revision);
       const connections = page.getByRole("region", {
         name: "Related discoveries",
       });
@@ -1208,7 +1219,7 @@ test.describe("verified account", () => {
       const tags = connections.getByRole("list", { name: "Shared tags" });
       await expect(tags.getByRole("listitem")).toHaveText([
         "genre: soul",
-        "mood: dreamy",
+        "mood: Dreamy",
       ]);
       await expect(connections.locator("time")).toHaveText("Saved just now");
       const matches = await page.request.get(related);
@@ -1250,6 +1261,9 @@ test.describe("verified account", () => {
           const { x, y } = range.getBoundingClientRect();
           return { x, y };
         });
+      await page.getByText("All saved tags (1 beyond the limit)").click();
+      await expect(page.getByText(/Musical characteristics · .*legacy texture/)).toBeVisible();
+      await page.getByText("All saved tags (1 beyond the limit)").click();
       // A reload can restore the sticky heading at the top of the viewport.
       await page.evaluate(() => window.scrollTo(0, 0));
       await heading.evaluate((title) =>
@@ -1262,9 +1276,9 @@ test.describe("verified account", () => {
         titleBox.y + titleBox.height / 2,
         0,
       );
-      await expect(
-        page.getByText(/AI interpretation based on album metadata/),
-      ).toHaveCount(0);
+      await expect(page.getByText(/AI interpretation/i)).toHaveCount(0);
+      await expect(page.getByTitle(/AI interpretation/i)).toHaveCount(0);
+      await expect(page.locator("dt").filter({ hasText: "Genres" })).toContainText("OpenAI");
       const normalPosition = await titlePosition();
       await expect(page.getByText("Subgenres", { exact: true })).toHaveCount(0);
       expect(normalPosition.y).toBeGreaterThan(100);
@@ -1287,7 +1301,7 @@ test.describe("verified account", () => {
       expect(await titlePosition()).toEqual(pinnedPosition);
       await page.getByLabel("Summary").fill("Unsaved");
       await page
-        .getByLabel("New tag for Moods")
+        .getByLabel("Search Moods")
         .evaluate((input) => input.scrollIntoView({ block: "center" }));
       await expect(heading).toBeInViewport({ ratio: 1 });
       const stickyTitle = (await heading.boundingBox())!;
@@ -1305,6 +1319,15 @@ test.describe("verified account", () => {
         page.getByText("A <strong>bright</strong> sound."),
       ).toBeVisible();
       await edit.click();
+      await page.getByLabel("Summary").fill("Prose only");
+      await page.getByRole("button", { name: "Save changes" }).click();
+      await expect(page.getByText("Prose only", { exact: true })).toBeVisible();
+      const prose = (await (await page.request.get(api)).json()).insights;
+      expect(prose.savedTags).toEqual(saved.savedTags);
+      expect(prose.selections).toEqual(saved.selections);
+      await expect(connections.getByRole("link")).toBeVisible();
+      if (mobile) await edit.tap();
+      else await edit.click();
       await page.getByLabel("Summary").fill("My summary");
       await page
         .getByRole("textbox", { name: "Context", exact: true })
@@ -1321,21 +1344,36 @@ test.describe("verified account", () => {
       expect(capitalization).toBe("uppercase");
       await removeSoul.click();
       await expect(removeSoul).toHaveCount(0);
-      await expect(
-        page.locator('#options-genres option[value="shoegaze"]'),
-      ).toHaveCount(1);
-      await page
-        .getByLabel("New tag for Genres", { exact: true })
-        .fill("shoe gaze");
-      const addTag = page.getByRole("button", {
-        name: "Add tag to Genres",
-        exact: true,
-      });
-      const box = await addTag.boundingBox();
-      expect(box?.width).toBe(box?.height);
-      await addTag.click();
-      await page.getByLabel("New tag for Subgenres").fill("noise pop");
-      await page.getByLabel("New tag for Instrumentation").fill("synth");
+      const genreInput = page.getByRole("combobox", { name: "Search Genres", exact: true });
+      await genreInput.click();
+      await expect(page.getByRole("option")).toHaveCount(20);
+      await page.getByRole("button", { name: "Load more", exact: true }).click();
+      await expect(page.getByRole("option")).toHaveCount(40);
+      await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+      await page.evaluate(() => navigator.clipboard.writeText("not an approved tag"));
+      await genreInput.press("ControlOrMeta+v");
+      await expect(genreInput).toHaveValue("not an approved tag");
+      await expect(page.getByText("No more matches. Try another search.")).toBeVisible();
+      await genreInput.press("Enter");
+      await expect(page.getByLabel("Summary")).toHaveValue("My summary");
+      await genreInput.fill("shoe gaze");
+      await expect(page.getByRole("option", { name: "shoegaze", exact: true })).toBeVisible();
+      await genreInput.press("ArrowDown");
+      await genreInput.press("Enter");
+      await expect(page.getByRole("button", { name: "Remove shoegaze from Genres" })).toBeVisible();
+      const choose = async (group: string, query: string, label: string) => {
+        await page.getByRole("combobox", { name: "Search " + group, exact: true }).fill(query);
+        const option = page.getByRole("option", { name: label, exact: true });
+        if (mobile) await option.tap();
+        else await option.click();
+      };
+      await choose("Subgenres", "noise pop", "noise pop");
+      await choose("Instrumentation", "synth", "Synthesizer");
+      for (const mood of ["Warm", "Joyful", "Tense", "Playful"]) await choose("Moods", mood, mood);
+      await expect(page.getByText("Remove a tag to choose another.")).toBeVisible();
+      await expect(page.getByRole("combobox", { name: "Search Moods" })).toHaveCount(0);
+      await genreInput.fill("unselected private text");
+      await genreInput.blur();
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,
@@ -1350,10 +1388,15 @@ test.describe("verified account", () => {
       ).toBeVisible();
       await expect(connections).toContainText("No close matches yet");
       await page.reload();
+      await expect(page.getByText("All saved tags (1 beyond the limit)")).toBeVisible();
+      await expect(page.getByText("unselected private text")).toHaveCount(0);
+      await expect(page.locator("dl > div").filter({ has: page.locator("dd") }).filter({ hasText: "Syncopated" })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      if (mobile) await page.getByRole("button", { name: "Expand Moods" }).tap();
+      await expect(page.getByText("Playful", { exact: true })).toBeVisible();
       for (const [label, tag] of [
         ["Genres", "shoegaze"],
         ["Subgenres", "noise pop"],
-        ["Moods", "dreamy"],
       ]) {
         const group = page.locator("dl > div").filter({
           has: page.getByText(label, { exact: true }),
@@ -1365,16 +1408,11 @@ test.describe("verified account", () => {
         "My summary",
         "Personal context",
         "shoegaze",
-        "synthesizer",
+        "Synthesizer",
       ]) {
         await expect(page.getByText(text, { exact: true })).toBeVisible();
       }
-      await expect(
-        page.getByText("Edited by you from the original AI interpretation."),
-      ).toHaveCount(0);
-      await expect(
-        page.getByText("View original AI interpretation"),
-      ).toHaveCount(0);
+      await expect(page.getByText(/AI interpretation/i)).toHaveCount(0);
       const original = page.getByText("A <strong>bright</strong> sound.");
       await expect(original).toHaveCount(0);
       const restore = page.getByRole("button", {
@@ -1383,7 +1421,7 @@ test.describe("verified account", () => {
       });
       await restore.click();
       const confirmation = page.getByRole("alertdialog", {
-        name: "Restore the original AI interpretation?",
+        name: "Restore original insights?",
       });
       await confirmation.getByRole("button", { name: "Cancel" }).click();
       await expect(page.getByText("Personal context")).toBeVisible();
@@ -1406,6 +1444,22 @@ test.describe("verified account", () => {
         page.getByRole("heading", { name: "Earlier discovery" }),
       ).toBeVisible();
       await expect(connections.locator("time")).toHaveText("Scanned just now");
+      const genre = randomUUID();
+      await pool.query(
+        `insert into tags (category,name,vocabulary_key,vocabulary_label,provenance,active)
+         values ('genres',$1,$2,'test genre','musicbrainz',true)`,
+        [genre, genre],
+      );
+      await pool.query(
+        "insert into album_genres(album_id,genre_id,support,fetched_at) values ($1,$2,3,now())",
+        [id, genre],
+      );
+      await page.goto("/albums/" + id);
+      await expect(page.getByRole("link", { name: "MusicBrainz community" })).toHaveAttribute("href", url);
+      await expect(page.getByText("test genre", { exact: true })).toBeVisible();
+      await page.getByText("Original AI genres").click();
+      await expect(page.locator("details").filter({ hasText: "Original AI genres" }).getByText("Genres · soul", { exact: true })).toBeVisible();
+      await page.goto("/albums/" + prior);
       await pool.query("delete from scans where user_id=$1 and album_id=$2", [
         owner,
         id,

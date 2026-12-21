@@ -1,8 +1,9 @@
 import { z } from "zod";
 import type { Provider } from "../../lib/ai-settings";
-import { coverIssue } from "../../lib/scans";
-import { insights } from "../../lib/insights";
-import { date, text } from "../../lib/metadata";
+import { coverIssue } from "../../lib/cover-issue.ts";
+import type { generatedInsights } from "../../lib/insights";
+import type { Vocabulary } from "./enrichment.mts";
+import { date, text } from "../../lib/metadata.ts";
 import type { Usage } from "./errors";
 
 const label = z.string().min(1).max(200);
@@ -29,7 +30,7 @@ export type Result<T> = {
 };
 export interface AIProvider {
   identifyAlbum(input: ImageInput): Promise<Result<z.infer<typeof identification>>>;
-  enrichAlbum(album: VerifiedAlbum): Promise<Result<z.infer<typeof insights>>>;
+  enrichAlbum(album: VerifiedAlbum, vocabulary: Vocabulary): Promise<Result<z.infer<typeof generatedInsights>>>;
   validateCredentials(): Promise<boolean>;
 }
 export type ProviderFactory = (provider: Provider, model: string, key: string, timeout: number) => AIProvider;

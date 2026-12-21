@@ -1,3 +1,4 @@
+import { snapshot, synchronize } from "../../scripts/vocabulary.mjs";
 import { digScenarios } from "./dig-scenarios";
 import { manageShops, registerShop } from "../../scripts/register-shop.mjs";
 import { creditScenarios } from "./credit-scenarios";
@@ -60,6 +61,13 @@ beforeAll(async () => {
       select id,'fixture','Pre-migration','["Shoe gaze","shoegaze"]','openai','test-model','enrich_v1' from albums`);
     await migrate(db, { migrationsFolder: "drizzle" });
     await migrate(db, { migrationsFolder: "drizzle" });
+    // Exercise the same active genre dictionary used by Related discoveries.
+    const client = await pool.connect();
+    try {
+      await synchronize(client, snapshot(), true);
+    } finally {
+      client.release();
+    }
   } finally {
     rmSync(dir, { recursive: true });
   }
@@ -119,9 +127,10 @@ test("shop management previews, cancels and applies atomic changes while keeping
   }
 });
 
-test("upgrade and repeat migration preserve identity and produce twenty tables", async () => {
+test("upgrade and repeat migration preserve identity and produce twenty-four tables", async () => {
   const tables = await pool.query("select tablename from pg_tables where schemaname='public'");
-  expect(tables.rows).toHaveLength(20);
+  expect(tables.rows).toHaveLength(24);
+  expect(tables.rows.map(row => row.tablename)).toEqual(expect.arrayContaining(["vocabulary_aliases", "vocabulary_versions", "insight_vocabulary", "album_genres"]));
   const [item] = await db.select().from(libraryItems).where(eq(libraryItems.id, legacyId));
   expect(item).toMatchObject({ userId: "fixture", status: "want", savedAt: new Date("2026-01-01T00:00:00Z") });
   const duplicate = await pool.query(`insert into bookmarks (user_id,album_id)

@@ -7,9 +7,20 @@
 
 ## Insights
 
-- Opening a scanned album requests missing insights from verified metadata. Label the result as AI interpretation. Never claim audio analysis or send Spotify content to AI.
-- Reuse insights only for the same account, album, provider, model and prompt version. Cached results remain readable without a working key.
-- Reloading after a failed request cannot trigger another charge. A new attempt requires **Retry insights**.
+- Opening a scanned album requests missing insights from verified metadata. Keep the generation source in the response metadata. Show the provider name for fallback genres. Never claim audio analysis or send Spotify content to AI.
+- Reuse saved insights within the same account, album, selected provider and configured model. Cached results remain readable without a working key. New generation uses `enrich_v2`. Both SDKs use the same [instructions and compact lists](../src/server/ai/enrichment.mts) and a five-item schema for each of the five sections. The twelve-item reader remains for saved history.
+- The [repository](../src/server/repositories/insights.ts) considers the current prompt and explicitly reviewed compatible prompts. The compatible historical prompt is `enrich_v1`. Before changing the generator, review compatibility again. Unknown versions and ownerless rows remain inaccessible.
+- Prefer a personal version, then the current prompt, then the most recently created compatible record. Break ties by ascending record UUID. Album details, edit, restore, generation and Related discoveries use the same selection. Restore clears the selected edit and repeats selection.
+- Check for compatible saved content before reserving usage or contacting a provider. Missing or stale vocabulary data does not invalidate a saved interpretation. Malformed saved content blocks paid replacement. Library-only access cannot start generation.
+- Both prompts share the same automatic request identity. Reloading after a failed or uncertain attempt cannot trigger another charge. A new attempt requires **Retry insights**.
+
+When `AI_ENRICHMENT_PAUSED=true`, a compatible cache hit is still returned. A miss stops before a new enrichment reservation, including manual retries. Identification is independent.
+
+### Controlled enrichment
+
+Before reserving usage, read active mood, characteristic and instrument labels from PostgreSQL. Each group must be populated. With 0.2.0 the compact JSON has 120 moods, 200 characteristics and 180 instruments. It accompanies the verified release-group metadata. The [community genre policy](METADATA.md#release-group-genres) keeps album assignments local. The full genre catalogue, family descriptions, aliases, personal edits and historical labels also stay local.
+
+Ask for the strongest two or three supported tags per field and permit empty arrays. Keep summary and context free-form. Validate the structured response and its provenance, then match names, keys and approved aliases locally, including fallback genres. Retain the first occurrence of each supported identity in relevance order. Omit unsupported and ambiguous labels. A malformed response or a sixth entry fails the attempt. The usage ledger records failed attempts with available token counts. See [pre-deployment measurements](guides/vocabulary.md#phase-6-rollout).
 
 ## Billing
 
@@ -20,8 +31,12 @@
 ## Similarity
 
 - Compare saved insights from the account’s history and library, using personal edits when available. No provider call is needed.
+- Use the same [genre source priority](METADATA.md#release-group-genres) on both sides of each match. For all five sections, use up to five distinct active mappings in stored order. Use the matching backfill row when present or resolve the full saved fields against the active dictionary with the same [alias rules](../src/lib/vocabulary-match.mts). Unmapped labels remain readable and contribute no score. Community genres replace both genre sections when selected. The runtime ranker compares active dictionary UUIDs. It explains overlap with the displayed labels. The genre category uses the distinct union of both sections, up to ten identities. Independent credit or work connections can remain after an edit removes the sound match. Such results drop the unsupported sound reasons.
+
 - Multiply each category’s weight by the fraction of distinct tags shared across both albums. Genres and subgenres together carry 30 points, moods 25, musical characteristics 20 and instrumentation 10. Add 10 for a matching release decade and 5 for matching artist credits.
 - Require overlap in at least two tag categories and a [provisional minimum of 33 points](TESTING.md#related-discoveries). Show up to three distinct matches, excluding the current album. Rank by score, then most recent scan or save, then album ID. Explain each match using shared evidence.
+
+For [rollback](guides/vocabulary.md#recovery), `VOCABULARY_LEGACY_SCORING=true` switches both sound profiles to full saved labels and legacy aliases. The same owner, compatible version, edits and independent connection rules still apply.
 
 ### Optional musical connections
 

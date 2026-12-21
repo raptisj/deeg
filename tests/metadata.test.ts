@@ -96,7 +96,7 @@ test("two clients serialize search and lookup, including slow responses", async 
   await vi.advanceTimersByTimeAsync(1);
   await results;
   expect(fetch).toHaveBeenCalledTimes(3);
-  expect(fetch.mock.calls[1][0].searchParams.get("inc")).toBe("artist-credits");
+  expect(fetch.mock.calls[1][0].searchParams.get("inc")).toBe("artist-credits genres");
 });
 
 test("Retry-After delays the next attempt and retries stop after two requests", async () => {
@@ -199,4 +199,27 @@ test("scan lookups retry a timeout but never overrun the deadline or retry a mis
   } finally {
     timeout.mockRestore();
   }
+});
+
+test("community evidence always shares the artist-credit lookup", async () => {
+  const genres = [{ id, name: "test", count: 2 }, { id: id.toUpperCase(), name: "duplicate", count: 4 }];
+  const payload = { ...raw, genres, "artist-credit": [{ name: "Artist", artist: { id } }] };
+  const fetch = vi.fn().mockImplementation(async () => Response.json(payload));
+  vi.stubGlobal("fetch", fetch);
+  expect(await client().lookup(id)).toMatchObject({
+    genres: [{ id, count: 4 }], artists: [{ id, name: "Artist" }],
+  });
+  expect(fetch.mock.calls[0][0].searchParams.get("inc")).toBe("artist-credits genres");
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+test("incomplete genre data is ignored independently of verified identity", async () => {
+  const valid = { id, name: "test", count: 3 };
+  for (const genres of [null, undefined, {}, [valid, { ...valid, id: "invalid" }],
+    [{ ...valid, count: 1.5 }], [{ ...valid, count: "3" }], Array(501).fill(valid)]) {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ...raw, genres })));
+    expect(await client().lookup(id)).toEqual(releaseGroup.parse(raw));
+  }
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ...raw, genres: [] })));
+  expect((await client().lookup(id)).genres).toEqual([]);
 });

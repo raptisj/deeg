@@ -38,7 +38,12 @@
 
 - Check the artist, title and release year when available. Search for the album on Spotify, YouTube or Bandcamp.
 - Opening a scanned album automatically requests missing sound insights from your default provider. Charges may apply. If the request fails, you can retry without losing the album.
-- Edit the description, context and musical tags privately. Under **About the sound**, choose **Restore original insights** and confirm to discard your edits and return to the original AI interpretation.
+- Edit the description and context freely. For musical tags, search a group by name or alias. Tap a result or use the arrow keys and Enter to select it. **Load more** shows more results. Typing, pasting and leaving the search field never creates a tag.
+- Each group has a counter and accepts up to five selections. Remove a tag to make room. On small screens, expand a group to see tags beyond the first three.
+- Open **All saved tags** to review earlier labels, including values outside the current vocabulary. Editing other fields preserves them. To change one of these groups, choose **Replace with up to five selections**. Check your choices before saving. **Keep saved values** cancels the replacement.
+- Under **About the sound**, choose **Restore original insights** and confirm to discard your changes to the selected interpretation. Deeg then shows the preferred saved interpretation and applies the current genre selection.
+- **Genres** identifies the source as MusicBrainz, your selection, OpenAI or Gemini. Follow the MusicBrainz link or expand **Original AI genres** to compare. Editing the description keeps automatic genres. Changing or clearing genres or subgenres overrides them privately. Restoring your insights returns to the current automatic selection.
+
 - When **Album credits** is available, expand the tracklist to see documented performers and producers. Follow the MusicBrainz link to check the reference edition. Credits can differ between releases.
 - **Related discoveries** shows up to three albums from your history and library, with the tags they share. Open any match to explore it.
 - When musical connections are enabled, **Related discoveries** can also show albums linked by performers, producers or a shared composition, even without sound insights. Follow the credit links to compare both reference releases.

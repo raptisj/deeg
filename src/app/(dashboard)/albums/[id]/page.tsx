@@ -117,7 +117,8 @@ export default async function AlbumDetails({
           {album.hasScan && <AlbumShopSummary albumId={album.id} />}
           {album.hasScan || album.insights ? (
             <AlbumInsights
-              key={album.id + (album.insights?.revision ?? "")}
+              key={JSON.stringify([album.id, album.insights?.revision, album.insights?.genreSource, album.insights?.genres])}
+              source={album.provenance.url}
               albumId={album.id}
               initial={album.insights}
             />
@@ -185,7 +186,7 @@ export default async function AlbumDetails({
       }} />}
       <Related
         connections={flags.connections}
-        key={album.id + (album.insights?.revision ?? "")}
+        key={JSON.stringify([album.id, album.insights?.revision, album.insights?.genreSource, album.insights?.genres])}
         albumId={album.id}
         hasInsights={!!album.insights}
       />

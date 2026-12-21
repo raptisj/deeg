@@ -8,6 +8,8 @@
 | Each production migration | [Release checklist](#manual-production-execution) |
 | Timeout, failed SQL or unexpected history | [Compatibility and recovery](#compatibility-and-recovery) |
 
+Migrations update the schema. Check the dictionary and saved interpretation mappings separately using the [local vocabulary workflow](vocabulary.md#local-workflow) or [production procedure](vocabulary.md#production-procedure).
+
 ## Local workflow
 
 From the repository root, follow [the quick start](../../README.md#local-development) for Node, pnpm and Docker. On a fresh checkout run
