@@ -1,3 +1,4 @@
+import { InstallButton } from "@/components/install-button";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, Disc3 } from "lucide-react";
 import { headers } from "next/headers";
@@ -37,6 +38,7 @@ export default async function Home() {
           <Disc3 aria-hidden className="size-8 fill-accent" />
           deeg
         </div>
+        <InstallButton className="ml-auto mr-2 border-black/25 p-2.5 sm:mr-3" />
         <Button asChild variant="outline" className="border-black/25 px-6 py-2.5 text-sm hover:bg-black/5">
           <Link href={destination}>{signedIn ? "Home" : "Sign in"}</Link>
         </Button>

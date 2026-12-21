@@ -1,5 +1,6 @@
 "use client";
 
+import { InstallButton } from "@/components/install-button";
 import { useSlidingHighlight } from "@/components/ui/sliding-highlight";
 import { Library, Compass, Disc3, House, UserRound } from "lucide-react";
 import Link from "next/link";
@@ -53,6 +54,7 @@ export function Navigation() {
             </Link>
           ))}
         </nav>
+        <InstallButton className={cn("ml-auto max-md:mr-2 md:ml-3", hideMobileHeader && "max-md:hidden")} />
         <Link
           href="/profile"
           aria-label="Profile"

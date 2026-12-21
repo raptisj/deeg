@@ -69,4 +69,4 @@
 - In **Have**, tap **…** for more options. In **All** or on the album page, tap the current status to change it or choose **Remove from Library**. Each album has one status. Changing it keeps the original save date. Removing it keeps your scans.
 - If an album remains only in Library, you can revisit existing insights. Scan again to generate new ones.
 
-You can add deeg to your home screen. Scanning and access to your library require an internet connection.
+Tap the download icon in the landing page header or beside **Profile** to install deeg. If your browser doesn’t offer an install prompt, you’ll see instructions for adding it manually. Scanning and access to your library require an internet connection.

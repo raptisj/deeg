@@ -552,9 +552,13 @@ test.describe("verified account", () => {
     await expect(
       page.getByRole("link", { name: "Home", exact: true }),
     ).toHaveAttribute("href", "/home");
+    const install = page.getByRole("button", { name: "Install deeg" });
+    await expect(install).toBeInViewport({ ratio: 1 });
     await page.getByRole("link", { name: "Open deeg" }).click();
     await expect(page).toHaveURL(/\/home$/);
     const nav = page.getByRole("navigation", { name: "Primary" });
+    await expect(nav).toBeVisible();
+    await expect(install).toBeInViewport({ ratio: 1 });
     for (const name of ["Take photo", "Choose image"]) {
       const button = page.getByRole("button", { name });
       await expect(button).toBeInViewport({ ratio: 1 });

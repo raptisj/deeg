@@ -51,3 +51,43 @@ test("offline navigation shows a public shell, API calls fail and reconnect rest
   await expect(page).toHaveURL(/\/sign-in$/);
   await expect(page.getByLabel("Email")).toBeVisible();
 });
+
+test("visitors can install from the landing page or get manual steps without signing in", async ({ page }) => {
+  await page.goto("/");
+  const install = page.getByRole("button", { name: "Install deeg" });
+  const steps = page.getByRole("alertdialog", { name: "Install deeg" });
+  await expect(install).toBeVisible();
+
+  const offer = (fail: boolean) => page.evaluate((fail) => {
+    const event = Object.assign(new Event("beforeinstallprompt", { cancelable: true }), {
+      async prompt() {
+        document.body.dataset.prompted = "yes";
+        if (fail) throw new Error("Prompt unavailable");
+        return { outcome: "dismissed" };
+      },
+    });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  }, fail);
+
+  expect(await offer(false)).toBe(true);
+  await install.click();
+  await expect(page.locator("body")).toHaveAttribute("data-prompted", "yes");
+  await expect(steps).toBeHidden();
+  await install.click();
+  await expect(steps).toContainText("Add to Home Screen");
+  await steps.getByRole("button", { name: "Close" }).click();
+  await expect(install).toBeFocused();
+
+  expect(await offer(true)).toBe(true);
+  await install.click();
+  await expect(steps).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => window.dispatchEvent(new Event("appinstalled")));
+  await expect(install).toBeHidden();
+
+  await page.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true }));
+  await page.reload();
+  await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+  await expect(install).toBeHidden();
+});
