@@ -36,6 +36,7 @@ export function scanService(
   db: NodePgDatabase, owner: { id: string }, ai: AI, metadata: Metadata,
   onCompleted?: (group: string) => void,
   requestId: string = randomUUID(),
+  requireDefault = false,
 ) {
   const repo = scanRepository(db, owner);
   type Stage = "recognition" | "musicbrainz_search" | "verification" | "recovery";
@@ -114,7 +115,9 @@ export function scanService(
     try {
       const result = await bounded(deadline, () => ai.execute({
         operation: "identify", choice: row.choice, input: image, requestId: randomUUID(), scanId: row.id,
-      }, deadline));
+      }, deadline, requireDefault && row.choice ? {
+        preferredProvider: row.choice.provider, billingMode: row.choice.expectedBillingMode,
+      } : undefined));
       const output = identification.safeParse(result.data);
       if (!output.success) throw new AIError("INVALID_RESPONSE");
       issue = output.data.coverIssue ?? undefined;
@@ -131,8 +134,8 @@ export function scanService(
   }
 
   return {
-    async start(key: string, image: ImageInput, deadline: number, choice?: ScanChoice, shopId?: string) {
-      const { created, row } = await repo.create(key, deadline, choice, shopId);
+    async start(key: string, image: ImageInput, deadline: number, choice?: ScanChoice, shopId?: string, capturedAt?: Date) {
+      const { created, row } = await repo.create(key, deadline, choice, shopId, capturedAt);
       return { created, row: await (created ? identify(row, image, deadline) : recover(row)) };
     },
     async readByKey(key: string) {

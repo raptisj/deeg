@@ -68,3 +68,22 @@ test("only new scans accept a single optional shop UUID", async () => {
   form.set("shopId", "bad");
   await expect(readCover(start(), limits, deadline())).rejects.toMatchObject({ code: "INVALID_INPUT" });
 });
+
+test("capture timestamps are unique UTC values on creation only and bounded by server receipt", async () => {
+  const { readCover, captureTime } = await import("../src/server/scanner/upload");
+  const form = await upload(await source().jpeg().toBuffer()).formData();
+  const start = () => new Request("http://localhost", { method: "POST", body: form });
+  const now = Date.now();
+  const value = new Date(now - 86400000).toISOString();
+  form.set("capturedAt", value);
+  expect((await readCover(start(), limits, deadline())).capturedAt).toBe(value);
+  expect(captureTime(value, now)?.toISOString()).toBe(value);
+  expect(captureTime(undefined, now)).toBeUndefined();
+  expect(captureTime(value, now + 3600000)).toBeUndefined();
+  expect(captureTime(new Date(now + 3600000).toISOString(), now)).toBeUndefined();
+  await expect(readImage(start(), limits, deadline())).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  form.append("capturedAt", value);
+  await expect(readCover(start(), limits, deadline())).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  form.set("capturedAt", "yesterday");
+  await expect(readCover(start(), limits, deadline())).rejects.toMatchObject({ code: "INVALID_INPUT" });
+});

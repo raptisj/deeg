@@ -8,11 +8,13 @@ Responses include `X-Request-Id`. Errors return `{error: {code, message, retryab
 
 | Request | Contract |
 | --- | --- |
-| `POST /scans` | Send one multipart `image`, optionally one `shopId` UUID for an active branch, and a UUID `Idempotency-Key`. Replaying the key returns the existing attempt. |
+| `POST /scans` | Send one multipart `image`, optionally one `shopId` UUID for an active branch and one UTC ISO `capturedAt` timestamp, and a UUID `Idempotency-Key`. Replaying the key returns the existing attempt. |
 | `POST /scans/recover` | After an unexpected HTTP 408 or 504, send `{status: 504, target: {key}}` with the original scan UUID idempotency key, or `target: {id}` for a known scan ID. Returns the signed-in account’s current scan state, including recoverable failures, or 404. Requires the application origin and counts toward the scan request limit. No image or provider call. |
 | `GET /scans/:id` | Read the attempt’s status, revision, candidates, album ID and retry instructions. |
 | `POST /scans/:id/confirm` | Send `{musicbrainzId}` for a suggested match. Include `query` for a manual search result. |
 | `POST /scans/:id/retry` | Set `Idempotency-Key` to the failed scan’s current `revision`. Send multipart `image` for an image retry or no body for metadata. |
+
+Creation accepts capture times within the preceding 24 hours with five minutes of clock tolerance on either end. Invalid syntax returns 400. Missing or out-of-window values use confirmation time. Replay, retry and confirmation never revise it. History, shops and Digs display the resulting timeline. The optional `X-Expected-Account` header rejects a mismatch with the authenticated session. Saved uploads send `X-Saved-Cover: 1` to require the chosen provider to remain the default.
 
 For a one-cover override, send both `X-Scan-Provider` and `X-Expected-Billing-Mode` on creation only. Otherwise omit both. A successful `needs_confirmation` response can have no candidates. An optional `coverIssue` explains why. With artwork enabled, unconfirmed suggestions and album search results can include a `candidateArtwork` map from MusicBrainz release-group IDs to cover preview URLs. Preview images may be unavailable. For `unclear` or `unrecognized`, manual confirmation is available. For `not_a_cover`, confirmation returns 400 `NOT_A_COVER`. Start a new scan with a different image and a fresh key.
 
@@ -32,7 +34,7 @@ Use internal album UUIDs for `:id`. Only search accepts query parameters.
 
 ## Digs
 
-Authenticated `GET /digs` returns `{ digs, nextCursor, now }`. The [validated shapes](../src/lib/digs.ts) include UTC start and last confirmation times, nullable current expiry, shop, scan and distinct album counts, current Want and Have counts, matching count and newest-first items. Group all completed scans for this account before applying any filters. A change of branch (including null) or a gap of at least two hours separates visits.
+Authenticated `GET /digs` returns `{ digs, nextCursor, now }`. The [validated shapes](../src/lib/digs.ts) include UTC first and last scan times, nullable current expiry, shop, scan and distinct album counts, current Want and Have counts, matching count and newest-first items. Group all completed scans for this account before applying any filters. A change of branch (including null) or a gap of at least two hours separates visits.
 
 - `view=home` returns the current visit if present and enough summaries for three recent completed visits. Use the first 20 current scans and up to four items per completed summary. Derive recent scans from completed summaries only. No paging.
 - `view=archive` pages all visits. `view=shop&shopId=<uuid>` restricts visits to one branch. Optional `status=want` on shop selects only the latest occurrence per wanted album across that branch. Omit empty summaries. Both views preview up to four items per visit.

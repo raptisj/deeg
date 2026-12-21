@@ -17,15 +17,68 @@ export function digScenarios(db: NodePgDatabase) {
     const album = await metadataRepository(db).save({
       title: "Test", artist: "Example", firstReleaseDate: "1980", musicbrainzId: randomUUID(),
     }, new Date());
-    const scan = async (ms: number, shopId: string | null = null) => {
+    const scan = async (ms: number, shopId: string | null = null, capturedAt?: Date) => {
       const id = randomUUID();
       await db.insert(scans).values({ id, userId: owner.id, albumId: album.id, shopId,
-        scannedAt: new Date(ms), status: "completed", idempotencyKey: randomUUID() });
+        capturedAt, scannedAt: new Date(ms), status: "completed", idempotencyKey: randomUUID() });
       return id;
     };
     return { owner, album, scan, repo: discoveryRepository(db, owner),
       read: (query: DigQuery) => readDigs(db, owner, query) };
   }
+
+  test("reverse confirmations use capture order for Home, History, shop recency and dig splits", async () => {
+    const { owner, scan, read, repo } = await fixture();
+    const [a, b] = [randomUUID(), randomUUID()];
+    await db.insert(shops).values([a,b].map(id => ({
+      id, slug: id, name: id, address: "Road", city: "City", neighbourhood: "North", country: "GR",
+    })));
+    const hour = 3600000;
+    const now = Date.now();
+    const latest = await scan(now - 3, a, new Date(now - 4 * hour));
+    const middle = await scan(now - 2, b, new Date(now - 6.5 * hour));
+    const first = await scan(now - 1, a, new Date(now - 9 * hour));
+    const ids = [latest, middle, first];
+    const home = homeSections((await read({ view: "home" })).digs);
+    expect(home.current).toBeUndefined();
+    expect(home.recent.map(d => d.id)).toEqual(ids);
+    expect(home.scans.map(i => i.id)).toEqual(ids);
+    expect((await repo.list("scans", { limit: 3 })).items.map(i => i.id)).toEqual(ids);
+    expect((await shopRepository(db, owner).list()).filter(s => s.lastScan).map(s => s.id)).toEqual([a,b]);
+    const detail = () => read({ view: "detail", anchor: latest, limit: 20 });
+    await scan(now, a, new Date(now - 6 * hour));
+    expect((await detail()).digs[0].scans).toBe(1);
+    await scan(now, a, new Date(now - 5 * hour));
+    expect((await detail()).digs[0].scans).toBe(3);
+    await scan(now, b, new Date(now - 4.5 * hour));
+    expect((await detail()).digs[0].scans).toBe(1);
+  });
+
+  test("equal legacy and capture times use scan ID across pages, digs and shop summaries", async () => {
+    const { owner, repo, read, album } = await fixture();
+    const [a, b] = [randomUUID(), randomUUID()].sort();
+    const [older, newer] = [randomUUID(), randomUUID()].sort();
+    const time = new Date(Date.now() - inactivityMs);
+    await db.insert(shops).values([a,b].map((id, i) => ({
+      id, slug: id, name: i ? "Z" : "A", address: "Road", city: "City", neighbourhood: "North", country: "GR",
+    })));
+    const common = { userId: owner.id, albumId: album.id, status: "completed" } as const;
+    await db.insert(scans).values([
+      { ...common, id: older, shopId: a, scannedAt: time, idempotencyKey: randomUUID() },
+      { ...common, id: newer, shopId: b, scannedAt: new Date(), capturedAt: time, idempotencyKey: randomUUID() },
+    ]);
+    const first = await repo.list("scans", { limit: 1 });
+    const [stamp, id] = first.nextCursor!.split("~");
+    const second = await repo.list("scans", { limit: 1, cursor: [stamp, id] });
+    expect([first.items[0].id, second.items[0].id]).toEqual([newer, older]);
+    expect(second.nextCursor).toBeNull();
+    expect((await read({ view: "home" })).digs.map(d => d.id)).toEqual([newer, older]);
+    const directory = shopRepository(db, owner);
+    expect((await directory.list()).slice(0, 2).map(s => s.id)).toEqual([b, a]);
+    expect((await directory.forAlbum(album.id)).map(g => g.shop?.id)).toEqual([b, a]);
+    await repo.save(album.id);
+    expect((await repo.list("library", { limit: 1 })).items[0].shop?.id).toBe(b);
+  });
 
   test("elapsed time across midnight, DST and long visits, exact cutoff, ties and independent pages", async () => {
     const { scan, read, repo } = await fixture();

@@ -333,10 +333,10 @@ test.describe("verified account", () => {
       const gallery = page.getByRole("button", { name: "Choose image" });
       await expect(page.getByText(/reached your daily scan limit/)).toBeVisible();
       await expect(page.getByText(/Resets at midnight UTC .*in .*m/)).toBeVisible();
-      await expect(camera).toBeDisabled();
-      await expect(gallery).toBeDisabled();
-      await expect(page.getByLabel("Camera image")).toBeDisabled();
-      await expect(page.getByLabel("Gallery image")).toBeDisabled();
+      await expect(camera).toBeEnabled();
+      await expect(gallery).toBeEnabled();
+      await expect(page.getByLabel("Camera image")).toBeEnabled();
+      await expect(page.getByLabel("Gallery image")).toBeEnabled();
       if (showByok)
         await expect(key).toHaveAttribute("href", "/settings#personal-keys");
       else await expect(key).toHaveCount(0);

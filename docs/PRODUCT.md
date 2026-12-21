@@ -12,9 +12,12 @@
 - The selection lasts in this browser until you clear it, sign out or go two hours without choosing a shop or starting a cover. An unfinished cover keeps its original shop even if you switch. If that shop closes before submission, choose **Change cover shop** to select another branch or **Use no shop**.
 - In the picker and Discover, **Recent shops** shows up to three branches ordered by your latest confirmed scan at each. Other branches remain available alphabetically. Your associations are private.
 
-- Photograph a record or CD cover, or choose an image. Preview it, then discard it or scan it with your default provider.
+- Photograph a record or CD cover, or choose an image. Preview it, then choose **Scan cover** to scan with your default provider, **Discard cover**, or **Save for later**.
+- If reception drops with Home open, keep taking photos. Save up to 20 covers (25 MB) on this device. Each keeps its original shop and expires 24 hours after selection. Signing out clears them. Browser storage can also be cleared or evicted. If saving fails, keep Home open or take photos with the phone’s camera to import later. Reloading offline opens the offline page.
+- Choose **Review** to check times, remove covers or select a subset. Check the provider, charges and allowance before scanning. Only the covers you select are submitted. Keep Home visible. **Pause** lets the current request finish. Reconnecting, returning to Home and restoring saved covers never start an upload. Choose **Resume** to continue a paused batch.
+- Verified matches appear in History without opening albums. In **Review**, check uncertain matches, search manually or retry. A MusicBrainz retry reuses recognition results.
 - Retry a failed scan in place. If you refresh or reopen Home in the same browser and account within 24 hours, **Unfinished scan** appears above the scanner. Choose **Try again** or **Discard**. For a photo you haven’t submitted, choose **Scan cover**. Selecting a new cover replaces the saved one. Discarding the cover, signing out or finishing recognition clears the local copy. If device storage is unavailable, keep the page open to retry.
-- Below the photo buttons, check how many hosted scans you have left. At the daily limit, both buttons are disabled until midnight UTC. A countdown shows when you can scan again.
+- Below the photo buttons, check how many hosted scans you have left. At the daily limit, you can still take and save photos. Hosted scanning resumes at midnight UTC. A countdown shows when you can scan again.
 - A clear, verified match saves automatically. For ambiguous matches, choose a suggestion or search by artist or album. When artwork is enabled, suggestions and search results show available covers, with a record icon as the fallback.
 - If there’s no confirmed match, try scanning the back cover if it shows the artist, album title or tracklist. You can also search by artist or album.
 - If the photo appears unrelated to an album, take another photo or choose a different image. If the cover is unclear or unrecognized, you can also search manually.
@@ -26,8 +29,8 @@
 
 ## Digs
 
-- A dig starts with a confirmed scan, with or without a shop. Each new confirmation at the same branch keeps it going, even across midnight or on another device. A different branch, switching between a shop and no shop, or a gap of two hours or more starts a separate visit. Choosing a shop alone leaves your dig unchanged.
-- After two hours without a confirmed scan, the dig leaves **Current dig** and appears in **Recent digs**. Its end time is the last confirmation. History includes both current and past digs. Editing or deleting scans can split or combine visits.
+- A dig starts with a confirmed scan, with or without a shop. Covers count at the time you take or select them, once confirmed. Older scans use confirmation time. Late matches can split or combine visits. Each subsequent cover at the same branch keeps a visit going, even across midnight or on another device. A different branch, switching between a shop and no shop, or a gap of two hours or more starts a separate visit. Choosing a shop alone leaves your dig unchanged.
+- After two hours without a confirmed scan, the dig leaves **Current dig** and appears in **Recent digs**. Its end time is the last confirmed cover’s capture time. History includes both current and past digs. Editing or deleting scans can split or combine visits.
 - Open a dig to see its time range, scan count, different albums and counts for **Want** and **Have**. Both the grid and list show your current Library status beside each saved album. **All** includes repeat scans. **Want** and **Have** each show matching albums once at their latest scan in this dig. Switch from the cover grid to **List** for scan times. Tap an album and return with the back arrow.
 - For a listed shop, tap its name to open the branch or **More digs at** to jump to your discoveries there. Digs without a shop use the local date as their title.
 

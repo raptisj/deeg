@@ -10,13 +10,16 @@ import { ownedBy } from "./ownership";
 export function digTimeline(owner: { id: string }) {
   const scope = ownedBy(owner);
   return sql`
-    with boundaries as (
+    with captures as (
+      select id, shop_id, album_id, coalesce(captured_at, scanned_at) as scanned_at
+      from scans where ${scope.scans} and status = 'completed'
+    ), boundaries as (
       select id, shop_id, album_id, scanned_at,
         case when shop_id is distinct from lag(shop_id) over w
           or scanned_at - lag(scanned_at) over w >= ${inactivityMs} * interval '1 millisecond'
           then 1 else 0 end as boundary,
         row_number() over w as pos
-      from scans where ${scope.scans} and status = 'completed'
+      from captures
       window w as (order by scanned_at, id)
     ), timeline as (
       select *, sum(boundary) over (order by scanned_at, id) as visit from boundaries

@@ -1,4 +1,5 @@
 import "server-only";
+import { latestScanId, scanTime } from "./scan-time";
 import { and, asc, count, countDistinct, desc, eq, max, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { libraryItems, scans, shopLinks, shops } from "../../db/schema/app";
@@ -23,7 +24,7 @@ export function shopRepository(db: NodePgDatabase, owner: { id: string }) {
   const scope = ownedBy(owner);
   return {
     async list() {
-      const latest = max(scans.scannedAt);
+      const latest = max(scanTime).mapWith(scans.scannedAt);
       const rows = await db.select({
         ...shopFields, slug: shops.slug, latest, country: shops.country,
         // Aggregate separately so a branch with multiple links never multiplies scans.
@@ -36,7 +37,7 @@ export function shopRepository(db: NodePgDatabase, owner: { id: string }) {
         .leftJoin(scans, and(eq(scans.shopId, shops.id), scope.scans, eq(scans.status, "completed")))
         .leftJoin(libraryItems, and(scope.library, eq(libraryItems.albumId, scans.albumId), eq(libraryItems.status, "want")))
         .where(eq(shops.active, true)).groupBy(shops.id)
-        .orderBy(sql`${latest} desc nulls last`, asc(shops.name), asc(shops.address));
+        .orderBy(sql`${latest} desc nulls last`, desc(latestScanId), asc(shops.name), asc(shops.address));
       return shopList.parse(rows.map(({ latest, ...shop }) => ({
         ...shop, lastScan: latest?.toISOString() ?? null,
       })));
@@ -48,13 +49,13 @@ export function shopRepository(db: NodePgDatabase, owner: { id: string }) {
         select id, count(*) over (partition by visit)::int as dig_scans from timeline
       ) as visits`;
       const rows = await db.select({
-        id: scans.id, scannedAt: scans.scannedAt, digScans: sql<number>`visits.dig_scans`,
+        id: scans.id, scannedAt: scanTime, digScans: sql<number>`visits.dig_scans`,
         shop: { ...shopFields, slug: shops.slug, active: shops.active },
       }).from(scans)
         .innerJoin(visits, sql`visits.id = ${scans.id}`)
         .leftJoin(shops, eq(scans.shopId, shops.id))
         .where(and(scope.scans, eq(scans.status, "completed"), eq(scans.albumId, albumId)))
-        .orderBy(desc(scans.scannedAt), shops.id, desc(scans.id));
+        .orderBy(desc(scanTime), desc(scans.id));
       const groups = Map.groupBy(rows, row => row.shop?.id);
       return albumShops.parse(Array.from(groups.values(), group => ({
         shop: group[0].shop,

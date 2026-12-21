@@ -104,7 +104,9 @@ export function scanScenarios(db: NodePgDatabase) {
     await expect(service.start(key, image(), deadline(), undefined, randomUUID())).rejects.toMatchObject({ code: "INVALID_SHOP" });
     expect(execute).not.toHaveBeenCalled();
     execute.mockRejectedValueOnce(new AIError("TIMEOUT"));
-    const { row } = await service.start(key, image(), deadline(), undefined, a);
+    const captured = new Date(Date.now() - 86400000);
+    const { row } = await service.start(key, image(), deadline(), undefined, a, captured);
+    await service.start(key, image(), deadline(), undefined, a, new Date());
     await expect(mine.edit(row.id, b)).rejects.toMatchObject({ code: "NOT_FOUND" });
     expect((await mine.list()).every(shop => !shop.lastScan)).toBe(true);
     await service.retry(row.id, row.revision, deadline(), image());
@@ -119,6 +121,7 @@ export function scanScenarios(db: NodePgDatabase) {
     const history = () => discoveryRepository(db, owner).list("scans", { limit: 3 });
     const [original] = (await history()).items;
     expect(original.shop?.id).toBe(a);
+    expect(Date.parse(original.timestamp)).toBe(captured.getTime());
     await mine.edit(row.id, b);
     await expect(mine.edit(row.id, a)).rejects.toMatchObject({ code: "INVALID_INPUT" });
     expect((await history()).items[0]).toMatchObject({ shop: { id: b }, timestamp: original.timestamp });
@@ -210,6 +213,9 @@ export function scanScenarios(db: NodePgDatabase) {
     await ai.configure(saved);
     const service = scanService(db, owner, ai, metadata);
     const choice = { provider: "gemini", expectedBillingMode: "byok" } as const;
+    const queued = scanService(db, owner, ai, metadata, undefined, randomUUID(), true);
+    const changed = await queued.start(randomUUID(), image(), deadline(), choice);
+    expect(changed.row.failure?.error.code).toBe("AI_SETTINGS_CHANGED");
     const missing = await service.start(randomUUID(), image(), deadline(), choice);
     expect(missing.row.failure?.error.code).toBe("AI_KEY_REQUIRED");
     expect(identifyAlbum).not.toHaveBeenCalled();
@@ -253,7 +259,8 @@ export function scanScenarios(db: NodePgDatabase) {
   test("uncertain or conflicting suggestions require a real selection and enforce owner isolation", async () => {
     const { service, execute, match, lookup, onCompleted } = await setup();
     execute.mockResolvedValueOnce({ data: { coverIssue: null, candidates: [{ ...hint, confidence: "low" }] } });
-    const { row } = await service.start(randomUUID(), image(), deadline());
+    const capturedAt = new Date(Date.now() - 86400000);
+    const { row } = await service.start(randomUUID(), image(), deadline(), undefined, undefined, capturedAt);
     expect(row.status).toBe("needs_confirmation");
     expect(lookup).not.toHaveBeenCalled();
     const choice = { musicbrainzId: match.musicbrainzId };
@@ -265,6 +272,9 @@ export function scanScenarios(db: NodePgDatabase) {
     expect(onCompleted).not.toHaveBeenCalled();
     const confirmed = await service.confirm(row.id, choice, deadline());
     expect(confirmed.status).toBe("completed");
+    const [stored] = await db.select().from(scans).where(eq(scans.id, row.id));
+    expect(stored.capturedAt).toEqual(capturedAt);
+    expect(stored.scannedAt!.getTime()).toBeGreaterThan(capturedAt.getTime());
     expect(await service.confirm(row.id, choice, deadline())).toEqual(confirmed);
     expect(onCompleted.mock.calls).toEqual([[match.musicbrainzId]]);
     await expect(service.confirm(row.id, { musicbrainzId: randomUUID() }, deadline())).rejects.toMatchObject({ status: 409 });

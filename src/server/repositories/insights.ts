@@ -1,4 +1,5 @@
 import "server-only";
+import { scanTime } from "./scan-time";
 import { and, eq, ne, or, isNotNull, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { fromVerifiedRow } from "./metadata";
@@ -63,7 +64,7 @@ export function insightRepository(db: NodePgDatabase, owner: { id: string }) {
       // Aggregate repeat scans before joining to the unique library and insight rows.
       const history = db.select({
         albumId: scans.albumId,
-        latest: sql`max(${scans.scannedAt})`.as("latest_scan"),
+        latest: sql`max(${scanTime})`.as("latest_scan"),
       }).from(scans).where(and(scope.scans, eq(scans.status, "completed")))
         .groupBy(scans.albumId).as("history");
       const rows = await db.select({

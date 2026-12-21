@@ -123,11 +123,12 @@ export const scans = pgTable("scans", {
   idempotencyKey: text("idempotency_key").notNull(),
   createdAt: created(),
   updatedAt: updated(),
+  capturedAt: time("captured_at"),
   scannedAt: time("scanned_at"),
 }, (t) => [
   unique().on(t.userId, t.idempotencyKey),
   unique().on(t.userId, t.id),
-  index("scan_history").on(t.userId, t.scannedAt, t.id),
+  index("scan_timeline").on(t.userId, sql`coalesce(${t.capturedAt}, ${t.scannedAt})`, t.id).where(sql`${t.status} = 'completed'`),
   check("confirmed_album", sql`${t.scannedAt} is null or ${t.albumId} is not null`),
   check("completed_scan", sql`${t.status} <> 'completed' or ${t.scannedAt} is not null`),
 ]);

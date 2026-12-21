@@ -8,7 +8,7 @@ export async function connectionEvidence(db: NodePgDatabase, owner: { id: string
   const result = await db.execute(sql`
     with membership as (
       select album_id, max(scanned_at) scanned, max(saved_at) saved from (
-        select album_id, scanned_at, null::timestamptz saved_at from scans
+        select album_id, coalesce(captured_at, scanned_at) scanned_at, null::timestamptz saved_at from scans
           where user_id = ${owner.id} and status = 'completed'
         union all
         select album_id, null, saved_at from library_items where user_id = ${owner.id}

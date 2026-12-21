@@ -1,4 +1,5 @@
 import "server-only";
+import { latestScanId, scanTime } from "./scan-time";
 import { and, count, desc, eq, inArray, max, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { aiUsage, albums, libraryItems, scans, shops } from "../../db/schema/app";
@@ -13,7 +14,7 @@ export function discoveryRepository(db: NodePgDatabase, owner: { id: string }) {
     async list(collection: Collection, { limit, cursor, q, status, total }: DiscoveryQuery, shopId?: string) {
       const history = collection === "scans";
       const table = history ? scans : libraryItems;
-      const time = history ? scans.scannedAt : libraryItems.savedAt;
+      const time = history ? scanTime : libraryItems.savedAt;
       // Preserve PostgreSQL microseconds so a page boundary cannot skip a save.
       const timestamp = sql<string>`to_char(${time} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
       // Choose one scan per wanted album before applying the outer page cursor.
@@ -21,7 +22,7 @@ export function discoveryRepository(db: NodePgDatabase, owner: { id: string }) {
         ? db.selectDistinctOn([scans.albumId], { id: scans.id }).from(scans)
           .innerJoin(libraryItems, and(scope.library, eq(libraryItems.albumId, scans.albumId), eq(libraryItems.status, "want")))
           .where(and(scope.scans, eq(scans.shopId, shopId), eq(scans.status, "completed")))
-          .orderBy(scans.albumId, desc(scans.scannedAt), desc(scans.id))
+          .orderBy(scans.albumId, desc(scanTime), desc(scans.id))
         : undefined;
       const matches = and(
         shopId ? eq(scans.shopId, shopId) : undefined,
@@ -55,7 +56,7 @@ export function discoveryRepository(db: NodePgDatabase, owner: { id: string }) {
       }).from(scans).innerJoin(shops, eq(scans.shopId, shops.id))
         .where(and(scope.scans, eq(scans.status, "completed"), inArray(scans.albumId, page.map(row => row.albumId))))
         .groupBy(scans.albumId, shops.id)
-        .orderBy(desc(max(scans.scannedAt)), shops.id) : [];
+        .orderBy(desc(max(scanTime)), desc(latestScanId)) : [];
       const byAlbum = Map.groupBy(branches, row => row.albumId);
       return discoveryPage.parse({
         total: size,

@@ -15,7 +15,8 @@
 ## Scan privacy
 
 - Bound upload size and decoded pixels. Check file signatures, strip metadata and send only the re-encoded image to the selected provider. Send MusicBrainz only text and release IDs.
-- Keep one compressed cover in IndexedDB for the signed-in account. Expire it 24 hours after selection, without extending the deadline on retries. Delete expired records on the next Home visit if the page was closed. Clear the copy on discard, sign-out or when image retries end. Never upload on restore.
+- Keep one pending draft plus at most 20 saved entries and 25 MB of queued JPEGs in IndexedDB. Scope access by signed-in account. Expire photos and review references 24 hours after selection, including across retries. Purge on expiry while Home is open and on next access. Release photos once image retries end. Warn before signing out with saved entries, clear local storage and notify other Home tabs. Browser storage may be evicted.
+- Recheck account, provider and billing before saved uploads. The account header can only reject a session mismatch. Never use it to authorize access. Only explicit user action can start or resume processing. Capture time affects display and grouping only. Use server time for quotas, rate limits and authorization.
 - Disable proxy disk buffering for uploads. Exclude request bodies, headers, query strings and provider payloads from logs.
 
 ## Browser safety

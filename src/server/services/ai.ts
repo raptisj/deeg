@@ -96,7 +96,7 @@ export function aiService(db: NodePgDatabase, owner: { id: string }, config: AIC
       const name = choice?.provider ?? preferredProvider;
       if (!preferredProvider || !name || !billingMode) throw new AIError("NOT_CONFIGURED");
       if (choice && choice.expectedBillingMode !== billingMode) throw new AIError("SETTINGS_CHANGED");
-      if (expected && (expected.preferredProvider !== name || expected.billingMode !== billingMode)) {
+      if (expected && (expected.preferredProvider !== preferredProvider || expected.preferredProvider !== name || expected.billingMode !== billingMode)) {
         throw new AIError("SETTINGS_CHANGED");
       }
       const key = await resolve(name, billingMode);

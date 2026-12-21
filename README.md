@@ -13,11 +13,11 @@ deeg is an open-source web app that identifies albums from their covers. Photogr
 3. **Build your library.** **History** records each confirmed scan, including repeat visits. **Library** lets you mark each album as **Want** or **Have** and filter by either status. Search either list by artist or title across your signed-in devices. Removing an entry from one list leaves the other intact.
 4. **Find connections.** **Related discoveries** highlights up to three albums from your own history and library. Shared tags explain each match, from a common genre to similar instrumentation.
 
-You can install deeg on your home screen. Scanning and access to your library require an internet connection.
+You can install deeg on your home screen. Recognition and access to your library require an internet connection. If Home is already open when reception drops, take photos and choose **Save for later**. Reconnect and choose **Review** to scan them. Opening or reloading Home still requires a connection.
 
 ## Privacy and AI usage
 
-Your history, library and edits are private to your account. Before sending a cover to your selected provider, deeg removes image metadata. The server does not retain the photo. Your browser can restore one unfinished cover for up to 24 hours. MusicBrainz receives only text and release identifiers.
+Your history, library and edits are private to your account. Before sending a cover to your selected provider, deeg removes image metadata. The server does not retain the photo. Your browser can restore one unfinished scan and up to 20 saved covers (25 MB total for saved photos) for up to 24 hours after selection. You can save photos at your daily scan limit. Restoring or reconnecting never uploads them. Signing out clears local covers. MusicBrainz receives only text and release identifiers.
 
 Choose OpenAI or Google Gemini in **Settings**. Opening a scanned album automatically requests an interpretation if one is missing for the selected provider. **Scans and interpretations may incur charges.** If a personal API key fails, deeg stops the request without switching to hosted billing.
 

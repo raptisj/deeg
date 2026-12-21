@@ -57,7 +57,7 @@ export async function readImage(request: Request, limits: ScanLimits, deadline: 
   return (await readCover(request, limits, deadline, false)).image;
 }
 
-export async function readCover(request: Request, limits: ScanLimits, deadline: number, allowShop = true) {
+export async function readCover(request: Request, limits: ScanLimits, deadline: number, creation = true) {
   const type = request.headers.get("content-type");
   if (!type || !/^multipart\/form-data\s*;/i.test(type)) throw new ScanError("INVALID_INPUT");
   // Bound the entire stream even without Content-Length, before parsing multipart.
@@ -66,8 +66,10 @@ export async function readCover(request: Request, limits: ScanLimits, deadline: 
   try {
     const form = await new Response(new Uint8Array(body), { headers: { "Content-Type": type } }).formData();
     const file = z.file().safeParse(form.get("image")).data;
-    const shopId = allowShop ? z.uuid().safeParse(form.get("shopId")).data : undefined;
-    if (!file || Array.from(form.keys()).length !== (shopId ? 2 : 1)) throw new ScanError("INVALID_INPUT");
+    const shopId = creation ? z.uuid().safeParse(form.get("shopId")).data : undefined;
+    const capturedAt = creation ? z.iso.datetime().safeParse(form.get("capturedAt")).data : undefined;
+    if (!file || Array.from(form.keys()).length !== 1 + Number(!!shopId) + Number(!!capturedAt))
+      throw new ScanError("INVALID_INPUT");
     if (file.size > limits.bytes) throw new ScanError("TOO_LARGE");
     input = Buffer.from(await file.arrayBuffer());
     const format = signature(input);
@@ -86,7 +88,7 @@ export async function readCover(request: Request, limits: ScanLimits, deadline: 
       .timeout({ seconds: Math.ceil((deadline - Date.now()) / 1000) }).toBuffer();
     if (bytes.length > limits.bytes) throw new ScanError("TOO_LARGE");
     if (deadline <= Date.now()) throw new ScanError("TIMEOUT");
-    return { image: { mimeType: "image/jpeg" as const, bytes }, shopId };
+    return { image: { mimeType: "image/jpeg" as const, bytes }, shopId, capturedAt };
   } catch (error) {
     if (error instanceof ScanError) throw error;
     if (deadline <= Date.now()) throw new ScanError("TIMEOUT");
@@ -96,4 +98,13 @@ export async function readCover(request: Request, limits: ScanLimits, deadline: 
     body.fill(0);
     input?.fill(0);
   }
+}
+
+// Only the display timeline accepts device time. All deadlines use server time.
+export function captureTime(value: string | undefined, received: number) {
+  if (!value) return;
+  const time = Date.parse(value);
+  const tolerance = 5 * 60_000;
+  if (time >= received - 86_400_000 - tolerance && time <= received + tolerance)
+    return new Date(time);
 }

@@ -1,0 +1,131 @@
+import { useState, type FormEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { request } from "@/lib/api";
+import { choices, type ScanView } from "@/lib/scans";
+import type { Candidate } from "@/lib/metadata";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { AlbumThumbnail } from "../discovery/album-thumbnail";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+
+export function useMatches() {
+  const [query, setQuery] = useState("");
+  const searchResults = useQuery({
+    queryKey: ["album-search", query],
+    enabled: !!query,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    queryFn: ({ signal }) =>
+      request(
+        "/api/albums/search?" + new URLSearchParams({ q: query }),
+        choices,
+        { signal },
+      ),
+  });
+  return { query, setQuery, searchResults };
+}
+
+export function Matches({ scan, matches, busy, hostedLimit, submit, clearNotice }: {
+  scan: ScanView;
+  matches: ReturnType<typeof useMatches>;
+  busy: boolean;
+  hostedLimit: boolean;
+  submit: (action: "retry" | "confirm", selected?: Candidate) => void;
+  clearNotice: () => void;
+}) {
+  const { query, setQuery, searchResults } = matches;
+  const primary = "inline-flex items-center justify-center gap-2";
+  function search(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const term = String(new FormData(event.currentTarget).get("q")).trim();
+    if (!term) return;
+    clearNotice();
+    if (term === query) void searchResults.refetch();
+    else setQuery(term);
+  }
+
+  const results = searchResults.data?.candidates ?? scan?.candidates ?? [];
+  const resultArtwork = searchResults.data ? searchResults.data.candidateArtwork : scan?.candidateArtwork;
+  const showSuggestions = !query && results.length > 0;
+  const issue = scan?.coverIssue;
+
+  const searchForm = (
+    <form onSubmit={search} className="flex flex-wrap gap-2">
+      <Input
+        name="q"
+        defaultValue={query}
+        required
+        maxLength={200}
+        aria-label="Search by artist or album"
+        placeholder="Artist or album"
+        className="min-w-0 flex-auto rounded-xl bg-card p-3"
+      />
+      <Button className={primary}>Search</Button>
+    </form>
+  );
+  return (
+    <fieldset className="min-w-0 space-y-3" disabled={busy}>
+      {scan.retry && !hostedLimit && (
+        <Button
+          type="button"
+          className={primary}
+          onClick={() => submit("retry")}
+        >
+          {scan.retry === "metadata"
+            ? "Retry MusicBrainz"
+            : "Retry recognition (may incur charges)"}
+        </Button>
+      )}
+      {!showSuggestions && searchForm}
+      {query && (
+        <Button variant="link" size="auto" onClick={() => setQuery("")}>
+          {issue ? "Back to scan" : "Back to scan matches"}
+        </Button>
+      )}
+      {results.length ? (
+        <p>Choose the matching album to verify and save it.</p>
+      ) : query && searchResults.isSuccess ? (
+        <p>No matches. Try another artist or album.</p>
+      ) : !issue && !query && !scan.error ? (
+        <p>No confirmed match. Try scanning the back cover if it shows the artist, album title or tracklist. You can also search by artist or album.</p>
+      ) : null}
+      {results.map((item) => {
+        const url = resultArtwork?.[item.musicbrainzId] ?? null;
+        return (
+          <Button
+            variant="plain"
+            size="auto"
+            key={item.musicbrainzId}
+            className="flex w-full items-center gap-3 rounded-lg bg-card p-3 text-left hover:underline"
+            onClick={() => submit("confirm", item)}
+          >
+            <span className="grid size-12 shrink-0 place-items-center">
+              <AlbumThumbnail key={url} url={url} />
+            </span>
+            <span className="min-w-0 wrap-anywhere">
+              <strong>{item.title}</strong> · {item.artist}{" "}
+              {item.firstReleaseDate?.slice(0, 4)}
+            </span>
+          </Button>
+        );
+      })}
+      {showSuggestions && (
+        <Collapsible className="space-y-3">
+          <CollapsibleTrigger>
+            None of these? Search manually.
+          </CollapsibleTrigger>
+          <CollapsibleContent
+            forceMount
+            className="data-[state=closed]:hidden"
+          >
+            {searchForm}
+          </CollapsibleContent>
+        </Collapsible>
+      )}
+    </fieldset>
+  );
+}

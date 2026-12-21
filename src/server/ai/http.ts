@@ -37,7 +37,8 @@ export async function accountRoute(request: Request, action: (
   const headers = { "Cache-Control": "private, no-store", "X-Request-Id": requestId };
   try {
     const session = await getAppSession(request.headers);
-    if (!session) throw new AIError("UNAUTHORIZED");
+    const expected = request.headers.get("X-Expected-Account");
+    if (!session || (expected !== null && expected !== session.user.id)) throw new AIError("UNAUTHORIZED");
     if (request.method !== "GET" && request.headers.get("origin") !== process.env.BETTER_AUTH_URL) {
       throw new AIError("ORIGIN");
     }

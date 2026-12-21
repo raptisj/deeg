@@ -73,6 +73,7 @@ export function scanRepository(db: NodePgDatabase, owner: { id: string }) {
       deadline: number,
       choice?: ScanChoice,
       shopId?: string,
+      capturedAt?: Date,
     ) {
       const match = and(scope.scans, eq(scans.idempotencyKey, idempotencyKey));
       const insert = (connection: NodePgDatabase) => connection
@@ -80,6 +81,7 @@ export function scanRepository(db: NodePgDatabase, owner: { id: string }) {
         .values({
           userId,
           shopId,
+          capturedAt,
           idempotencyKey,
           status: "identifying",
           candidates: { revision: randomUUID(), deadline, choice },

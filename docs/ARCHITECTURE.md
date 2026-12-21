@@ -19,5 +19,6 @@
 ## Dashboard and offline behavior
 
 - PostgreSQL is the source of truth. [TanStack Query](../src/lib/queries.ts) keeps a separate in-memory cache per account. Active lists refresh on focus. Writes invalidate affected lists and related discoveries.
-- The dashboard never retries failed requests automatically or queues offline writes. Keep photos and personal keys out of query keys, mutation variables and results.
+- The dashboard never retries failed writes automatically. The only offline writes for discovery are photos saved from an already loaded Home. IndexedDB v2 preserves the single pending slot and adds a bounded collection keyed by account and submission UUID. A transaction moves a draft, checks limits and commits before acknowledgment. A foreground Web Lock serializes processing across tabs. Versioned claims persist billing choice and recovery state before upload. Restore, focus and reconnect never start a submission. Keep photos and personal keys out of query keys, mutation variables and results.
+- Completed scans use capture time when available, otherwise confirmation time. Digs group this timeline before filtering. Confirmation invalidates discovery, shop, dig and related queries.
 - The [service worker](../public/sw.js) serves the public offline page only when navigation fails to reach the network. HTTP errors pass through. Keep the worker URL stable and bump the cache version when the offline page changes.

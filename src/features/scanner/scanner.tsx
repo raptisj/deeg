@@ -4,14 +4,9 @@ import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
-import { ApiError, jsonBody, request, UnexpectedResponse } from "@/lib/api";
-import { invalidateLibrary } from "@/lib/queries";
+import { ApiError, request } from "@/lib/api";
+import { useScanCompleted } from "@/components/dashboard-queries";
 import { albumArtworkResponse } from "@/lib/discovery";
 import { AlbumThumbnail } from "../discovery/album-thumbnail";
 import Link from "next/link";
@@ -22,13 +17,15 @@ import {
   useRef,
   useState,
   type ChangeEvent,
-  type FormEvent,
 } from "react";
 import { isHostedLimit, PersonalKeyLink } from "../settings/hosted-usage";
 import { PhotoPicker, ScanOptions } from "./scan-options";
-import { choices, scanView, type ScanChoice, type ScanView } from "@/lib/scans";
+import { Matches, useMatches } from "./matches";
+import { writeScan, requestMessage, type Write } from "./submission";
+import { scanView, type ScanChoice, type ScanView } from "@/lib/scans";
 import type { Candidate } from "@/lib/metadata";
-import { clearPhoto, lifetime, restorePhoto, savePhoto, type Photo } from "./draft";
+import { SavedCovers, useSavedCovers } from "./saved-covers";
+import { isQueued, movePhoto, clearPhoto, lifetime, restorePhoto, savePhoto, type Photo } from "./draft";
 import { useActiveShop } from "../shops/active-shop";
 import { ShopControl, ShopPicker } from "../shops/picker";
 import { compress } from "./compress";
@@ -41,20 +38,9 @@ type Props = {
   limits: { edge: number; bytes: number } | null;
 };
 
-function requestMessage(error: unknown) {
-  if (error instanceof ApiError) return error.message;
-  if (error instanceof UnexpectedResponse) {
-    if (error.status === 504 || error.status === 408)
-      return "The request timed out. Try again.";
-    if (error.status >= 500)
-      return "Deeg is temporarily unavailable. Try again later.";
-    return "Deeg returned an unexpected response. Try again.";
-  }
-  if (!navigator.onLine) return "You’re offline. Reconnect and try again.";
-  return "Couldn’t reach Deeg. Check your connection or try again later.";
-}
-
 export function Scanner({ owner, sleeve, children, limits }: Props) {
+  const queue = useSavedCovers(owner);
+  const [submitted, setSubmitted] = useState(false);
   const { beginCover } = useActiveShop();
   const [coverShop, setCoverShop] = useState<Photo["shop"]>(null);
   const camera = useRef<HTMLInputElement>(null);
@@ -78,19 +64,9 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
   const [notice, setNotice] = useState("");
   const toast = useToast();
   const client = useQueryClient();
-  const [query, setQuery] = useState("");
-  const searchResults = useQuery({
-    queryKey: ["album-search", query],
-    enabled: !!query,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    queryFn: ({ signal }) =>
-      request(
-        "/api/albums/search?" + new URLSearchParams({ q: query }),
-        choices,
-        { signal },
-      ),
-  });
+  const scanCompleted = useScanCompleted();
+  const matches = useMatches();
+  const { query, setQuery, searchResults } = matches;
   const [savedUntil, setSavedUntil] = useState<number | null>(null);
   const maxBytes = limits?.bytes;
   const [photoUrl, setPreview] = useState("");
@@ -115,6 +91,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
         setPreview(URL.createObjectURL(stored.blob));
         setSavedUntil(stored.expires);
         setScan(stored.scan ?? null);
+        setSubmitted(!!stored.choice || !!stored.scan);
         setRestored(stored.choice || stored.scan ? "retry" : "new");
       }).catch(() => {
         // Storage may be disabled. Selection still works in memory.
@@ -165,15 +142,15 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", expire);
     };
-  }, [photoUrl]);
+  }, [photoUrl, setQuery]);
 
-  function releasePhoto() {
+  function releasePhoto(moved = false) {
     setRestored(null);
     const key = photo.current?.key;
     photo.current = null;
     setSavedUntil(null);
     setPreview("");
-    if (key) void clearPhoto(key);
+    if (key && !moved) void clearPhoto(key);
   }
 
   async function remember(current: Photo, initial = false) {
@@ -181,11 +158,13 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
     setCoverShop(current.shop);
     const saved = await savePhoto(current, initial);
     if (photo.current === current) setSavedUntil(saved ? current.expires : null);
+    return saved;
   }
 
   function reset() {
     controller.current?.abort();
     mutation.reset();
+    setSubmitted(false);
     releasePhoto();
     setScan(null);
     setQuery("");
@@ -219,9 +198,10 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
     const shop = beginCover();
     await run("Preparing cover…", async (signal) => {
       try {
+        const capturedAt = Date.now();
         const blob = await compress(file, limits.edge, limits.bytes);
         if (signal.aborted) return;
-        await remember({ owner, shop, blob, key: crypto.randomUUID(), expires: Date.now() + lifetime }, true);
+        await remember({ owner, shop, blob, key: crypto.randomUUID(), capturedAt, expires: capturedAt + lifetime }, true);
         if (!signal.aborted) setPreview(URL.createObjectURL(blob));
       } catch {
         if (!signal.aborted)
@@ -232,61 +212,9 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
     });
   }
 
-  type Write = {
-    action: "scan" | "confirm" | "retry";
-    selected?: Candidate;
-    choice?: ScanChoice;
-    signal: AbortSignal;
-  };
   const mutation = useMutation({
-    mutationFn: async ({ action, selected, choice, signal }: Write) => {
-      const path = action === "scan" ? "" : `/${attempt?.id}/${action}`;
-      const options: RequestInit = { method: "POST", signal };
-      if (action === "confirm") {
-        Object.assign(
-          options,
-          jsonBody({
-            musicbrainzId: selected?.musicbrainzId,
-            query: searchResults.data ? query : undefined,
-          }),
-        );
-      } else {
-        const headers = new Headers();
-        if (action === "scan" && choice) {
-          headers.set("X-Scan-Provider", choice.provider);
-          headers.set("X-Expected-Billing-Mode", choice.expectedBillingMode);
-        }
-        if (action === "scan" || attempt?.retry === "image") {
-          // Keep the file out of mutation variables.
-          if (!photo.current)
-            throw new ApiError("INVALID_IMAGE", "Select the cover again.");
-          const form = new FormData();
-          form.append("image", photo.current.blob, "cover.jpg");
-          if (action === "scan" && photo.current.shop) form.append("shopId", photo.current.shop.id);
-          options.body = form;
-          headers.set("Idempotency-Key", photo.current.key);
-        }
-        if (action === "retry" && attempt)
-          headers.set("Idempotency-Key", attempt.revision);
-        options.headers = headers;
-      }
-      // A failed operation may still return a validated, recoverable scan.
-      try {
-        return await request("/api/scans" + path, scanView, options, true);
-      } catch (error) {
-        if (signal.aborted || !(error instanceof UnexpectedResponse) ||
-            (error.status !== 408 && error.status !== 504)) throw error;
-        // A gateway can replace the response after recognition has already finished.
-        // Check the existing attempt once, without resending the photo or starting AI.
-        const target = action === "scan" ? { key: photo.current?.key } : { id: attempt?.id };
-        setProgress("Checking saved scan…");
-        const saved = await request("/api/scans/recover", scanView, {
-          method: "POST", ...jsonBody({ status: error.status, target }), signal,
-        }).catch(() => null);
-        if (!saved || saved.revision === attempt?.revision) throw error;
-        return saved;
-      }
-    },
+    mutationFn: (write: Write) => writeScan(write, owner, photo.current, attempt,
+      searchResults.data ? query : undefined, () => setProgress("Checking saved scan…")),
   });
 
   async function submit(
@@ -294,6 +222,8 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
     selected?: Candidate,
     choice?: ScanChoice,
   ) {
+    queue.pause("Paused for your individual scan.");
+    setSubmitted(true);
     setRestored(null);
     await run(
       action === "confirm" || (action === "retry" && attempt?.retry === "metadata")
@@ -307,22 +237,29 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
           return;
         }
         if (action === "scan" && current && !current.choice) {
-          await remember({ ...current, choice });
+          const saved = await remember({ ...current, choice });
           if (signal.aborted) return;
+          if (saved === false && savedUntil && await isQueued(current)) {
+            if (signal.aborted) return;
+            releasePhoto();
+            setNotice("This cover was saved for later in another tab. Choose Review to scan it.");
+            return;
+          }
         }
+        if (signal.aborted) return;
         const result =
           action === "check"
             ? await client.fetchQuery({
                 queryKey: ["scan", attempt?.id],
                 queryFn: () =>
-                  request("/api/scans/" + attempt?.id, scanView, { signal }, true),
+                  request("/api/scans/" + attempt?.id, scanView, { signal, headers: { "X-Expected-Account": owner } }, true),
               })
             : await mutation.mutateAsync({ action, selected, choice: current?.choice ?? choice, signal });
         if (signal.aborted) return;
         setScan(result);
         if (result.status === "completed") {
           toast("Scan added to History.");
-          void invalidateLibrary(client, "scans");
+          scanCompleted();
         }
         setQuery("");
         const keepPhoto =
@@ -332,15 +269,6 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
         else if (photo.current) await remember({ ...photo.current, scan: result });
       },
     );
-  }
-
-  function search(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const term = String(new FormData(event.currentTarget).get("q")).trim();
-    if (!term) return;
-    setNotice("");
-    if (term === query) void searchResults.refetch();
-    else setQuery(term);
   }
 
   const busy = !!progress || searchResults.isFetching;
@@ -359,25 +287,8 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
   }
   const waiting =
     scan?.status === "identifying" || scan?.status === "verifying";
-  const results = searchResults.data?.candidates ?? scan?.candidates ?? [];
-  const resultArtwork = searchResults.data ? searchResults.data.candidateArtwork : scan?.candidateArtwork;
-  const showSuggestions = !query && results.length > 0;
   const issue = scan?.coverIssue;
   const retake = !!issue && !query;
-  const searchForm = (
-    <form onSubmit={search} className="flex flex-wrap gap-2">
-      <Input
-        name="q"
-        defaultValue={query}
-        required
-        maxLength={200}
-        aria-label="Search by artist or album"
-        placeholder="Artist or album"
-        className="min-w-0 flex-auto rounded-xl bg-card p-3"
-      />
-      <Button className={primary}>Search</Button>
-    </form>
-  );
   const hostedLimit =
     isHostedLimit(scan?.error?.code) ||
     (mutation.error instanceof ApiError && isHostedLimit(mutation.error.code));
@@ -391,8 +302,32 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
     dateStyle: "short", timeStyle: "short",
   });
   const attribution = coverShop ? coverShop.name + " · " + coverShop.neighbourhood : "No shop";
+  async function saveLater() {
+    const current = photo.current;
+    if (!current || current.choice || current.scan || submitted) return;
+    await run("Saving cover…", async signal => {
+      const result = await movePhoto(current, !savedUntil).catch(() => "failed");
+      if (signal.aborted) return;
+      if (result !== "saved") {
+        setNotice(result === "full"
+          ? "Saved covers are full (20 covers or 25 MB). Remove a cover to make space."
+          : "Couldn’t save this cover. Keep Home open or take a photo with your phone’s camera to import later.");
+        return;
+      }
+      releasePhoto(true);
+      setNotice("");
+      toast("Saved on this device for up to 24 hours.");
+      await queue.changed();
+    });
+  }
+
+  const saveButton = !submitted && (
+    <Button variant={queue.online ? "outline" : "default"}
+      disabled={busy} onClick={saveLater}>Save for later</Button>
+  );
   const controls = (
     <div className="mt-6 max-w-lg space-y-4">
+      {!queue.online && <p role="status">You’re offline. Take photos now and scan them when you’re back online.</p>}
       {limits && !preview && (!scan || retake) && <ShopControl />}
       {!limits ? (
         <p>Cover scanning is unavailable until image limits are configured.</p>
@@ -468,11 +403,16 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
           }} />
       )}
       {preview && !scan && (
-        <ScanOptions
-          retry={!!notice}
-          busy={busy}
-          onScan={(choice) => submit("scan", undefined, choice)}
-        />
+        <div className="flex flex-wrap items-center justify-center gap-2 md:justify-start">
+          {queue.online && (
+            <ScanOptions
+              retry={submitted && !!notice}
+              busy={busy}
+              onScan={(choice) => submit("scan", undefined, choice)}
+            />
+          )}
+          {saveButton}
+        </div>
       )}
       <p role="status" aria-live="polite">
         {searchResults.isFetching
@@ -482,6 +422,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
       {preview && !busy && !expiry && (
         <p className="text-sm">
           Couldn’t save this photo on your device. Keep this page open to retry.
+          {!queue.online && " Use your phone’s camera to take a photo for gallery import later."}
         </p>
       )}
       {hostedLimit && <PersonalKeyLink />}
@@ -524,71 +465,15 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
         </div>
       )}
       {scan && !waiting && !scan.verified && issue !== "not_a_cover" && (
-        <fieldset className="min-w-0 space-y-3" disabled={busy}>
-          {scan.retry && !hostedLimit && (
-            <Button
-              type="button"
-              className={primary}
-              onClick={() => submit("retry")}
-            >
-              {scan.retry === "metadata"
-                ? "Retry MusicBrainz"
-                : "Retry recognition (may incur charges)"}
-            </Button>
-          )}
-          {!showSuggestions && searchForm}
-          {query && (
-            <Button variant="link" size="auto" onClick={() => setQuery("")}>
-              {issue ? "Back to scan" : "Back to scan matches"}
-            </Button>
-          )}
-          {results.length ? (
-            <p>Choose the matching album to verify and save it.</p>
-          ) : query && searchResults.isSuccess ? (
-            <p>No matches. Try another artist or album.</p>
-          ) : !issue && !query && !scan.error ? (
-            <p>No confirmed match. Try scanning the back cover if it shows the artist, album title or tracklist. You can also search by artist or album.</p>
-          ) : null}
-          {results.map((item) => {
-            const url = resultArtwork?.[item.musicbrainzId] ?? null;
-            return (
-              <Button
-                variant="plain"
-                size="auto"
-                key={item.musicbrainzId}
-                className="flex w-full items-center gap-3 rounded-lg bg-card p-3 text-left hover:underline"
-                onClick={() => submit("confirm", item)}
-              >
-                <span className="grid size-12 shrink-0 place-items-center">
-                  <AlbumThumbnail key={url} url={url} />
-                </span>
-                <span className="min-w-0 wrap-anywhere">
-                  <strong>{item.title}</strong> · {item.artist}{" "}
-                  {item.firstReleaseDate?.slice(0, 4)}
-                </span>
-              </Button>
-            );
-          })}
-          {showSuggestions && (
-            <Collapsible className="space-y-3">
-              <CollapsibleTrigger>
-                None of these? Search manually.
-              </CollapsibleTrigger>
-              <CollapsibleContent
-                forceMount
-                className="data-[state=closed]:hidden"
-              >
-                {searchForm}
-              </CollapsibleContent>
-            </Collapsible>
-          )}
-        </fieldset>
+        <Matches scan={scan} matches={matches} busy={busy} hostedLimit={hostedLimit}
+          submit={submit} clearNotice={() => setNotice("")} />
       )}
       {(preview || scan || busy) && (
         <Button
           variant="link"
           size="auto"
           type="button"
+          disabled={progress === "Saving cover…"}
           className="block py-2"
           onClick={reset}
         >
@@ -621,13 +506,16 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
             </div>
             <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
               {restored === "new" ? (
-                <ScanOptions busy={busy} retry={false} onScan={choice => submit("scan", undefined, choice)} />
+                <>
+                  {queue.online && <ScanOptions busy={busy} retry={false} onScan={choice => submit("scan", undefined, choice)} />}
+                  {saveButton}
+                </>
               ) : (
                 <Button onClick={() => submit(attempt?.status === "identifying" ? "check" : attempt ? "retry" : "scan")}>
                   {attempt?.status === "identifying" ? "Check scan status" : "Try again"}
                 </Button>
               )}
-              <Button variant="link" onClick={reset}>Discard</Button>
+              <Button variant="link" disabled={progress === "Saving cover…"} onClick={reset}>Discard</Button>
             </div>
           </CardContent>
         </Card>
@@ -641,6 +529,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
           {sleeve}
         </CardContent>
       </Card>
+      <SavedCovers queue={queue} busy={busy} />
     </>
   );
 }

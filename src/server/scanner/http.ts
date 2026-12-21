@@ -12,7 +12,7 @@ import { getMetadata } from "../services/metadata";
 import { scanService } from "../services/scans";
 import { view, type Attempt } from "../repositories/scans";
 import { failure, ScanError } from "./errors";
-import { readCover, readImage, readJson } from "./upload";
+import { captureTime, readCover, readImage, readJson } from "./upload";
 import { scanLimits } from "./limits";
 
 const instance = globalThis as typeof globalThis & { deegScanAttempts?: Map<string, number[]> };
@@ -51,7 +51,8 @@ export async function scanRoute(request: Request, action: "start" | "recover" | 
   const headers = { "Cache-Control": "private, no-store", "X-Request-Id": requestId };
   try {
     const session = await getAppSession(request.headers);
-    if (!session) throw new ScanError("UNAUTHORIZED");
+    const expected = request.headers.get("X-Expected-Account");
+    if (!session || (expected !== null && expected !== session.user.id)) throw new ScanError("UNAUTHORIZED");
     if (action !== "read") {
       if (request.headers.get("origin") !== process.env.BETTER_AUTH_URL) throw new ScanError("ORIGIN");
       throttle(session.user.id);
@@ -61,7 +62,7 @@ export async function scanRoute(request: Request, action: "start" | "recover" | 
     const config = readAIConfig(process.env);
     const service = scanService(db, owner, aiService(db, owner, config), getMetadata(), (group) => {
       after(async () => { await albumArtwork(db, group); });
-    }, requestId);
+    }, requestId, request.headers.get("X-Saved-Cover") === "1");
     async function withArtwork(row: Attempt) {
       const result = view(row);
       const artwork = result.status === "needs_confirmation" ? await candidateArtwork(db, result.candidates) : undefined;
@@ -93,11 +94,11 @@ export async function scanRoute(request: Request, action: "start" | "recover" | 
     if (action === "start") {
       const key = uuid(request.headers.get("Idempotency-Key"));
       stage = "upload";
-      const { image, shopId } = await readCover(request, limits, deadline);
+      const { image, shopId, capturedAt } = await readCover(request, limits, deadline);
       try {
         log("succeeded");
         stage = "processing";
-        const result = await service.start(key, image, deadline, choice.data, shopId);
+        const result = await service.start(key, image, deadline, choice.data, shopId, captureTime(capturedAt, started));
         row = result.row;
         if (result.created) status = 201;
       } finally {

@@ -1,8 +1,8 @@
 "use client";
 
 import { focusManager, QueryClientProvider } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
-import { createQueryClient } from "@/lib/queries";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createQueryClient, invalidateLibrary } from "@/lib/queries";
 
 if (typeof window !== "undefined") {
   focusManager.setEventListener((notify) => {
@@ -15,7 +15,43 @@ if (typeof window !== "undefined") {
   });
 }
 
-export function DashboardQueries({ children }: { children: ReactNode }) {
+const ScanCompleted = createContext<(() => void) | null>(null);
+
+export function useScanCompleted() {
+  const notify = useContext(ScanCompleted);
+  if (!notify) throw new Error("Missing dashboard queries");
+  return notify;
+}
+
+export function DashboardQueries({ owner, children }: { owner: string; children: ReactNode }) {
   const [client] = useState(createQueryClient);
-  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const channel = useRef<BroadcastChannel | null>(null);
+
+  // A late confirmation can change an already-open History or dig in another
+  // tab. Send only an invalidation signal, never scan details or photos.
+  useEffect(() => {
+    if (!("BroadcastChannel" in window)) return;
+    const updates = new BroadcastChannel("deeg-scans-" + owner);
+    channel.current = updates;
+    updates.onmessage = event => {
+      if (event.data !== "completed") return;
+      void invalidateLibrary(client, "scans");
+      void client.invalidateQueries({ queryKey: ["scan-options"] });
+    };
+    return () => {
+      channel.current = null;
+      updates.close();
+    };
+  }, [client, owner]);
+
+  function completed() {
+    void invalidateLibrary(client, "scans");
+    channel.current?.postMessage("completed");
+  }
+
+  return (
+    <QueryClientProvider client={client}>
+      <ScanCompleted.Provider value={completed}>{children}</ScanCompleted.Provider>
+    </QueryClientProvider>
+  );
 }

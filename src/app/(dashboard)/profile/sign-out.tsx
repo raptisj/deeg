@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { storeSelection } from "@/features/shops/session";
-import { clearPhoto } from "@/features/scanner/draft";
+import { clearScanner, hasSavedCovers } from "@/features/scanner/draft";
 import { authClient } from "@/lib/auth-client";
 
 export function SignOut() {
@@ -14,11 +14,15 @@ export function SignOut() {
   const [failed, setFailed] = useState(false);
   async function logout() {
     try {
+      if (await hasSavedCovers().catch(() => true) &&
+          !window.confirm("Signing out clears saved covers and unfinished photos on this device. Sign out?")) return;
       const result = await authClient.signOut();
       if (!result.error) {
         client.clear();
         storeSelection(null);
-        await clearPhoto();
+        await clearScanner().catch(() => {
+          window.alert("Couldn’t clear local covers. Clear site data before sharing this device.");
+        });
         if ("BroadcastChannel" in window) {
           const channel = new BroadcastChannel("deeg-sign-out");
           channel.postMessage("signed-out");

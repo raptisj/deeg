@@ -91,6 +91,11 @@ export function aiScenarios(db: NodePgDatabase, identity: () => Promise<{ id: st
       const services = [a, b, c].map((owner) => aiService(db, owner, both, () => client));
       await Promise.all(services.map((service) => service.configure(hosted)));
       const calls = await Promise.all([task(a), task(a)]);
+      // Yesterday's photos still compete for today's single hosted slot.
+      const yesterday = new Date(Date.now() - 86400000);
+      for (const call of calls) {
+        await db.update(scans).set({ capturedAt: yesterday }).where(eq(scans.id, call.scanId));
+      }
       const choice = { provider: "gemini", expectedBillingMode: "hosted" } as const;
       const results = await Promise.allSettled(calls.map((call) => services[0].execute({ ...call, choice })));
       expect(await services[0].settings()).toEqual(hosted);
@@ -105,6 +110,7 @@ export function aiScenarios(db: NodePgDatabase, identity: () => Promise<{ id: st
       expect(last.map((r) => r.status === "rejected" && r.reason.code).sort()).toEqual(["HOSTED_UNAVAILABLE", "TIMEOUT"]);
       expect(client.identifyAlbum).toHaveBeenCalledTimes(2);
       const rows = await db.select().from(aiUsage).where(eq(aiUsage.billingMode, "hosted"));
+      expect(rows.every(r => r.createdAt.toISOString().slice(0, 10) !== yesterday.toISOString().slice(0, 10))).toBe(true);
       expect(rows.map((r) => r.status).sort()).toEqual(["succeeded", "unknown"]);
       expect(rows.every((r) => r.reservedCost === "0.000005")).toBe(true);
       expect(rows.find((r) => r.status === "succeeded")).toMatchObject({

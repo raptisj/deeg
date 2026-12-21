@@ -37,3 +37,9 @@ Production registration tests mock Keychain and database access. Local integrati
 - [Grouping tests](../tests/integration/dig-scenarios.ts) exercise PostgreSQL with private accounts, gap boundaries, repeated albums, shop changes, corrections, cursors and a 10,000-scan timeline. The synthetic fixture uses the disposable integration database.
 - [Browser scenarios](../tests/e2e/discovery.spec.ts) cover Home expiry, failed reads, History view changes, detail paging, list layout, album return and shop links on desktop and mobile.
 - When changing grouping, check a visit that crosses local midnight and a same-day return to a branch. Confirm the scanner selection is independent, a new confirmation refreshes Home and browsing digs creates no AI usage.
+
+## Saved covers
+
+- [Home browser checks](../tests/e2e/saved-covers.spec.ts) compare immediate scan requests with empty, populated and paused queues. They exercise offline shop changes, interrupted uploads, failed writes, storage upgrades, tab coordination, billing changes, sign-out and metadata recovery.
+- [Timeline scenarios](../tests/integration/dig-scenarios.ts) compare reverse confirmations and tied timestamps across History, Digs, Library and shop views. [Scan scenarios](../tests/integration/scan-scenarios.ts) check that retries and confirmation keep the initial capture time.
+- On real iPhone and Android devices, check camera return, background suspension, expiry and storage pressure on an already loaded Home. Reopening or reconnecting must never submit a photo.

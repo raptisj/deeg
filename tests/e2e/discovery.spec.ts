@@ -1,3 +1,4 @@
+import { login } from "./login";
 import sharp from "sharp";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
@@ -12,21 +13,6 @@ test("personal discovery rejects anonymous requests before validation", async ({
   }
 });
 
-async function login(device: Page, address: string, password: string, origin: string, auth: ReturnType<typeof testAuth>["auth"]) {
-  // Use independent Better Auth sessions without consuming the shared server login limit.
-  await device.route("**/api/auth/sign-in/email", async (route) => {
-    const result = await auth.handler(new Request(route.request().url(), {
-      method: "POST", headers: { origin, "content-type": "application/json" }, body: route.request().postData(),
-    }));
-    await route.fulfill({ status: result.status, headers: Object.fromEntries(result.headers), body: await result.text() });
-  }, { times: 1 });
-  await device.goto("/sign-in");
-  await device.getByLabel("Email").fill(address);
-  await device.getByLabel("Password").fill(password);
-  await device.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(device).toHaveURL(/\/home$/);
-}
-
 test("navigation and filters slide the active highlight unless motion is reduced", async ({ page, baseURL }) => {
   const { pool, auth, register } = testAuth();
   const email = randomUUID() + "@example.com";
@@ -35,6 +21,7 @@ test("navigation and filters slide the active highlight unless motion is reduced
     await (await register(email, password))();
     await login(page, email, password, baseURL!, auth);
     await page.emulateMedia({ reducedMotion: "no-preference" });
+    await expect(page.getByText("Your confirmed scans will appear here.")).toBeVisible();
     // Inspect at selection time so slow test runners can't miss a short animation.
     await page.evaluate(() => {
       new MutationObserver(records => {

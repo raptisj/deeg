@@ -21,6 +21,7 @@ type PickerProps = {
 function Choices({ current, onSelect, mode }: PickerProps) {
   const list = useQuery({
     queryKey: ["shops"],
+    gcTime: 2 * 60 * 60 * 1000, // Keep previously loaded choices available during a shop visit.
     queryFn: ({ signal }) => request("/api/shops", shopList, { signal }),
   });
   const { recent, others } = groupShops(list.data);
