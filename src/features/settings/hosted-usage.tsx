@@ -28,7 +28,11 @@ export function PersonalKeyLink() {
   );
 }
 
-function useResetMinutes(resetAt: string, refresh: () => void, compact: boolean) {
+function useResetMinutes(
+  resetAt: string,
+  refresh: () => void,
+  compact: boolean,
+) {
   const [minutes, setMinutes] = useState<number>();
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
@@ -53,7 +57,6 @@ function useResetMinutes(resetAt: string, refresh: () => void, compact: boolean)
 }
 
 function ResetTime({ minutes }: { minutes?: number }) {
-
   if (minutes === 0) return <span>Refreshing today’s allowance…</span>;
   return (
     <span>
@@ -70,7 +73,12 @@ type Props = {
   canUseKey: boolean;
 };
 
-export function HostedUsage({ usage, refresh, variant = "settings", canUseKey }: Props) {
+export function HostedUsage({
+  usage,
+  refresh,
+  variant = "settings",
+  canUseKey,
+}: Props) {
   const compact = variant !== "settings";
   const preview = variant === "preview";
   const showByok = useShowByok();
@@ -87,7 +95,9 @@ export function HostedUsage({ usage, refresh, variant = "settings", canUseKey }:
     const remaining = `${left} ${left === 1 ? "scan" : "scans"} left today`;
     if (compact) {
       if (left === 0) return "You’ve reached your daily scan limit.";
-      return left > 0 && !hostedAvailable ? "Scanning is temporarily unavailable." : remaining;
+      return left > 0 && !hostedAvailable
+        ? "Scanning is temporarily unavailable."
+        : remaining;
     }
     if (left === 0) return "You’ve reached your daily hosted scan limit.";
     if (!hostedAvailable) {
@@ -99,10 +109,13 @@ export function HostedUsage({ usage, refresh, variant = "settings", canUseKey }:
   }
 
   return (
-    <div className={compact
-      ? "w-full space-y-2 text-center text-xs text-muted-foreground md:text-left"
-      : "space-y-2 border-t pt-5 text-sm"
-    }>
+    <div
+      className={
+        compact
+          ? "w-full space-y-2 text-center text-xs text-muted-foreground md:text-left"
+          : "space-y-2 border-t pt-5 text-sm"
+      }
+    >
       {!compact && (
         <>
           <div className="flex items-center justify-between gap-2 font-semibold">
@@ -118,10 +131,18 @@ export function HostedUsage({ usage, refresh, variant = "settings", canUseKey }:
           />
         </>
       )}
-      <p role="status" className={compact
-        ? blocked ? "tabular-nums" : "font-medium text-card tabular-nums text-shadow-sm"
-        : low ? "font-bold" : "font-medium"
-      }>
+      <p
+        role="status"
+        className={
+          compact
+            ? blocked
+              ? "tabular-nums"
+              : "font-medium text-card tabular-nums"
+            : low
+              ? "font-bold"
+              : "font-medium"
+        }
+      >
         {usageMessage()}
       </p>
       {(!compact || exhausted) && (

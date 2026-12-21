@@ -40,8 +40,16 @@ function Start({ branch }: { branch: Branch }) {
   );
 }
 
-function Summary({ branch, onAccent = false }: { branch: Branch; onAccent?: boolean }) {
-  const secondary = onAccent ? "font-medium text-card text-shadow-sm" : "text-muted-foreground";
+function Summary({
+  branch,
+  onAccent = false,
+}: {
+  branch: Branch;
+  onAccent?: boolean;
+}) {
+  const secondary = onAccent
+    ? "font-medium text-card"
+    : "text-muted-foreground";
   return (
     <>
       <p className={`mt-1 text-sm ${secondary}`}>
@@ -205,7 +213,9 @@ function ShopDetail({ branch }: { branch: Branch }) {
       </div>
       <ShopContacts branch={branch} />
       <div>
-        <h2 id="discoveries" className="text-xl font-bold">Your discoveries here</h2>
+        <h2 id="discoveries" className="text-xl font-bold">
+          Your discoveries here
+        </h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Your private scan history. Availability may have changed.
         </p>
@@ -265,16 +275,26 @@ export function AlbumShopSummary({ albumId }: { albumId: string }) {
   );
 }
 
-function Encounter({ scan }: { scan: { id: string; scannedAt: string; digScans: number } }) {
+function Encounter({
+  scan,
+}: {
+  scan: { id: string; scannedAt: string; digScans: number };
+}) {
   const remember = useAlbumOrigin("Album");
   const href = "/digs/" + scan.id;
   return (
     <div className="text-sm">
       <time dateTime={scan.scannedAt} className="block text-muted-foreground">
-        {new Date(scan.scannedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "medium" })}
+        {new Date(scan.scannedAt).toLocaleString(undefined, {
+          dateStyle: "medium",
+          timeStyle: "medium",
+        })}
       </time>
-      <Link href={href} onNavigate={() => remember(href)}
-        className="inline-flex items-center gap-1 py-2 font-semibold hover:underline">
+      <Link
+        href={href}
+        onNavigate={() => remember(href)}
+        className="inline-flex items-center gap-1 py-2 font-semibold hover:underline"
+      >
         View dig · {count(scan.digScans)} <ArrowUpRight size={16} aria-hidden />
       </Link>
     </div>
@@ -318,8 +338,13 @@ export function DiscoveredAt({ albumId }: { albumId: string }) {
                   ) : (
                     <span>{name}</span>
                   )}
-                  {scans.length === 1 ? <Encounter scan={latest} /> : (
-                    <time dateTime={latest.scannedAt} className="block text-sm text-muted-foreground">
+                  {scans.length === 1 ? (
+                    <Encounter scan={latest} />
+                  ) : (
+                    <time
+                      dateTime={latest.scannedAt}
+                      className="block text-sm text-muted-foreground"
+                    >
                       {date(latest.scannedAt)}
                     </time>
                   )}
