@@ -7,8 +7,23 @@ import { ownedBy } from "./ownership";
 
 // Group the entire account first. Even a single intervening visit elsewhere
 // must break a run when the caller is browsing only one branch.
-export function digStatement(owner: { id: string }, query: DigQuery) {
+export function digTimeline(owner: { id: string }) {
   const scope = ownedBy(owner);
+  return sql`
+    with boundaries as (
+      select id, shop_id, album_id, scanned_at,
+        case when shop_id is distinct from lag(shop_id) over w
+          or scanned_at - lag(scanned_at) over w >= ${inactivityMs} * interval '1 millisecond'
+          then 1 else 0 end as boundary,
+        row_number() over w as pos
+      from scans where ${scope.scans} and status = 'completed'
+      window w as (order by scanned_at, id)
+    ), timeline as (
+      select *, sum(boundary) over (order by scanned_at, id) as visit from boundaries
+    )`;
+}
+
+export function digStatement(owner: { id: string }, query: DigQuery) {
   const detail = query.view === "detail";
   const home = query.view === "home";
   const status = detail || query.view === "shop" ? query.status : undefined;
@@ -21,17 +36,7 @@ export function digStatement(owner: { id: string }, query: DigQuery) {
   // Rank matching albums across the selected branch or within the selected dig.
   // Compute counts on the whole visit even when its preview is filtered.
   return sql`
-    with boundaries as (
-      select id, shop_id, album_id, scanned_at,
-        case when shop_id is distinct from lag(shop_id) over w
-          or scanned_at - lag(scanned_at) over w >= ${inactivityMs} * interval '1 millisecond'
-          then 1 else 0 end as boundary,
-        row_number() over w as pos
-      from scans where ${scope.scans} and status = 'completed'
-      window w as (order by scanned_at, id)
-    ), timeline as (
-      select *, sum(boundary) over (order by scanned_at, id) as visit from boundaries
-    ), selected as (
+    ${digTimeline(owner)}, selected as (
       select t.*, l.status as library_status,
         ${status ? sql`l.status = ${status} and row_number() over (partition by t.album_id order by pos desc) = 1` : sql`true`} as visible
       from timeline t left join library_items l

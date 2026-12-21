@@ -14,23 +14,23 @@ const OriginContext = createContext<{
   remember: (origin: Origin) => void;
 } | null>(null);
 
-// The dashboard stays mounted between the list and the album. Direct visits
-// and new tabs have no originating list and keep the Home link.
+// Keep the full return path when an album opens a dig and vice versa.
 export function ListNavigation({ children }: { children: ReactNode }) {
-  const [origin, setOrigin] = useState<Origin | null>(null);
-  const [digOrigin, setDigOrigin] = useState<Origin | null>(null);
-  function remember(next: Origin) {
-    if (next.album.startsWith("/digs/")) setDigOrigin(next);
-    else setOrigin(next);
-  }
+  const [trail, setTrail] = useState<Origin[]>([]);
   const path = usePathname();
   const [previous, setPrevious] = useState(path);
+  const origin = trail.at(-1) ?? null;
   if (previous !== path) {
     setPrevious(path);
-    if (path !== origin?.album) setOrigin(null);
-    if (path !== digOrigin?.album && path !== origin?.album) setDigOrigin(null);
+    if (origin && path !== origin.album) {
+      const index = trail.findLastIndex(entry => entry.album === path);
+      setTrail(trail.slice(0, index + 1));
+    }
   }
-  return <OriginContext.Provider value={{ origin: path === digOrigin?.album ? digOrigin : origin, remember }}>{children}</OriginContext.Provider>;
+  function remember(next: Origin) {
+    setTrail(current => [...current, next]);
+  }
+  return <OriginContext.Provider value={{ origin, remember }}>{children}</OriginContext.Provider>;
 }
 
 export function useAlbumOrigin(shopName?: string) {

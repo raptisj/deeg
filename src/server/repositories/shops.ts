@@ -4,6 +4,7 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { libraryItems, scans, shopLinks, shops } from "../../db/schema/app";
 import { albumShops, shopList } from "../../lib/shops";
 import { AIError } from "../ai/errors";
+import { digTimeline } from "./digs";
 import { ownedBy } from "./ownership";
 
 export const shopFields = {
@@ -41,16 +42,23 @@ export function shopRepository(db: NodePgDatabase, owner: { id: string }) {
       })));
     },
     async forAlbum(albumId: string) {
+      // Count all scans in each visit before restricting the result to this album.
+      const visits = sql`(
+        ${digTimeline(owner)}
+        select id, count(*) over (partition by visit)::int as dig_scans from timeline
+      ) as visits`;
       const rows = await db.select({
-        id: scans.id, scannedAt: scans.scannedAt,
+        id: scans.id, scannedAt: scans.scannedAt, digScans: sql<number>`visits.dig_scans`,
         shop: { ...shopFields, slug: shops.slug, active: shops.active },
-      }).from(scans).leftJoin(shops, eq(scans.shopId, shops.id))
+      }).from(scans)
+        .innerJoin(visits, sql`visits.id = ${scans.id}`)
+        .leftJoin(shops, eq(scans.shopId, shops.id))
         .where(and(scope.scans, eq(scans.status, "completed"), eq(scans.albumId, albumId)))
         .orderBy(desc(scans.scannedAt), shops.id, desc(scans.id));
       const groups = Map.groupBy(rows, row => row.shop?.id);
       return albumShops.parse(Array.from(groups.values(), group => ({
         shop: group[0].shop,
-        scans: group.map(({ id, scannedAt }) => ({ id, scannedAt: scannedAt?.toISOString() })),
+        scans: group.map(({ id, scannedAt, digScans }) => ({ id, digScans, scannedAt: scannedAt?.toISOString() })),
       })));
     },
     async edit(id: string, shopId: string | null) {

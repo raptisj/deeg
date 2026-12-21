@@ -47,7 +47,8 @@
 - Open **Discover** to browse record shops. Recent shops show your last scan, confirmed scan count and number of different albums currently on your Want list. If the directory is empty, you can still scan on Home.
 - Tap **Start digging** on a row or shop page to select that branch and return to Home. Opening a shop by name leaves your selection alone.
 - **Your discoveries here** groups visits by their local start date. Tap a visit heading for the whole dig or a preview cover for an album. **All** includes repeat scans. **Want** shows each currently wanted album once under its latest scan at this branch. Tap an album to open it and use the back arrow to return to the same view.
-- On album details, **Discovered at** lists each shop and the latest scan date there. Choose **Add shop** for a scan with no shop or **Edit shop** to change or remove one. For repeat scans, expand the group and pick a scan by date and time. This updates only that scan and leaves your active session and Library status unchanged. The section disappears when you delete the last scan. These private memories do not confirm stock.
+- On album details, **Discovered at** lists each shop and the latest scan date there. Choose **View dig** to revisit the whole visit, including scans without a shop. The count beside the link includes every scan in that dig. For repeat scans, expand **encounters** to see a link for each date and time.
+- Choose **Add shop** for a scan with no shop or **Edit shop** to change or remove one. This updates only that scan and leaves your active session and Library status unchanged. The section disappears when you delete the last scan. These private memories do not confirm stock.
 
 ## History and Library
 

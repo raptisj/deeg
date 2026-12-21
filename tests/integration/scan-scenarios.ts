@@ -80,7 +80,7 @@ export function scanScenarios(db: NodePgDatabase) {
     expect(await find(b)).toMatchObject({ lastScan: null, discoveries: 0, wanted: 0 });
     expect(await directory.forAlbum(albumId)).toEqual(expect.arrayContaining([
       expect.objectContaining({ shop: expect.objectContaining({ id: a }) }),
-      { shop: null, scans: [{ id: elsewhere.id, scannedAt: expect.any(String) }] },
+      { shop: null, scans: [{ id: elsewhere.id, scannedAt: expect.any(String), digScans: 1 }] },
     ]));
     expect(await shopRepository(db, other).forAlbum(albumId)).toMatchObject([{ shop: null }]);
     await history.removeScan(first.id);

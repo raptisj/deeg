@@ -7,6 +7,7 @@ import { user } from "../../src/db/schema/auth";
 import { homeSections, inactivityMs, type DigQuery } from "../../src/lib/digs";
 import { digStatement, readDigs } from "../../src/server/repositories/digs";
 import { discoveryRepository } from "../../src/server/repositories/discovery";
+import { shopRepository } from "../../src/server/repositories/shops";
 import { metadataRepository } from "../../src/server/repositories/metadata";
 
 export function digScenarios(db: NodePgDatabase) {
@@ -102,6 +103,26 @@ export function digScenarios(db: NodePgDatabase) {
     await read({ view: "archive", limit: 20 });
     await read({ view: "detail", anchor: id, limit: 20 });
     expect((await db.execute(sql`select id from ai_usage where user_id = ${owner.id}`)).rows).toEqual([]);
+  });
+
+  test("album encounters count the full private dig before filtering to one album", async () => {
+    const { owner, album, scan, repo } = await fixture();
+    const other = await fixture();
+    const t = Date.now() - 3 * inactivityMs;
+    const first = await scan(t);
+    const second = await scan(t + inactivityMs);
+    await other.scan(t + inactivityMs + 1);
+    const [extra] = await db.insert(scans).values({
+      userId: owner.id, albumId: other.album.id, status: "completed",
+      scannedAt: new Date(t + inactivityMs + 2), idempotencyKey: randomUUID(),
+    }).returning();
+    const history = shopRepository(db, owner);
+    expect(await history.forAlbum(album.id)).toMatchObject([
+      { shop: null, scans: [{ id: second, digScans: 2 }, { id: first, digScans: 1 }] },
+    ]);
+    expect(await shopRepository(db, other.owner).forAlbum(album.id)).toEqual([]);
+    await repo.removeScan(extra.id);
+    expect((await history.forAlbum(album.id))[0].scans[0].digScans).toBe(1);
   });
 
   test("large histories return bounded previews and detail pages", async () => {

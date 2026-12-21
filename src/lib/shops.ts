@@ -27,7 +27,7 @@ export function groupShops(branches: Branch[] = []) {
 
 export const albumShops = z.array(z.strictObject({
   shop: shopLabel.extend({ slug: shopSlug, active: z.boolean() }).nullable(),
-  scans: z.array(z.strictObject({ id: z.uuid(), scannedAt: z.iso.datetime() })).min(1),
+  scans: z.array(z.strictObject({ id: z.uuid(), scannedAt: z.iso.datetime(), digScans: z.int().positive() })).min(1),
 }));
 
 export function branchLabel({ id, name, address, neighbourhood, city }: Shop): Shop {

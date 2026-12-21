@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { request } from "@/lib/api";
-import { Archive } from "../digs/previews";
+import { Archive, count } from "../digs/previews";
 import {
   albumShops,
   branchLabel,
@@ -15,7 +15,7 @@ import {
   shopList,
   type Branch,
 } from "@/lib/shops";
-import { changeView } from "../discovery/list-navigation";
+import { changeView, useAlbumOrigin } from "../discovery/list-navigation";
 import { useActiveShop } from "./active-shop";
 import { EditScanShop } from "./picker";
 import { ShopSummary } from "./shop-summary";
@@ -265,6 +265,22 @@ export function AlbumShopSummary({ albumId }: { albumId: string }) {
   );
 }
 
+function Encounter({ scan }: { scan: { id: string; scannedAt: string; digScans: number } }) {
+  const remember = useAlbumOrigin("Album");
+  const href = "/digs/" + scan.id;
+  return (
+    <div className="text-sm">
+      <time dateTime={scan.scannedAt} className="block text-muted-foreground">
+        {new Date(scan.scannedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "medium" })}
+      </time>
+      <Link href={href} onNavigate={() => remember(href)}
+        className="inline-flex items-center gap-1 py-2 font-semibold hover:underline">
+        View dig · {count(scan.digScans)} <ArrowUpRight size={16} aria-hidden />
+      </Link>
+    </div>
+  );
+}
+
 export function DiscoveredAt({ albumId }: { albumId: string }) {
   const list = useAlbumShops(albumId);
   if (list.isError)
@@ -302,12 +318,11 @@ export function DiscoveredAt({ albumId }: { albumId: string }) {
                   ) : (
                     <span>{name}</span>
                   )}
-                  <time
-                    dateTime={latest.scannedAt}
-                    className="block text-sm text-muted-foreground"
-                  >
-                    {date(latest.scannedAt)}
-                  </time>
+                  {scans.length === 1 ? <Encounter scan={latest} /> : (
+                    <time dateTime={latest.scannedAt} className="block text-sm text-muted-foreground">
+                      {date(latest.scannedAt)}
+                    </time>
+                  )}
                 </div>
                 {scans.length === 1 && (
                   <EditScanShop id={latest.id} shop={shop} label={label} />
@@ -316,7 +331,7 @@ export function DiscoveredAt({ albumId }: { albumId: string }) {
               {scans.length > 1 && (
                 <details className="mt-1">
                   <summary className="cursor-pointer py-2 text-sm font-semibold">
-                    {label} · {scans.length} scans
+                    {scans.length} encounters
                   </summary>
                   <ul className="divide-y">
                     {scans.map((scan) => (
@@ -324,12 +339,7 @@ export function DiscoveredAt({ albumId }: { albumId: string }) {
                         key={scan.id}
                         className="flex items-center justify-between gap-2 py-2"
                       >
-                        <time dateTime={scan.scannedAt} className="text-sm">
-                          {new Date(scan.scannedAt).toLocaleString(undefined, {
-                            dateStyle: "medium",
-                            timeStyle: "medium",
-                          })}
-                        </time>
+                        <Encounter scan={scan} />
                         <EditScanShop id={scan.id} shop={shop} label={label} />
                       </li>
                     ))}
