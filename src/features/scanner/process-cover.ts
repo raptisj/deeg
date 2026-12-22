@@ -38,7 +38,7 @@ export async function processCover(
   signal: AbortSignal, stopped: () => boolean,
 ) {
   const { owner, scan } = item;
-  const headers = { "X-Expected-Account": owner };
+  const headers = { "X-Expected-Account": owner, "X-Saved-Cover": "1" };
   const check = !!scan && (needsCheck(item) || operation.action === "check");
   const upload = !scan || (!check && operation.action === "retry" && scan.retry === "image");
   const confirmed = item.choice ?? choice;
@@ -79,7 +79,7 @@ export async function processCover(
   }
   const completed = result.status === "completed";
   await updateCover(claimed, completed ? null : {
-    scan: result, interrupted: false,
+    scan: { ...result, suggestion: result.suggestion ?? scan?.suggestion }, interrupted: false,
     blob: result.status === "identifying" || result.retry === "image" ? claimed.blob : undefined,
   });
   return { completed, pause: pauseReason(result) };

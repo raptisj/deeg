@@ -529,6 +529,25 @@ export function scanScenarios(db: NodePgDatabase) {
     expect(lookup).toHaveBeenCalledTimes(1);
   });
 
+  test("saved no-match results retain an unverified suggestion and retry the same revision once", async () => {
+    const { owner, execute, metadata, search } = await setup();
+    const saved = scanService(db, owner, { execute }, metadata, undefined, randomUUID(), true);
+    search.mockResolvedValueOnce([]);
+    const { row } = await saved.start(randomUUID(), image(), deadline(), {
+      provider: "gemini", expectedBillingMode: "hosted",
+    });
+    expect(view(await saved.read(row.id), true)).toMatchObject({
+      suggestion: { artist: hint.artist, title: hint.title },
+      verified: null, candidates: [], retry: "image",
+    });
+    expect(view(row).retry).toBeNull();
+    await expect(saved.retry(row.id, row.revision, deadline())).rejects.toMatchObject({ code: "INVALID_IMAGE" });
+    const done = await saved.retry(row.id, row.revision, deadline(), image());
+    expect(done.status).toBe("completed");
+    expect(await saved.retry(row.id, row.revision, deadline(), image())).toEqual(done);
+    expect(execute).toHaveBeenCalledTimes(2);
+  });
+
   test("a non-cover cannot be confirmed even with a manual query", async () => {
     const { service, execute, match, search, lookup } = await setup();
     execute.mockResolvedValueOnce({

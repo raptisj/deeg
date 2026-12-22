@@ -219,7 +219,15 @@ function Resolve({ item, queue, blocked, choice, capacity }: {
   const mismatch = scan.retry === "image" && !sameChoice(choice, item.choice);
   return (
     <div className="space-y-3">
-      <p>{scan.error?.message ?? "Check this match or search manually."}</p>
+      {scan.suggestion && (
+        <p className="wrap-anywhere">
+          <span className="block text-sm text-muted-foreground">Possible match</span>
+          <strong>{scan.suggestion.title}</strong> · {scan.suggestion.artist}
+        </p>
+      )}
+      {scan.error ? <p>{scan.error.message}</p> : scan.retry === "image" ? (
+        <p>Retry this cover or search by artist or album.</p>
+      ) : <p>Check this match or search manually.</p>}
       {mismatch && <p>Restore the original provider and billing mode to retry.</p>}
       {matches.searchResults.isError && <p role="alert">{requestMessage(matches.searchResults.error)}</p>}
       <Matches matches={matches} scan={scan} busy={blocked || matches.searchResults.isFetching}
@@ -252,13 +260,7 @@ function Review({ queue, expanded, busy }: { queue: Queue; expanded: boolean; bu
   return (
     <div className="space-y-3">
       {options.isError && <Button variant="link" onClick={() => options.refetch()}>Refresh scan settings</Button>}
-      {choice ? (
-        <p className="text-sm">
-          {choice.provider === "openai" ? "OpenAI" : "Gemini"} ·{" "}
-          {choice.expectedBillingMode === "byok" ? "Your key" : "Hosted · " + capacity + " scans available"}.
-          {" "}Scans may incur charges. Saving uses no allowance.
-        </p>
-      ) : <p>Check your provider and billing method in Settings before scanning.</p>}
+      {options.isSuccess && !choice && <p>Check your provider and billing method in Settings before scanning.</p>}
       {resume && !queue.running && <p>{count(selected.length)} left in this batch.</p>}
       {mismatch && <p role="alert">Provider or billing changed. Restore the previous settings or choose a new selection.</p>}
       {over && <p role="status">Choose up to {capacity} new covers. The rest stay here until expiry.</p>}
@@ -276,7 +278,6 @@ function Review({ queue, expanded, busy }: { queue: Queue; expanded: boolean; bu
                 <strong>{item.shop ? item.shop.name + " · " + item.shop.neighbourhood : "No shop"}</strong>
                 <p>{new Date(item.capturedAt).toLocaleString()}</p>
                 <p>Expires {new Date(item.expires).toLocaleString()}</p>
-                {item.choice && <p>{item.choice.provider} · {item.choice.expectedBillingMode === "byok" ? "Your key" : "Hosted"}</p>}
               </div>
               <Button variant="link" size="sm" disabled={queue.running} onClick={() => queue.edit(item, null)}>Remove</Button>
             </div>

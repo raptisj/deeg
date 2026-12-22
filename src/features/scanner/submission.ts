@@ -63,10 +63,12 @@ export async function writeScan(
       headers.set("Idempotency-Key", attempt.revision);
     options.headers = headers;
   }
-  const account = { "X-Expected-Account": owner };
+  const account = {
+    "X-Expected-Account": owner,
+    ...(photo && "version" in photo ? { "X-Saved-Cover": "1" } : {}),
+  };
   const headers = new Headers(options.headers);
-  headers.set("X-Expected-Account", owner);
-  if (photo && "version" in photo) headers.set("X-Saved-Cover", "1");
+  new Headers(account).forEach((value, key) => headers.set(key, value));
   options.headers = headers;
   // A failed operation may still return a validated, recoverable scan.
   try {

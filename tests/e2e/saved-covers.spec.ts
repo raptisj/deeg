@@ -36,6 +36,17 @@ test("saved covers stay local across reconnect and reload, separate from immedia
     id: randomUUID(), revision: randomUUID(), candidates: [], retry: null, error: null,
     albumId: null, verified: null, status: "needs_confirmation",
   };
+  const unmatched = { ...attempt, retry: "image",
+    suggestion: { artist: "Example", title: "Record" } };
+  let retries = 0;
+  await page.route("**/api/scans/*/retry", route => {
+    const req = route.request();
+    expect(req.headers()["idempotency-key"]).toBe(attempt.revision);
+    expect(req.headers()["x-saved-cover"]).toBe("1");
+    expect(req.postDataBuffer()?.includes('name="image"')).toBe(true);
+    retries++;
+    return route.fulfill({ json: { ...unmatched, revision: randomUUID() } });
+  });
   await page.route("**/api/scans", async route => {
     const req = route.request();
     keys.push(req.headers()["idempotency-key"]);
@@ -44,7 +55,7 @@ test("saved covers stay local across reconnect and reload, separate from immedia
     expect(req.postDataBuffer()?.includes('name="capturedAt"')).toBe(true);
     if (keys.length === 2) return route.abort("connectionreset");
     return route.fulfill({ json: keys.length === 4
-      ? { ...attempt, id: randomUUID(), status: "completed", albumId: randomUUID() } : attempt });
+      ? { ...attempt, id: randomUUID(), status: "completed", albumId: randomUUID() } : keys.length === 3 ? unmatched : attempt });
   });
   await page.goto("/home");
   const button = (name: string) => page.getByRole("button", { name, exact: true });
@@ -89,9 +100,18 @@ test("saved covers stay local across reconnect and reload, separate from immedia
   expect(new Set(keys).size).toBe(3);
   await page.reload();
   await button("Review").click();
-  await expect(page.getByText(/Check this match/)).toBeVisible();
-  await expect(page.getByAltText("Cover thumbnail")).toHaveCount(0);
-  await expect(page.getByLabel("Search by artist or album")).toBeVisible();
+  const review = page.getByRole("region", { name: "Saved covers" });
+  await expect(review).not.toContainText(/openai|gemini|hosted|scans available|scans may incur charges|saving uses no allowance/i);
+  await expect(review).toContainText("Record · Example");
+  await expect(review.getByAltText("Cover thumbnail")).toBeVisible();
+  const field = review.getByLabel("Search by artist or album");
+  await expect(field).toHaveValue("Example Record");
+  await expect(field).toHaveCSS("border-top-width", "1px");
+  await field.fill("Record");
+  expect(retries).toBe(0);
+  await review.getByRole("button", { name: /Retry recognition/ }).click();
+  await expect(review.getByRole("button", { name: /Retry recognition/ })).toBeEnabled();
+  await expect.poll(() => retries).toBe(1);
   expect(keys).toHaveLength(4);
   const other = await context.newPage();
   await other.goto("/home");
@@ -261,7 +281,8 @@ test("saved scans recheck billing before upload and reuse server metadata after 
   });
   await page.getByRole("button", { name: "Save for later" }).click();
   await page.getByRole("button", { name: "Review" }).click();
-  await expect(page.getByText(/OpenAI · Your key/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Scan all 1 cover" })).toBeEnabled();
+  await expect(page.getByRole("region", { name: "Saved covers" })).not.toContainText(/Using your API key|Saving uses no allowance/);
   billingMode = "hosted";
   await page.getByRole("button", { name: "Scan all 1 cover" }).click();
   await expect(page.getByText(/Check Settings before resuming/)).toBeVisible();
@@ -277,7 +298,7 @@ test("saved scans recheck billing before upload and reuse server metadata after 
   await page.getByRole("button", { name: "Retry MusicBrainz" }).click();
   await expect(page.getByText(/1 identified/)).toBeVisible();
   expect(uploads).toBe(1);
-  expect(retries).toBe(1);
+  await expect.poll(() => retries).toBe(1);
 });
 
 async function immediateFixture(page: Page) {

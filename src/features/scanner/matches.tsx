@@ -57,12 +57,14 @@ export function Matches({ scan, matches, busy, hostedLimit, submit, clearNotice 
     <form onSubmit={search} className="flex flex-wrap gap-2">
       <Input
         name="q"
-        defaultValue={query}
+        defaultValue={query || (scan.suggestion
+          ? [scan.suggestion.artist, scan.suggestion.title].join(" ").slice(0, 200)
+          : "")}
         required
         maxLength={200}
         aria-label="Search by artist or album"
         placeholder="Artist or album"
-        className="min-w-0 flex-auto rounded-xl bg-card p-3"
+        className="min-w-0 flex-auto rounded-xl border border-muted-foreground bg-card p-3"
       />
       <Button className={primary}>Search</Button>
     </form>
@@ -90,7 +92,7 @@ export function Matches({ scan, matches, busy, hostedLimit, submit, clearNotice 
         <p>Choose the matching album to verify and save it.</p>
       ) : query && searchResults.isSuccess ? (
         <p>No matches. Try another artist or album.</p>
-      ) : !issue && !query && !scan.error ? (
+      ) : !issue && !query && !scan.error && !scan.retry ? (
         <p>No confirmed match. Try scanning the back cover if it shows the artist, album title or tracklist. You can also search by artist or album.</p>
       ) : null}
       {results.map((item) => {

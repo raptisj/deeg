@@ -8,7 +8,7 @@ import { identification } from "../ai/contracts";
 import { candidate, type Candidate } from "../metadata/contracts";
 import { confirmInput, type ScanChoice } from "../../lib/scans";
 import { failure, ScanError } from "../scanner/errors";
-import { scanRepository, type Attempt } from "../repositories/scans";
+import { canRetrySavedImage, scanRepository, type Attempt } from "../repositories/scans";
 import type { aiService } from "./ai";
 import type { getMetadata } from "./metadata";
 
@@ -160,7 +160,7 @@ export function scanService(
       });
       return verify(next, deadline);
     }
-    const pending = await repo.move(row, "needs_confirmation", { matches });
+    const pending = await repo.move(row, "needs_confirmation", { matches, hints: row.hints });
     track(owner.id, "Scan needs confirmation", {
       reason: matches.length ? "ambiguous" : "no_match",
     });
@@ -293,8 +293,9 @@ export function scanService(
     ) {
       const row = await recover(await repo.read(id));
       if (row.revision !== revision) return row;
-      if (row.status !== "failed") throw new ScanError("CONFLICT");
-      if (row.selected || row.hints.length) {
+      const rescan = requireDefault && canRetrySavedImage(row);
+      if (row.status !== "failed" && !rescan) throw new ScanError("CONFLICT");
+      if (!rescan && (row.selected || row.hints.length)) {
         if (image) throw new ScanError("INVALID_INPUT");
         const next = await repo.move(row, "verifying", {
           selected: row.selected,

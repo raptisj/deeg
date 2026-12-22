@@ -19,6 +19,10 @@ export const problem = z.object({
 export const scanView = z.object({
   id: scanId,
   coverIssue: coverIssue.optional(),
+  suggestion: z.object({
+    artist: z.string().min(1).max(200),
+    title: z.string().min(1).max(200),
+  }).optional(),
   recognitionProvider: provider.optional(),
   revision: z.uuid(),
   status: z.enum(["identifying", "verifying", "needs_confirmation", "failed", "completed"]),

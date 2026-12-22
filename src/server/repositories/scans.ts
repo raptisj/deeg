@@ -45,13 +45,18 @@ function unpack(row: Row) {
 }
 export type Attempt = ReturnType<typeof unpack>;
 
+export function canRetrySavedImage(row: Attempt) {
+  return row.status === "needs_confirmation" && !row.matches.length &&
+    row.coverIssue !== "not_a_cover" && !!row.choice;
+}
+
 function retryStep(row: Attempt) {
   if (row.status !== "failed") return null;
   if (row.selected || row.hints.length) return "metadata";
   return "image";
 }
 
-export function view(row: Attempt) {
+export function view(row: Attempt, saved = false) {
   return scanView.parse({
     id: row.id,
     status: row.status,
@@ -62,7 +67,8 @@ export function view(row: Attempt) {
     candidates: row.matches,
     verified: row.albumId ? row.selected : null,
     error: row.failure?.error ?? null,
-    retry: retryStep(row),
+    suggestion: saved ? row.hints[0] : undefined,
+    retry: saved && canRetrySavedImage(row) ? "image" : retryStep(row),
   });
 }
 

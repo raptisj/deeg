@@ -60,11 +60,12 @@ export async function scanRoute(request: Request, action: "start" | "recover" | 
     const owner = session.user;
     const db = getDb();
     const config = readAIConfig(process.env);
+    const savedCover = request.headers.get("X-Saved-Cover") === "1";
     const service = scanService(db, owner, aiService(db, owner, config), getMetadata(), (group) => {
       after(async () => { await albumArtwork(db, group); });
-    }, requestId, request.headers.get("X-Saved-Cover") === "1");
+    }, requestId, savedCover);
     async function withArtwork(row: Attempt) {
-      const result = view(row);
+      const result = view(row, savedCover);
       const artwork = result.status === "needs_confirmation" ? await candidateArtwork(db, result.candidates) : undefined;
       return { ...result, candidateArtwork: artwork };
     }
