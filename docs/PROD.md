@@ -7,6 +7,7 @@ Record the commit, owner, date, decision and sanitized evidence for each check. 
 ## Before launch
 
 - [ ] Agree on budget, support contacts, incident response, downtime and data loss limits. Isolate staging from production. Disable automatic deployment from main before a manually approved release.
+- [ ] Publish and test a private email address for support and privacy requests on /contact. Finalise /privacy and /terms with the actual providers, transfer safeguards, legal bases, retention periods and effective dates before replacing the draft notices.
 - [ ] Review [metadata and artwork rights](METADATA.md), provider terms, privacy notices, billing disclosures and [source distribution obligations](../LICENSE).
 - [ ] Approve retention rules and test export, account deletion and recovery after erasure. **Open issue** — usage records currently block account deletion.
 - [ ] Verify [production settings](deployment.md) and [security controls](SECURITY.md), including email verification, HTTPS, account isolation and private logging. Keep one app process until rate limits and request coordination work across instances.

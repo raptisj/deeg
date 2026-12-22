@@ -1,3 +1,4 @@
+import { Footer } from "./footer";
 import { InstallButton } from "@/components/install-button";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, Disc3 } from "lucide-react";
@@ -86,12 +87,7 @@ export default async function Home() {
           ))}
         </ol>
       </main>
-      <footer className="flex items-center justify-between py-7 text-sm text-muted-foreground">
-        <span className="text-xl font-black tracking-tighter">deeg</span>
-        {/* <a className="flex items-center gap-1 py-3 hover:underline" href="https://github.com/raptisj/deeg">
-          GitHub <ArrowUpRight aria-hidden size={16} />
-        </a> */}
-      </footer>
+      <Footer />
     </div>
   );
 }

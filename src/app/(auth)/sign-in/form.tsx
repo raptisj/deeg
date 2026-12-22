@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -261,6 +262,14 @@ export function AuthForm({
               )}
             </div>
           </>
+        )}
+        {(mode === "login" || mode === "register") && (
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            By continuing, you agree to the{" "}
+            <Link className="underline underline-offset-4" href="/terms">Terms of Use</Link>{" "}
+            and acknowledge the{" "}
+            <Link className="underline underline-offset-4" href="/privacy">Privacy Policy</Link>.
+          </p>
         )}
       </CardContent>
     </Card>

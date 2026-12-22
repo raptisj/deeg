@@ -17,6 +17,27 @@ function hasDraft(page: Page) {
   }));
 }
 
+const information = [
+  ["About", "About deeg", "/about"],
+  ["Contact", "Contact & support", "/contact"],
+  ["Privacy", "Privacy Policy", "/privacy"],
+  ["Terms", "Terms of Use", "/terms"],
+];
+
+test("visitors can read every information page without signing in", async ({ page }) => {
+  await page.goto("/");
+  const footer = page.getByRole("contentinfo");
+  await expect(footer.getByRole("link", { name: "GitHub" })).toHaveAttribute("href", "https://github.com/raptisj/deeg");
+  for (const [label, title, path] of information) {
+    await footer.getByRole("link", { name: label, exact: true }).click();
+    await expect(page).toHaveURL(path);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.getByRole("banner").getByRole("link", { name: "deeg" }).click();
+    await expect(page).toHaveURL("/");
+  }
+});
+
 test("visitors can discover deeg and reach sign-in", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(
@@ -111,10 +132,18 @@ test("anonymous users cannot access any dashboard page", async ({ page }) => {
   await expect(
     page.getByRole("button", { name: "Continue with Google" }),
   ).toBeVisible();
+  const terms = page.getByRole("link", { name: "Terms of Use" });
+  const privacy = page.getByRole("link", { name: "Privacy Policy" });
+  await expect(terms).toHaveAttribute("href", "/terms");
+  await expect(privacy).toHaveAttribute("href", "/privacy");
   await page.getByText("Create account").click();
   await expect(page.getByLabel("Name")).toBeVisible();
+  await expect(terms).toBeVisible();
+  await expect(privacy).toBeVisible();
   await page.getByText("Back to sign in").click();
   await page.getByText("Forgot password?").click();
+  await expect(terms).toHaveCount(0);
+  await expect(privacy).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Send reset link" }),
   ).toBeVisible();
@@ -875,6 +904,10 @@ test.describe("verified account", () => {
         await expect(account.getByRole("link", { name: "History" })).toHaveCount(0);
         await expect(history).toHaveAccessibleDescription("View the albums you’ve scanned.");
         const profileLinks = page.locator('[data-slot="card"]').filter({ has: history });
+        const help = page.getByRole("navigation", { name: "Help & information" });
+        for (const [, title, path] of information) {
+          await expect(help.getByRole("link", { name: title })).toHaveAttribute("href", path);
+        }
         await expect(profileLinks.getByRole("link")).toHaveCount(2);
         await expect(profileLinks.getByRole("link").nth(0)).toHaveAccessibleName("History");
         await expect(profileLinks.getByRole("link").nth(1)).toHaveAccessibleName("Settings");

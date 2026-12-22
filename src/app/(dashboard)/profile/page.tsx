@@ -1,6 +1,7 @@
 import { ChevronRight, History, Settings } from "lucide-react";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
+import { infoPages } from "@/lib/info-pages";
 import { AccountCard } from "./account-card";
 
 export const metadata = { title: "Profile" };
@@ -35,6 +36,21 @@ export default function Profile() {
           </Link>
         ))}
       </Card>
+      <nav aria-labelledby="help-title" className="mt-8">
+        <h2 id="help-title" className="mb-3 text-lg font-bold">Help &amp; information</h2>
+        <Card className="gap-0 divide-y py-0">
+          {infoPages.map(({ href, title }) => (
+            <Link
+              key={href}
+              href={href}
+              className="flex items-center justify-between px-6 py-4 font-semibold first:rounded-t-2xl last:rounded-b-2xl hover:bg-accent/10 focus-visible:outline-offset-[-4px]"
+            >
+              {title}
+              <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
+            </Link>
+          ))}
+        </Card>
+      </nav>
     </>
   );
 }
