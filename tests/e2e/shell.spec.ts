@@ -730,6 +730,7 @@ test.describe("verified account", () => {
           ...result,
           status: "completed",
           verified: item,
+          feedback: { kind: "have" },
           albumId,
           error: null,
           retry: null,
@@ -743,6 +744,7 @@ test.describe("verified account", () => {
     await manualMatch.click();
     const savedScan = page.getByRole("status").filter({ hasText: "Scan saved" });
     await expect(savedScan.getByText("Scan saved")).toBeVisible();
+    await expect(savedScan.getByText("You already have this album")).toBeVisible();
     const thumbnail = savedScan.locator("img");
     await expect(thumbnail).toHaveAttribute("src", coverUrl);
     await expect(thumbnail).toHaveJSProperty("naturalWidth", 50);
@@ -766,6 +768,7 @@ test.describe("verified account", () => {
           ...result,
           status: "completed",
           verified: item,
+          feedback: { kind: "want" },
           albumId: randomUUID(),
           error: null,
           retry: null,
@@ -785,6 +788,7 @@ test.describe("verified account", () => {
       ),
     ).toHaveCount(0);
     await page.getByRole("button", { name: "Scan cover" }).click();
+    await expect(savedScan.getByText("On your wantlist")).toBeVisible();
     await expect(savedScan.locator("svg.lucide-disc-3")).toBeVisible();
     await expect(savedScan.locator("img")).toHaveCount(0);
     await page.getByRole("button", { name: "Scan another cover" }).click();

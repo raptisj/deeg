@@ -5,7 +5,7 @@ import { expect, test } from "vitest";
 import { scans, shops } from "../../src/db/schema/app";
 import { user } from "../../src/db/schema/auth";
 import { homeSections, inactivityMs, type DigQuery } from "../../src/lib/digs";
-import { digStatement, readDigs } from "../../src/server/repositories/digs";
+import { digStatement, readDigs, readScanFeedback } from "../../src/server/repositories/digs";
 import { discoveryRepository } from "../../src/server/repositories/discovery";
 import { shopRepository } from "../../src/server/repositories/shops";
 import { metadataRepository } from "../../src/server/repositories/metadata";
@@ -26,6 +26,37 @@ export function digScenarios(db: NodePgDatabase) {
     return { owner, album, scan, repo: discoveryRepository(db, owner),
       read: (query: DigQuery) => readDigs(db, owner, query) };
   }
+
+  test("scan feedback is private, follows capture order and prioritizes Library status", async () => {
+    const { owner, album, scan, repo } = await fixture();
+    const other = await fixture();
+    const feedback = (id: string) => readScanFeedback(db, owner, id);
+    const now = Date.now();
+    const branch = randomUUID();
+    await db.insert(shops).values({ id: branch, slug: branch, name: "Vinyl Room",
+      address: "Road", city: "City", neighbourhood: "North", country: "GR" });
+    const recent = await scan(now, branch);
+    const earlier = new Date(now - 60000);
+    const first = await scan(now + 1, branch, earlier);
+    expect(await feedback(first)).toBeUndefined();
+    expect(await feedback(recent)).toEqual({ kind: "sameDig", scannedAt: earlier.toISOString() });
+    const away = await scan(now + 2);
+    expect(await feedback(away)).toEqual({
+      kind: "previousDig", shop: "Vinyl Room", scannedAt: new Date(now).toISOString(),
+    });
+    const later = await scan(now + 2 + inactivityMs);
+    expect(await feedback(later)).toEqual({
+      kind: "previousDig", shop: null, scannedAt: new Date(now + 2).toISOString(),
+    });
+    const { row } = await repo.save(album.id);
+    expect(await feedback(recent)).toEqual({ kind: "want" });
+    await repo.updateStatus(row.id, "have");
+    expect(await feedback(later)).toEqual({ kind: "have" });
+    expect(await readScanFeedback(db, other.owner, later)).toBeUndefined();
+    const foreign = await other.scan(now + 3 + inactivityMs);
+    await db.update(scans).set({ albumId: album.id }).where(eq(scans.id, foreign));
+    expect(await readScanFeedback(db, other.owner, foreign)).toBeUndefined();
+  });
 
   test("reverse confirmations use capture order for Home, History, shop recency and dig splits", async () => {
     const { owner, scan, read, repo } = await fixture();

@@ -2,6 +2,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { digPage, inactivityMs, type DigQuery } from "../../lib/digs";
+import { scanFeedback } from "../../lib/scans";
 import { AIError } from "../ai/errors";
 import { ownedBy } from "./ownership";
 
@@ -24,6 +25,31 @@ export function digTimeline(owner: { id: string }) {
     ), timeline as (
       select *, sum(boundary) over (order by scanned_at, id) as visit from boundaries
     )`;
+}
+
+export async function readScanFeedback(db: NodePgDatabase, owner: { id: string }, scanId: string) {
+  // Compare positions after grouping every album, including intervening shop changes.
+  const { rows: [row] } = await db.execute<{
+    status: string | null; same_dig: boolean | null; scanned_at: Date | null; shop: string | null;
+  }>(sql`
+    ${digTimeline(owner)}
+    select l.status, previous.visit = anchor.visit as same_dig, previous.scanned_at, b.name as shop
+    from timeline anchor
+    left join library_items l on l.user_id = ${owner.id} and l.album_id = anchor.album_id
+    left join lateral (
+      select visit, scanned_at, shop_id from timeline
+      where album_id = anchor.album_id and pos < anchor.pos
+      order by pos desc limit 1
+    ) previous on true
+    left join shops b on b.id = previous.shop_id
+    where anchor.id = ${scanId}
+  `);
+  if (row?.status) return scanFeedback.parse({ kind: row.status });
+  if (!row?.scanned_at) return undefined;
+  const scannedAt = new Date(row.scanned_at).toISOString();
+  return scanFeedback.parse(row.same_dig
+    ? { kind: "sameDig", scannedAt }
+    : { kind: "previousDig", scannedAt, shop: row.shop });
 }
 
 export function digStatement(owner: { id: string }, query: DigQuery) {

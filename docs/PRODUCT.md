@@ -27,8 +27,8 @@ Open **About**, **Contact**, **Privacy** or **Terms** from the landing page foot
 - If the photo appears unrelated to an album, take another photo or choose a different image. If the cover is unclear or unrecognized, you can also search manually.
 - If MusicBrainz is temporarily unavailable after recognition, Deeg retries automatically. If the lookup still fails, choose **Retry MusicBrainz** to use the saved suggestions without scanning again.
 - If the server response times out, Deeg checks for a saved scan. Choose **Check scan status** if it is still running.
-- The saved scan shows a small album cover when artwork is enabled and available, or a record icon otherwise. Open the matched album or keep scanning.
-- **Current dig** shows your latest visit, its start time and scan count. Scroll through the latest 20 covers, tap one for the album or tap the heading for the whole dig. The shop above the scanner applies to your next cover and can differ from the current dig.
+- The saved scan shows a small album cover when artwork is enabled and available, or a record icon otherwise. If you marked the album **Have** or **Want**, the result says **You already have this album** or **On your wantlist**. Otherwise, a repeat shows when you scanned it earlier in this dig or the date and shop (if known) of the last scan in a previous dig. Open the matched album or keep scanning.
+- **Current dig** shows your latest visit, its start time and scan count. Scroll through the latest 20 covers with **Want** and **Have** badges, tap one for the album or tap the heading for the whole dig. The shop above the scanner applies to your next cover and can differ from the current dig.
 - **Recent scans** shows up to three scans outside the current dig. **View history** opens Scans. **Recent digs** shows up to three completed visits. Tap a cover mosaic to open the visit or **All** for the Digs archive.
 
 ## Digs

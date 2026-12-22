@@ -714,12 +714,13 @@ test("digs preserve visits, layout, loaded records and origins on mobile and des
     await pool.query(`insert into scans (user_id,album_id,status,scanned_at,idempotency_key,shop_id)
       select id,$1,'completed',now()-n*interval '1 minute',gen_random_uuid(),$2
       from "user", generate_series(0,21) n where email=$3`, [album, branch, email]);
-    await login(page, email, password, baseURL!, auth);
     await pool.query(`insert into library_items (user_id,album_id,status)
       select id,$1,'have' from "user" where email=$2`, [album, email]);
+    await login(page, email, password, baseURL!, auth);
     const current = page.getByRole("region", { name: "Current dig" });
     const recent = page.getByRole("region", { name: "Recent digs" });
     await expect(current).toContainText("22 scans");
+    await expect(current.getByText("Have", { exact: true })).toHaveCount(20);
     await expect(recent).toHaveCount(0);
     await current.getByText("Current dig").click();
     await expect(page.getByText("22 scans · 1 album · 0 Want · 1 Have")).toBeVisible();

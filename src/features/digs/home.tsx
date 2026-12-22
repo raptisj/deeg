@@ -7,6 +7,7 @@ import { AlbumThumbnail } from "../discovery/album-thumbnail";
 import { formatLibraryTime, useLibraryClock } from "../discovery/library-time";
 import { useAlbumOrigin } from "../discovery/list-navigation";
 import { count, day, More, time } from "./previews";
+import { LibraryBadge } from "./library-badge";
 import { useDigs } from "./use-digs";
 
 const heading = "mt-9 mb-4 flex items-center justify-between gap-3";
@@ -37,7 +38,10 @@ export function HomeDigs() {
             {current.items.map(item => (
               <Link key={item.id} className="w-28 shrink-0 hover:underline"
                 href={"/albums/" + item.albumId} onNavigate={() => remember("/albums/" + item.albumId)}>
-                <AlbumThumbnail key={item.artworkUrl} url={item.artworkUrl} />
+                <div className="flex h-12 items-center justify-between">
+                  <AlbumThumbnail key={item.artworkUrl} url={item.artworkUrl} />
+                  {item.status && <LibraryBadge status={item.status} compact />}
+                </div>
                 <strong className="mt-2 block truncate text-sm">{item.title}</strong>
                 <span className="block truncate text-xs">{item.artist}</span>
                 <time dateTime={item.timestamp} className="text-xs text-muted-foreground">

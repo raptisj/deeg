@@ -10,6 +10,7 @@ import { readAIConfig } from "../ai/config";
 import { aiService } from "../services/ai";
 import { getMetadata } from "../services/metadata";
 import { scanService } from "../services/scans";
+import { readScanFeedback } from "../repositories/digs";
 import { view, type Attempt } from "../repositories/scans";
 import { failure, ScanError } from "./errors";
 import { captureTime, readCover, readImage, readJson } from "./upload";
@@ -64,12 +65,21 @@ export async function scanRoute(request: Request, action: "start" | "recover" | 
     const service = scanService(db, owner, aiService(db, owner, config), getMetadata(), (group) => {
       after(async () => { await albumArtwork(db, group); });
     }, requestId, savedCover);
-    async function withArtwork(row: Attempt) {
+    async function scanResponse(row: Attempt) {
       const result = view(row, savedCover);
+      if (result.status === "completed") {
+        // A missing hint must never turn a committed scan into a failed request.
+        try {
+          result.feedback = await readScanFeedback(db, owner, row.id);
+        } catch {
+          console.warn(JSON.stringify({ event: "scan_feedback_unavailable", requestId }));
+        }
+        return result;
+      }
       const artwork = result.status === "needs_confirmation" ? await candidateArtwork(db, result.candidates) : undefined;
       return { ...result, candidateArtwork: artwork };
     }
-    if (action === "read") return Response.json(await withArtwork(await service.read(uuid(rawId))), { headers });
+    if (action === "read") return Response.json(await scanResponse(await service.read(uuid(rawId))), { headers });
     const limits = scanLimits(process.env);
     if (!limits) throw new ScanError("DISABLED");
     const deadline = Date.now() + limits.timeout;
@@ -83,7 +93,7 @@ export async function scanRoute(request: Request, action: "start" | "recover" | 
       const { target } = input.data;
       const saved = "key" in target ? await service.readByKey(target.key) : await service.read(target.id);
       log(saved.status, 200, saved.failure?.error.code);
-      return Response.json(await withArtwork(saved), { headers });
+      return Response.json(await scanResponse(saved), { headers });
     }
     let status = 200;
     let row: Attempt;
@@ -125,7 +135,7 @@ export async function scanRoute(request: Request, action: "start" | "recover" | 
       }
     }
     stage = "response";
-    const result = await withArtwork(row);
+    const result = await scanResponse(row);
     log(row.status, row.failure?.status ?? status, row.failure?.error.code);
     if (row.failure) return Response.json({ ...result, requestId }, { status: row.failure.status, headers });
     return Response.json(result, { status, headers });

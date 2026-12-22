@@ -2,7 +2,7 @@ import { coverIssue } from "./cover-issue";
 import { z } from "zod";
 import { billing, provider } from "./ai-settings";
 import { candidate, mbid } from "./metadata";
-import { candidateArtworkMap } from "./discovery";
+import { candidateArtworkMap, libraryStatus } from "./discovery";
 
 export const scanChoice = z.strictObject({ provider, expectedBillingMode: billing });
 export type ScanChoice = z.infer<typeof scanChoice>;
@@ -16,6 +16,12 @@ export const confirmInput = z.strictObject({
 export const problem = z.object({
   code: z.string(), message: z.string(), retryable: z.boolean(),
 });
+export const scanFeedback = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: libraryStatus }),
+  z.strictObject({ kind: z.literal("sameDig"), scannedAt: z.iso.datetime() }),
+  z.strictObject({ kind: z.literal("previousDig"), scannedAt: z.iso.datetime(), shop: z.string().nullable() }),
+]);
+export type ScanFeedback = z.infer<typeof scanFeedback>;
 export const scanView = z.object({
   id: scanId,
   coverIssue: coverIssue.optional(),
@@ -30,6 +36,7 @@ export const scanView = z.object({
   candidateArtwork: candidateArtworkMap.optional(),
   albumId: z.uuid().nullable(),
   verified: candidate.nullable(),
+  feedback: scanFeedback.optional(),
   retry: z.enum(["image", "metadata"]).nullable(),
   error: problem.nullable(),
 });

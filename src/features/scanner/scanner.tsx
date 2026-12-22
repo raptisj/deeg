@@ -8,6 +8,7 @@ import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { ApiError, request } from "@/lib/api";
 import { useScanCompleted } from "@/components/dashboard-queries";
 import { albumArtworkResponse } from "@/lib/discovery";
+import { formatLibraryTime, useLibraryClock } from "../discovery/library-time";
 import { AlbumThumbnail } from "../discovery/album-thumbnail";
 import Link from "next/link";
 import Image from "next/image";
@@ -22,7 +23,7 @@ import { isHostedLimit, PersonalKeyLink } from "../settings/hosted-usage";
 import { PhotoPicker, ScanOptions } from "./scan-options";
 import { Matches, useMatches } from "./matches";
 import { writeScan, requestMessage, type Write } from "./submission";
-import { scanView, type ScanChoice, type ScanView } from "@/lib/scans";
+import { scanView, type ScanChoice, type ScanFeedback, type ScanView } from "@/lib/scans";
 import type { Candidate } from "@/lib/metadata";
 import { SavedCovers, useSavedCovers } from "./saved-covers";
 import { isQueued, movePhoto, clearPhoto, lifetime, restorePhoto, savePhoto, type Photo } from "./draft";
@@ -37,6 +38,24 @@ type Props = {
   children: React.ReactNode;
   limits: { edge: number; bytes: number } | null;
 };
+
+function ScanHint({ feedback }: { feedback: ScanFeedback }) {
+  const now = useLibraryClock();
+  switch (feedback.kind) {
+    case "have":
+      return <p className="text-sm font-semibold text-green-800 dark:text-green-300">You already have this album</p>;
+    case "want":
+      return <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">On your wantlist</p>;
+    case "sameDig":
+      return <p className="text-sm text-muted-foreground">Scanned {formatLibraryTime(new Date(feedback.scannedAt), now)} in this dig</p>;
+    case "previousDig":
+      return (
+        <p className="text-sm wrap-anywhere text-muted-foreground">
+          Last scanned{feedback.shop && " at " + feedback.shop} · {new Date(feedback.scannedAt).toLocaleDateString(undefined, { dateStyle: "medium" })}
+        </p>
+      );
+  }
+}
 
 export function Scanner({ owner, sleeve, children, limits }: Props) {
   const queue = useSavedCovers(owner);
@@ -452,6 +471,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
                 {scan.verified.title} · {scan.verified.artist}
               </p>
               <p className="text-sm">Verified with MusicBrainz</p>
+              {scan.feedback && <ScanHint feedback={scan.feedback} />}
             </div>
           </div>
           {scan.albumId && (

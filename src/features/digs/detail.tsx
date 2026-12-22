@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Check, Heart, LayoutGrid, List } from "lucide-react";
+import { LayoutGrid, List } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useSlidingHighlight } from "@/components/ui/sliding-highlight";
 import { libraryStatus, type LibraryStatus } from "@/lib/discovery";
@@ -10,6 +10,7 @@ import { ApiError } from "@/lib/api";
 import { AlbumThumbnail } from "../discovery/album-thumbnail";
 import { AlbumBack, BackToTop, useAlbumOrigin } from "../discovery/list-navigation";
 import { count, day, More, range, time } from "./previews";
+import { LibraryBadge } from "./library-badge";
 import { useDigs } from "./use-digs";
 
 export function DigDetail({ anchor }: { anchor: string }) {
@@ -85,14 +86,7 @@ function Visit({ anchor, status, compact }: { anchor: string; status?: LibrarySt
                 <AlbumThumbnail key={item.artworkUrl} url={item.artworkUrl} />
               </div>
               <div className="min-w-0 flex-1 wrap-anywhere">
-                {!status && item.status && (
-                  <span className={`inline-flex items-center gap-1 rounded-full bg-primary px-2 font-semibold text-primary-foreground ${
-                    compact ? "mb-1 py-1 text-xs" : "absolute top-2 left-2 py-0.5 text-[11px] leading-4 shadow-sm"
-                  }`}>
-                    {item.status === "have" ? <Check size={compact ? 14 : 12} aria-hidden /> : <Heart size={compact ? 14 : 12} aria-hidden />}
-                    {item.status === "have" ? "Have" : "Want"}
-                  </span>
-                )}
+                {!status && item.status && <LibraryBadge status={item.status} compact={compact} />}
                 <strong className="block group-hover:underline">{item.title}</strong>
                 <span className="text-sm text-muted-foreground">{item.artist}</span>
               </div>
