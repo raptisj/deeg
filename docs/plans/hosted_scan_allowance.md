@@ -1,12 +1,12 @@
 # Hosted scan allowance for unsuccessful scans
 
-**Status** — Proposed. No change to current billing or limits.
+**Proposed.** The decisions below determine when retakes and provider failures should restore a scan slot. The same [current billing rules](../AI.md#billing) apply to immediate scans and [saved covers](../product/saved_covers.md) submitted for recognition.
 
 ## Goal
 
 Give users a limited number of chances to retake unclear or unrecognized covers and restore their allowance when recognition fails at the provider. Keep the shared spending cap effective for every hosted request across Gemini and OpenAI.
 
-Today the [usage repository](../../src/server/repositories/ai.ts) counts distinct hosted scans per account per UTC day from reservation onward, regardless of outcome. A retake creates a new scan. See [current billing rules](../AI.md#billing).
+Today the [usage repository](../../src/server/repositories/ai.ts) counts distinct hosted scans per account per UTC day from reservation onward, regardless of outcome. A retake creates a new scan.
 
 ## Proposed rules
 

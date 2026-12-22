@@ -1,6 +1,8 @@
 # Album cover caching
 
-**Decision** — Launch with Cloudflare caching and on-demand image optimization enabled from day one. Remove `COVER_ART_ENABLED` during implementation. Use the Cover Art Archive as the source, with no permanent copies in R2.
+**Pending implementation.** [Current cover delivery](../METADATA.md#optional-album-artwork) still uses `COVER_ART_ENABLED`. Artwork rights, Worker approval and infrastructure setup remain open.
+
+**Target** — Launch with Cloudflare caching and on-demand image optimization enabled from day one. Remove `COVER_ART_ENABLED` during implementation. Use the Cover Art Archive as the source, with no permanent copies in R2.
 
 ## Cloudflare checklist for the project owner
 

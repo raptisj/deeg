@@ -1,0 +1,31 @@
+# Saved covers
+
+**Purpose.** Photograph a stack of records without waiting for recognition between photos. Home must already be open when reception drops. Opening or reloading offline shows the offline page. Recognition requires a connection.
+
+## Capture and review
+
+1. Take a photo or select a gallery image. **Scan cover** still submits one cover immediately when eligible. **Save for later** moves the preview into the queue and frees the scanner. Saving works even at the daily hosted limit and consumes no allowance.
+2. Open **Review** to check thumbnails, original branches, selection times and expiry. Remove unwanted covers or select a subset. For example, with five hosted scans left and twelve photos, select five and leave the other seven on the device.
+3. Check the provider, billing mode and remaining allowance. Choose **Scan all** or **Scan selected**. Keep Home visible. The app submits one cover at a time. Newly saved covers wait for a separate selection.
+4. **Pause** lets the current request settle. Losing connectivity or hiding Home pauses further submissions. After returning, check the selection and choose **Resume**. Restoring, reconnecting or opening another tab never starts an upload.
+
+## What happens to each cover?
+
+| Outcome | What the listener can do |
+| --- | --- |
+| Verified | Find it in History. The batch leaves album pages closed, avoiding automatic insight requests. |
+| Uncertain | Return to Review, choose a candidate or search manually. Other covers can proceed. |
+| MusicBrainz unavailable after recognition | Retry metadata using the saved result without a second recognition call. |
+| Interrupted submission | Check the scan status or resume the original attempt. Recovery reuses its identity to avoid duplicate charges. |
+| Branch unavailable before submission | Change that cover’s branch or use no shop. |
+| Session, billing, key, allowance or rate limit prevents scanning | Resolve the issue before continuing. Restore the original provider and billing for an interrupted retry. A failed personal key never switches to hosted billing. |
+
+## Storage and time
+
+The signed-in account has one separate **Unfinished scan** and up to 20 queued items with a combined 25 MB photo limit in this browser’s IndexedDB. A new preview can replace the unfinished one without clearing the queue. Failed saves leave the preview available. If storage is full or unavailable, use the phone camera and import later.
+
+Photos and review references expire 24 hours after selection. Retrying does not extend the deadline. The app releases photos once image retries end, clears local covers on sign-out across tabs and checks expiry on access. Browser eviction can remove items earlier. Photos never become permanent server records.
+
+A gallery image uses selection time, regardless of when the original photo was taken. The first submission fixes the validated capture time. Implausible or missing times fall back to confirmation time. Only confirmed records enter History and [digs](digs.md). Server time governs billing and limits.
+
+See [scan contracts](../API.md#scanning), [privacy](../SECURITY.md#scan-privacy), [browser scenarios](../../tests/e2e/saved-covers.spec.ts) and [offline launch plans](../plans/saved_covers.md).

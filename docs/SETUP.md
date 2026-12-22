@@ -61,7 +61,7 @@ All three switches default to false. Apply reviewed migration 0008 before enabli
 
 1. `MUSICBRAINZ_CREDITS_FETCH=true` permits refresh on visible album visits, including Library-only records. No library crawl runs.
 2. `MUSICBRAINZ_CREDITS_DISPLAY=true` shows saved credits and adds evidence to existing sound matches. It works independently of fetching.
-3. `MUSICBRAINZ_CONNECTIONS=true` with display enabled allows additional credit and composition matches without AI insights. Keep this experimental option off until the [evaluation](plans/musicbrainz_enrichment.md#5-acceptance-and-rollout) supports changing membership.
+3. `MUSICBRAINZ_CONNECTIONS=true` with display enabled allows additional credit and composition matches without AI insights. Keep this experimental option off until the [evaluation](plans/musicbrainz_enrichment.md#acceptance-and-rollout) supports changing membership.
 
 To roll back, disable connections to preserve the original ranking, disable display to hide credits and disable fetching to stop new calls. No data removal is needed.
 

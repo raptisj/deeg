@@ -2,9 +2,9 @@
 
 **Status** — Proposed for later implementation. Discover and shop pages currently require sign-in.
 
-Extend [Record shops v0](PARTNERSHIPS_V0.md) so anyone can explore record shops before creating an account. Each physical branch keeps one registry entry and one canonical profile URL. Signed-in visitors see their own activity on that same page.
+Extend [the existing signed-in directory](../product/record_shops.md) so anyone can explore record shops before creating an account. Each physical branch keeps one registry entry and one canonical profile URL. Signed-in visitors see their own activity on that same page.
 
-**Shops are public. Personal discoveries stay private by default.** Any future sharing of personal activity requires explicit consent.
+**Proposed visibility.** Publish branch information only. Keep personal discoveries private by default. Any future sharing of personal activity requires explicit consent.
 
 ## First release
 

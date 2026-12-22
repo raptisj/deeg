@@ -87,6 +87,8 @@ Playwright runs the production build at `127.0.0.1:3100` using desktop and mobil
 
 ## Documentation
 
+[Product briefs](docs/product/README.md) explain implemented features. [Pending work](docs/plans/README.md) tracks remaining checks and future proposals.
+
 [Controlled vocabulary operations](docs/guides/vocabulary.md) covers [local setup](docs/guides/vocabulary.md#local-workflow), [production rollout and provider measurement](docs/guides/vocabulary.md#phase-6-rollout), read-only comparison, seeding, backfill and automatic MusicBrainz genre retrieval.
 
 [Manage record shops](docs/guides/shops.md) covers the operator CLI, research skill and JSON imports.

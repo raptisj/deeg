@@ -1,10 +1,10 @@
 # deeg — Record shop partnerships
 
-**Status:** Proposed product strategy / v0.1  
-**Scope:** Distribution, retailer value and the second moat  
-**Related documents:** [PRD](PRD.md), [Architecture](ARCHITECTURE.md), [Database](DATABASE.md), [Security](SECURITY.md), [Roadmap](ROADMAP.md)
+**Proposed strategy.** The [signed-in shop directory and private scan associations](../product/record_shops.md) already exist. Complete the [v0 field trial](PARTNERSHIPS_V0.md) before deciding whether to pursue retailer participation. [Public browsing](PUBLIC_DISCOVER.md) is a separate proposal.
 
-> This document is a proposal, not authorization to expand the approved seven-feature MVP or its nine implementation phases. All shops, customer journeys, prices, statistics and reservation outcomes below are illustrative. No partner agreements or measured commercial results are assumed.
+Reuse the branch registry and existing scan associations. Treat proposed models and routes below as design options to reconcile with the [architecture](../ARCHITECTURE.md), [database](../DATABASE.md) and [security rules](../SECURITY.md). Private scan associations provide no consent for commercial attribution or reporting.
+
+All shops, customer journeys, prices, statistics and reservation outcomes below are illustrative. No partner agreements or measured commercial results are assumed.
 
 ## 1. Executive summary
 
@@ -312,7 +312,7 @@ Reuse the approved Next.js PWA modular monolith, Better Auth (four generated cor
 | `shop_curations` / `shop_curation_items` | shop author, public title, ordered albums and explanations, publication/moderation status |
 | `shop_follows` | user_id, shop_id, timestamp; separate notification preferences |
 
-Introduce only tables needed for the approved stage. Reuse shared albums rather than duplicate music metadata. Existing scans and bookmarks remain the personal source of truth. If a future activity-event/graph design already exists, reconcile it instead of creating parallel systems. All personal ownership uses the actual generated Better Auth ID type. Use Drizzle migrations and preserve existing data.
+Introduce only tables needed for the approved stage. Reuse shared albums rather than duplicate music metadata. Existing scans and Library entries remain the personal source of truth. If a future activity-event/graph design already exists, reconcile it instead of creating parallel systems. All personal ownership uses the actual generated Better Auth ID type. Use Drizzle migrations and preserve existing data.
 
 ### Proposed routes and APIs
 
@@ -400,20 +400,20 @@ Use Vitest for state transitions, metric aggregation, ownership checks and concu
 
 ## 13. Roadmap integration and approval decisions
 
-The existing `docs/ROADMAP.md` remains authoritative for the nine approved MVP phases. Do not implement partnership functionality merely because this document is present in `docs/`. This strategy can be researched alongside the MVP without changing the database or code.
+Each commercial stage requires separate approval before implementation. Use the trial results and the gates in section 7 to decide whether to proceed.
 
 Proposed smallest engineering addition, if approved: shop profiles/referral links, QR materials and optional shop attribution. Guest scanning requires a separate cost/security decision. A manual partner report can precede a dashboard. Reservations, staff curation, community graph integration and subscriptions should follow real-world validation rather than be bundled into the initial pilot.
 
 Before implementation, obtain approval for:
 
 - Pilot city, partner selection criteria, ownership and support process.
-- Whether to add referral/attribution before MVP completion or after Phase 9.
+- Whether the field trial justifies a referral and attribution pilot.
 - Anonymous scan eligibility, quotas, consent and hosted spending limits.
 - Event definitions, privacy/legal review, retention and minimum aggregation thresholds.
 - Hold policy, cancellation/expiry defaults, staff roles and notification mechanism.
 - Paid tier feature boundaries, pricing experiments and inventory/payment integration scope.
 
-Once approved, update PRD, ARCHITECTURE, DATABASE, API, SECURITY, TESTING and ROADMAP as applicable. Maintain explicit acceptance criteria and an ordered implementation backlog; avoid conflicting instructions for Codex.
+After approval, document the selected scope and acceptance criteria. Update product and technical references as each stage ships.
 
 ## 14. Definition of success
 
