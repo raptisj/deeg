@@ -73,6 +73,15 @@ export default function Privacy() {
         records remain after a scan is deleted. They currently prevent
         full account deletion.
       </p>
+      <h2>Optional product analytics</h2>
+      <p>
+        If enabled, deeg sends LogSnag a pseudonymous account ID and events
+        about registration, AI settings, scans, library changes and clicks on
+        related albums. These can include the provider, billing mode, error
+        category, Want or Have status and whether a shop was selected. They
+        exclude email addresses, photos, API keys, searches, album details,
+        personal edits and shop names or identifiers.
+      </p>
       <h2>Other services and international transfers</h2>
       <p>
         When artwork is enabled, your browser requests covers directly

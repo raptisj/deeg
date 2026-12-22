@@ -45,6 +45,7 @@
   "dependencies": {
     "@better-auth/drizzle-adapter": "1.7.30",
     "@google/genai": "3.9.0",
+    "@logsnag/node": "1.0.1",
     "@tanstack/react-query": "5.108.7",
     "better-auth": "1.7.30",
     "class-variance-authority": "0.7.1",

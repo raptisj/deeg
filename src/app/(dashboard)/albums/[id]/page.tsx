@@ -1,3 +1,4 @@
+import { analyticsEnabled } from "@/server/analytics";
 import { AlbumShopSummary, DiscoveredAt } from "@/features/shops/directory";
 import { AlbumCredits } from "@/features/discovery/album-credits";
 import { creditFlags } from "@/server/services/credits";
@@ -185,6 +186,7 @@ export default async function AlbumDetails({
         stale: credits.stale, refresh: flags.fetch && credits.refresh,
       }} />}
       <Related
+        analytics={analyticsEnabled()}
         connections={flags.connections}
         key={JSON.stringify([album.id, album.insights?.revision, album.insights?.genreSource, album.insights?.genres])}
         albumId={album.id}

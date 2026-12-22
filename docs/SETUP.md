@@ -70,3 +70,13 @@ To roll back, disable connections to preserve the original ranking, disable disp
 After migrations through `0010_shop_contacts`, run `pnpm shops` locally or `pnpm shops:prod` for production. The five-field shortcuts `pnpm shop:register` and `pnpm shop:register:prod` remain available. No shops are installed by default.
 
 See [Manage the record shop registry](guides/shops.md) for production access, generated slugs, link verification, research, JSON imports, corrections and branch closures.
+
+## Optional LogSnag analytics
+
+Leave `LOGSNAG_TOKEN` unset by default. [Production approval](PROD.md), a decision on consent and retention, and a reviewed privacy notice are pending. After approval, set the server-only token and `LOGSNAG_PROJECT` to the project slug and restart. Both are required in production mode. Development and automated tests disable delivery.
+
+- `users` records registration, default provider selection or change, and personal key additions, replacements and removals.
+- `scans` records new attempts, requests for confirmation, failures, explicit retries and completions. A failed scan can later complete. Missing provider, billing or match information appears as `unknown`.
+- `actions` records Library saves, status changes, removals and related album clicks.
+
+Delivery is best effort. Events share a pseudonymous account ID and omit album, scan and shop identifiers. Counts are approximate and cannot reconstruct individual scan funnels.

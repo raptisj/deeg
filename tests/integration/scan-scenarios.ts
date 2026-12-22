@@ -1,3 +1,4 @@
+import * as analytics from "../../src/server/analytics";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
@@ -15,22 +16,52 @@ import { view } from "../../src/server/repositories/scans";
 import { metadataService } from "../../src/server/services/metadata";
 import { scanService } from "../../src/server/services/scans";
 
-const hint = { artist: "Example", title: "Test", confidence: "high", year: 2001 };
-const image = () => ({ bytes: new Uint8Array([11, 12, 13]), mimeType: "image/jpeg" as const });
+const hint = {
+  artist: "Example",
+  title: "Test",
+  confidence: "high",
+  year: 2001,
+};
+const image = () => ({
+  bytes: new Uint8Array([11, 12, 13]),
+  mimeType: "image/jpeg" as const,
+});
 const deadline = () => Date.now() + 30000;
 
 export function scanScenarios(db: NodePgDatabase) {
   async function setup() {
     const owner = { id: randomUUID() };
-    await db.insert(user).values({ ...owner, name: "Test", email: owner.id + "@example.com" });
-    const match = { artist: hint.artist, title: hint.title, musicbrainzId: randomUUID(), firstReleaseDate: "2001" };
-    const execute = vi.fn().mockResolvedValue({ data: { coverIssue: null, candidates: [hint] } });
+    await db
+      .insert(user)
+      .values({ ...owner, name: "Test", email: owner.id + "@example.com" });
+    const match = {
+      artist: hint.artist,
+      title: hint.title,
+      musicbrainzId: randomUUID(),
+      firstReleaseDate: "2001",
+    };
+    const execute = vi
+      .fn()
+      .mockResolvedValue({ data: { coverIssue: null, candidates: [hint] } });
     const search = vi.fn().mockResolvedValue([match]);
     const lookup = vi.fn().mockResolvedValue(match);
-    const metadata = metadataService(metadataRepository(db), { search, lookup }, 0);
+    const metadata = metadataService(
+      metadataRepository(db),
+      { search, lookup },
+      0,
+    );
     const onCompleted = vi.fn();
     const service = scanService(db, owner, { execute }, metadata, onCompleted);
-    return { onCompleted, service, execute, search, lookup, match, owner, metadata };
+    return {
+      onCompleted,
+      service,
+      execute,
+      search,
+      lookup,
+      match,
+      owner,
+      metadata,
+    };
   }
 
   test("shop counts, Want pages and album locations follow private scans and current status", async () => {
@@ -38,58 +69,108 @@ export function scanScenarios(db: NodePgDatabase) {
     const other = (await setup()).owner;
     const directory = shopRepository(db, owner);
     const history = discoveryRepository(db, owner);
-    const a = randomUUID(), b = randomUUID();
-    await db.insert(shops).values([a,b].map(id => ({
-      id, slug: id, name: id, neighbourhood: "Centre", address: id, city: "City", country: "GR",
-    })));
-    const scan = async (id: string) => (await service.start(randomUUID(), image(), deadline(), undefined, id)).row;
+    const a = randomUUID(),
+      b = randomUUID();
+    await db.insert(shops).values(
+      [a, b].map((id) => ({
+        id,
+        slug: id,
+        name: id,
+        neighbourhood: "Centre",
+        address: id,
+        city: "City",
+        country: "GR",
+      })),
+    );
+    const scan = async (id: string) =>
+      (await service.start(randomUUID(), image(), deadline(), undefined, id))
+        .row;
     const first = await scan(a);
     const second = await scan(a);
     const elsewhere = await scan(b);
     const albumId = first.albumId!;
     const saved = await history.save(albumId);
-    const card = async () => (await history.list("library", { limit: 1 })).items[0];
+    const card = async () =>
+      (await history.list("library", { limit: 1 })).items[0];
     expect(await card()).toMatchObject({ shop: { id: b }, otherShops: 1 });
     await db.insert(scans).values({
-      userId: other.id, albumId, status: "completed", scannedAt: new Date(), idempotencyKey: randomUUID(),
+      userId: other.id,
+      albumId,
+      status: "completed",
+      scannedAt: new Date(),
+      idempotencyKey: randomUUID(),
     });
     const otherHistory = discoveryRepository(db, other);
     await otherHistory.save(albumId);
-    expect((await otherHistory.list("library", { limit: 1 })).items[0].shop).toBeUndefined();
-    const find = async (id: string) => (await directory.list()).find(item => item.id === id);
+    expect(
+      (await otherHistory.list("library", { limit: 1 })).items[0].shop,
+    ).toBeUndefined();
+    const find = async (id: string) =>
+      (await directory.list()).find((item) => item.id === id);
     expect(await find(a)).toMatchObject({ discoveries: 2, wanted: 1 });
     expect(await find(b)).toMatchObject({ discoveries: 1, wanted: 1 });
     const groups = await directory.forAlbum(albumId);
     expect(groups).toHaveLength(2);
-    expect(groups.find(group => group.shop?.id === a)?.scans.map(scan => scan.id).sort())
-      .toEqual([first.id, second.id].sort());
-    expect(await shopRepository(db, other).forAlbum(albumId)).toMatchObject([{ shop: null }]);
-    expect((await discoveryRepository(db, other).list("scans", { limit: 1 }, a)).items).toEqual([]);
+    expect(
+      groups
+        .find((group) => group.shop?.id === a)
+        ?.scans.map((scan) => scan.id)
+        .sort(),
+    ).toEqual([first.id, second.id].sort());
+    expect(await shopRepository(db, other).forAlbum(albumId)).toMatchObject([
+      { shop: null },
+    ]);
+    expect(
+      (await discoveryRepository(db, other).list("scans", { limit: 1 }, a))
+        .items,
+    ).toEqual([]);
     const wanted = { limit: 1, status: "want", total: "1" } as const;
     const all = await history.list("scans", { limit: 1, total: "1" }, a);
     expect(all.total).toBe(2);
-    expect((await history.list("scans", wanted, a)).items[0].id).toBe(all.items[0].id);
+    expect((await history.list("scans", wanted, a)).items[0].id).toBe(
+      all.items[0].id,
+    );
     const [stamp, id] = all.nextCursor!.split("~");
-    expect((await history.list("scans", { ...wanted, cursor: [stamp, id] }, a)).items).toEqual([]);
+    expect(
+      (await history.list("scans", { ...wanted, cursor: [stamp, id] }, a))
+        .items,
+    ).toEqual([]);
     await history.updateStatus(saved.row.id, "have");
     expect(await find(a)).toMatchObject({ wanted: 0 });
     expect((await history.list("scans", wanted, b)).items).toEqual([]);
     await history.updateStatus(saved.row.id, "want");
     await directory.edit(elsewhere.id, null);
     expect(await card()).toMatchObject({ shop: { id: a }, otherShops: 0 });
-    expect(await find(b)).toMatchObject({ lastScan: null, discoveries: 0, wanted: 0 });
-    expect(await directory.forAlbum(albumId)).toEqual(expect.arrayContaining([
-      expect.objectContaining({ shop: expect.objectContaining({ id: a }) }),
-      { shop: null, scans: [{ id: elsewhere.id, scannedAt: expect.any(String), digScans: 1 }] },
-    ]));
-    expect(await shopRepository(db, other).forAlbum(albumId)).toMatchObject([{ shop: null }]);
+    expect(await find(b)).toMatchObject({
+      lastScan: null,
+      discoveries: 0,
+      wanted: 0,
+    });
+    expect(await directory.forAlbum(albumId)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ shop: expect.objectContaining({ id: a }) }),
+        {
+          shop: null,
+          scans: [
+            { id: elsewhere.id, scannedAt: expect.any(String), digScans: 1 },
+          ],
+        },
+      ]),
+    );
+    expect(await shopRepository(db, other).forAlbum(albumId)).toMatchObject([
+      { shop: null },
+    ]);
     await history.removeScan(first.id);
     await history.removeScan(second.id);
     expect((await card()).shop).toBeUndefined();
-    expect(await directory.forAlbum(albumId)).toMatchObject([{ shop: null, scans: [{ id: elsewhere.id }] }]);
+    expect(await directory.forAlbum(albumId)).toMatchObject([
+      { shop: null, scans: [{ id: elsewhere.id }] },
+    ]);
     await history.removeScan(elsewhere.id);
     expect(await directory.forAlbum(albumId)).toEqual([]);
-    expect((await history.list("library", { limit: 1 })).items[0].status).toBe("want");
+    expect((await history.list("library", { limit: 1 })).items[0].status).toBe(
+      "want",
+    );
   });
 
   test("shop attribution survives retries and closure, remains private and can be corrected", async () => {
@@ -97,52 +178,92 @@ export function scanScenarios(db: NodePgDatabase) {
     const mine = shopRepository(db, owner);
     const other = shopRepository(db, (await setup()).owner);
     const [a, b] = [randomUUID(), randomUUID()];
-    await db.insert(shops).values([a,b].map(id => ({
-      id, slug: id, name: id, neighbourhood: "West", address: id, city: "City", country: "GR",
-    })));
+    await db.insert(shops).values(
+      [a, b].map((id) => ({
+        id,
+        slug: id,
+        name: id,
+        neighbourhood: "West",
+        address: id,
+        city: "City",
+        country: "GR",
+      })),
+    );
     const key = randomUUID();
-    await expect(service.start(key, image(), deadline(), undefined, randomUUID())).rejects.toMatchObject({ code: "INVALID_SHOP" });
+    await expect(
+      service.start(key, image(), deadline(), undefined, randomUUID()),
+    ).rejects.toMatchObject({ code: "INVALID_SHOP" });
     expect(execute).not.toHaveBeenCalled();
     execute.mockRejectedValueOnce(new AIError("TIMEOUT"));
     const captured = new Date(Date.now() - 86400000);
-    const { row } = await service.start(key, image(), deadline(), undefined, a, captured);
+    const { row } = await service.start(
+      key,
+      image(),
+      deadline(),
+      undefined,
+      a,
+      captured,
+    );
     await service.start(key, image(), deadline(), undefined, a, new Date());
-    await expect(mine.edit(row.id, b)).rejects.toMatchObject({ code: "NOT_FOUND" });
-    expect((await mine.list()).every(shop => !shop.lastScan)).toBe(true);
+    await expect(mine.edit(row.id, b)).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+    expect((await mine.list()).every((shop) => !shop.lastScan)).toBe(true);
     await service.retry(row.id, row.revision, deadline(), image());
-    expect((await mine.list())[0]).toMatchObject({ id: a, lastScan: expect.any(String) });
-    expect((await other.list()).every(shop => !shop.lastScan)).toBe(true);
-    await expect(other.edit(row.id, b)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect((await mine.list())[0]).toMatchObject({
+      id: a,
+      lastScan: expect.any(String),
+    });
+    expect((await other.list()).every((shop) => !shop.lastScan)).toBe(true);
+    await expect(other.edit(row.id, b)).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
     await db.update(shops).set({ active: false }).where(eq(shops.id, a));
-    expect((await mine.list()).some(shop => shop.id === a)).toBe(false);
-    expect((await service.start(key, image(), deadline(), undefined, a)).created).toBe(false);
-    await expect(service.start(randomUUID(), image(), deadline(), undefined, a)).rejects.toMatchObject({ code: "INVALID_SHOP" });
+    expect((await mine.list()).some((shop) => shop.id === a)).toBe(false);
+    expect(
+      (await service.start(key, image(), deadline(), undefined, a)).created,
+    ).toBe(false);
+    await expect(
+      service.start(randomUUID(), image(), deadline(), undefined, a),
+    ).rejects.toMatchObject({ code: "INVALID_SHOP" });
     expect(execute).toHaveBeenCalledTimes(2);
-    const history = () => discoveryRepository(db, owner).list("scans", { limit: 3 });
+    const history = () =>
+      discoveryRepository(db, owner).list("scans", { limit: 3 });
     const [original] = (await history()).items;
     expect(original.shop?.id).toBe(a);
     expect(Date.parse(original.timestamp)).toBe(captured.getTime());
     await mine.edit(row.id, b);
-    await expect(mine.edit(row.id, a)).rejects.toMatchObject({ code: "INVALID_INPUT" });
-    expect((await history()).items[0]).toMatchObject({ shop: { id: b }, timestamp: original.timestamp });
+    await expect(mine.edit(row.id, a)).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+    });
+    expect((await history()).items[0]).toMatchObject({
+      shop: { id: b },
+      timestamp: original.timestamp,
+    });
     await mine.edit(row.id, null);
     expect((await history()).items[0].shop).toBeNull();
-    expect((await mine.list()).every(shop => !shop.lastScan)).toBe(true);
+    expect((await mine.list()).every((shop) => !shop.lastScan)).toBe(true);
   });
 
   test("scan diagnostics distinguish empty searches, cover issues and failures without private data", async () => {
     const { service, execute, search } = await setup();
     const log = vi.spyOn(console, "info").mockImplementation(() => {});
     try {
-      execute.mockResolvedValueOnce({ provider: "gemini", data: { coverIssue: null, candidates: [hint] } });
+      execute.mockResolvedValueOnce({
+        provider: "gemini",
+        data: { coverIssue: null, candidates: [hint] },
+      });
       search.mockResolvedValueOnce([]);
       const key = randomUUID();
       await service.start(key, image(), deadline());
       await service.start(key, image(), deadline());
       const events = log.mock.calls.map(([line]) => JSON.parse(line));
       const common = {
-        event: "scan_stage", requestId: expect.any(String), provider: "gemini",
-        candidateCount: 1, outcome: "succeeded",
+        event: "scan_stage",
+        requestId: expect.any(String),
+        provider: "gemini",
+        candidateCount: 1,
+        outcome: "succeeded",
       };
       expect(events).toEqual([
         { ...common, stage: "recognition" },
@@ -151,13 +272,30 @@ export function scanScenarios(db: NodePgDatabase) {
       expect(events[0].requestId).toBe(events[1].requestId);
 
       log.mockClear();
-      execute.mockResolvedValueOnce({ provider: "gemini", data: { coverIssue: "unrecognized", candidates: [] } });
+      execute.mockResolvedValueOnce({
+        provider: "gemini",
+        data: { coverIssue: "unrecognized", candidates: [] },
+      });
       await service.start(randomUUID(), image(), deadline());
       execute.mockRejectedValueOnce(new AIError("TIMEOUT"));
-      await service.start(randomUUID(), image(), deadline(), { provider: "gemini", expectedBillingMode: "hosted" });
+      await service.start(randomUUID(), image(), deadline(), {
+        provider: "gemini",
+        expectedBillingMode: "hosted",
+      });
       expect(log.mock.calls.map(([line]) => JSON.parse(line))).toEqual([
-        { ...common, stage: "recognition", candidateCount: 0, outcome: "unrecognized" },
-        { ...common, stage: "recognition", candidateCount: 0, outcome: "failed", errorCode: "AI_TIMEOUT" },
+        {
+          ...common,
+          stage: "recognition",
+          candidateCount: 0,
+          outcome: "unrecognized",
+        },
+        {
+          ...common,
+          stage: "recognition",
+          candidateCount: 0,
+          outcome: "failed",
+          errorCode: "AI_TIMEOUT",
+        },
       ]);
     } finally {
       log.mockRestore();
@@ -168,23 +306,33 @@ export function scanScenarios(db: NodePgDatabase) {
     const { service, execute } = await setup();
     execute.mockRejectedValueOnce(new AIError("UNAVAILABLE"));
     const { row } = await service.start(randomUUID(), image(), deadline(), {
-      provider: "gemini", expectedBillingMode: "hosted",
+      provider: "gemini",
+      expectedBillingMode: "hosted",
     });
     expect(view(row)).toMatchObject({
       retry: "image",
-      error: { code: "AI_UNAVAILABLE", message: "Cover recognition with Gemini is temporarily unavailable. Try again later." },
+      error: {
+        code: "AI_UNAVAILABLE",
+        message:
+          "Cover recognition with Gemini is temporarily unavailable. Try again later.",
+      },
     });
   });
 
   test("a real BYOK reservation records identification exactly once with no enrichment", async () => {
     const { owner, metadata } = await setup();
     const identifyAlbum = vi.fn().mockResolvedValue({
-      data: { coverIssue: null, candidates: [hint] }, provider: "openai", model: "fixture",
-      promptVersion: "identify_v2", usage: { inputTokens: 7, outputTokens: 5 },
+      data: { coverIssue: null, candidates: [hint] },
+      provider: "openai",
+      model: "fixture",
+      promptVersion: "identify_v2",
+      usage: { inputTokens: 7, outputTokens: 5 },
     });
     const enrichAlbum = vi.fn();
     const ai = aiService(db, owner, readAIConfig(process.env), () => ({
-      validateCredentials: async () => true, identifyAlbum, enrichAlbum,
+      validateCredentials: async () => true,
+      identifyAlbum,
+      enrichAlbum,
     }));
     await ai.save({ provider: "openai", apiKey: randomUUID() });
     await ai.configure({ preferredProvider: "openai", billingMode: "byok" });
@@ -193,46 +341,107 @@ export function scanScenarios(db: NodePgDatabase) {
     const { row } = await service.start(key, image(), deadline());
     expect(row.status).toBe("completed");
     await service.start(key, image(), deadline());
-    const usage = await db.select().from(aiUsage).where(eq(aiUsage.scanId, row.id));
-    expect(usage).toMatchObject([{ operation: "identify", status: "succeeded", billingMode: "byok", inputTokens: 7 }]);
+    const usage = await db
+      .select()
+      .from(aiUsage)
+      .where(eq(aiUsage.scanId, row.id));
+    expect(usage).toMatchObject([
+      {
+        operation: "identify",
+        status: "succeeded",
+        billingMode: "byok",
+        inputTokens: 7,
+      },
+    ]);
     expect(identifyAlbum).toHaveBeenCalledTimes(1);
     expect(enrichAlbum).not.toHaveBeenCalled();
   });
 
   test("one-cover selection survives retries, preserves defaults and refuses a billing switch", async () => {
     const { owner, metadata } = await setup();
-    const config = readAIConfig({ ...process.env, GEMINI_MODEL: "test-gemini", GEMINI_API_KEY: "test-only" });
-    const identifyAlbum = vi.fn().mockRejectedValueOnce(new AIError("TIMEOUT")).mockResolvedValue({
-      data: { coverIssue: null, candidates: [hint] }, provider: "gemini", model: "test-gemini", usage: {},
+    const config = readAIConfig({
+      ...process.env,
+      GEMINI_MODEL: "test-gemini",
+      GEMINI_API_KEY: "test-only",
     });
+    const identifyAlbum = vi
+      .fn()
+      .mockRejectedValueOnce(new AIError("TIMEOUT"))
+      .mockResolvedValue({
+        data: { coverIssue: null, candidates: [hint] },
+        provider: "gemini",
+        model: "test-gemini",
+        usage: {},
+      });
     const ai = aiService(db, owner, config, () => ({
-      validateCredentials: async () => true, identifyAlbum, enrichAlbum: vi.fn(),
+      validateCredentials: async () => true,
+      identifyAlbum,
+      enrichAlbum: vi.fn(),
     }));
     const saved = { preferredProvider: "openai", billingMode: "byok" };
     await ai.save({ provider: "openai", apiKey: randomUUID() });
     await ai.configure(saved);
     const service = scanService(db, owner, ai, metadata);
     const choice = { provider: "gemini", expectedBillingMode: "byok" } as const;
-    const queued = scanService(db, owner, ai, metadata, undefined, randomUUID(), true);
-    const changed = await queued.start(randomUUID(), image(), deadline(), choice);
+    const queued = scanService(
+      db,
+      owner,
+      ai,
+      metadata,
+      undefined,
+      randomUUID(),
+      true,
+    );
+    const changed = await queued.start(
+      randomUUID(),
+      image(),
+      deadline(),
+      choice,
+    );
     expect(changed.row.failure?.error.code).toBe("AI_SETTINGS_CHANGED");
-    const missing = await service.start(randomUUID(), image(), deadline(), choice);
+    const missing = await service.start(
+      randomUUID(),
+      image(),
+      deadline(),
+      choice,
+    );
     expect(missing.row.failure?.error.code).toBe("AI_KEY_REQUIRED");
     expect(identifyAlbum).not.toHaveBeenCalled();
     await ai.save({ provider: "gemini", apiKey: randomUUID() });
     const key = randomUUID();
     const { row } = await service.start(key, image(), deadline(), choice);
     expect(row.failure?.error.code).toBe("AI_TIMEOUT");
-    await service.start(key, image(), deadline(), { ...choice, provider: "openai" });
+    await service.start(key, image(), deadline(), {
+      ...choice,
+      provider: "openai",
+    });
     expect(identifyAlbum).toHaveBeenCalledTimes(1);
-    const retry = await service.retry(row.id, row.revision, deadline(), image());
-    expect(view(retry)).toMatchObject({ status: "completed", recognitionProvider: "gemini" });
+    const retry = await service.retry(
+      row.id,
+      row.revision,
+      deadline(),
+      image(),
+    );
+    expect(view(retry)).toMatchObject({
+      status: "completed",
+      recognitionProvider: "gemini",
+    });
     expect(await ai.settings()).toEqual(saved);
-    const usage = await db.select().from(aiUsage).where(eq(aiUsage.scanId, row.id));
+    const usage = await db
+      .select()
+      .from(aiUsage)
+      .where(eq(aiUsage.scanId, row.id));
     expect(usage).toHaveLength(2);
-    expect(usage.every(r => r.provider === "gemini" && r.billingMode === "byok")).toBe(true);
+    expect(
+      usage.every((r) => r.provider === "gemini" && r.billingMode === "byok"),
+    ).toBe(true);
     await ai.configure({ ...saved, billingMode: "hosted" });
-    const stale = await service.retry(missing.row.id, missing.row.revision, deadline(), image());
+    const stale = await service.retry(
+      missing.row.id,
+      missing.row.revision,
+      deadline(),
+      image(),
+    );
     expect(stale.failure?.error.code).toBe("AI_SETTINGS_CHANGED");
     expect(identifyAlbum).toHaveBeenCalledTimes(2);
   });
@@ -240,17 +449,37 @@ export function scanScenarios(db: NodePgDatabase) {
   test("clear recognition requires verification, persists one completed scan and supports repeat scans", async () => {
     const { service, execute, lookup, match, onCompleted } = await setup();
     const key = randomUUID();
-    const attempts = await Promise.all([service.start(key, image(), deadline()), service.start(key, image(), deadline())]);
+    const attempts = await Promise.all([
+      service.start(key, image(), deadline()),
+      service.start(key, image(), deadline()),
+    ]);
     expect(attempts[0].row.id).toBe(attempts[1].row.id);
     expect(execute).toHaveBeenCalledTimes(1);
-    expect(lookup).toHaveBeenCalledWith(match.musicbrainzId, expect.objectContaining({ deadline: expect.any(Number) }));
+    expect(lookup).toHaveBeenCalledWith(
+      match.musicbrainzId,
+      expect.objectContaining({ deadline: expect.any(Number) }),
+    );
     const completed = await service.read(attempts[0].row.id);
-    expect(view(completed)).toMatchObject({ status: "completed", verified: match, candidates: [] });
+    expect(view(completed)).toMatchObject({
+      status: "completed",
+      verified: match,
+      candidates: [],
+    });
     expect(onCompleted.mock.calls).toEqual([[match.musicbrainzId]]);
-    const [stored] = await db.select().from(scans).where(eq(scans.id, completed.id));
+    const [stored] = await db
+      .select()
+      .from(scans)
+      .where(eq(scans.id, completed.id));
     expect(stored.scannedAt).toBeInstanceOf(Date);
-    expect(Object.keys(stored.candidates as object).sort()).toEqual(["hints", "matches", "revision", "selected"]);
-    expect(execute.mock.calls[0][0].input.bytes.every((b: number) => b === 0)).toBe(true);
+    expect(Object.keys(stored.candidates as object).sort()).toEqual([
+      "hints",
+      "matches",
+      "revision",
+      "selected",
+    ]);
+    expect(
+      execute.mock.calls[0][0].input.bytes.every((b: number) => b === 0),
+    ).toBe(true);
     const repeat = await service.start(randomUUID(), image(), deadline());
     expect(repeat.row.id).not.toBe(completed.id);
     expect(repeat.row.albumId).toBe(completed.albumId);
@@ -258,60 +487,109 @@ export function scanScenarios(db: NodePgDatabase) {
 
   test("uncertain or conflicting suggestions require a real selection and enforce owner isolation", async () => {
     const { service, execute, match, lookup, onCompleted } = await setup();
-    execute.mockResolvedValueOnce({ data: { coverIssue: null, candidates: [{ ...hint, confidence: "low" }] } });
+    execute.mockResolvedValueOnce({
+      data: { coverIssue: null, candidates: [{ ...hint, confidence: "low" }] },
+    });
     const capturedAt = new Date(Date.now() - 86400000);
-    const { row } = await service.start(randomUUID(), image(), deadline(), undefined, undefined, capturedAt);
+    const { row } = await service.start(
+      randomUUID(),
+      image(),
+      deadline(),
+      undefined,
+      undefined,
+      capturedAt,
+    );
     expect(row.status).toBe("needs_confirmation");
     expect(lookup).not.toHaveBeenCalled();
     const choice = { musicbrainzId: match.musicbrainzId };
     const other = (await setup()).service;
     await expect(other.read(row.id)).rejects.toMatchObject({ status: 404 });
-    await expect(other.confirm(row.id, choice, deadline())).rejects.toMatchObject({ status: 404 });
-    await expect(other.retry(row.id, row.revision, deadline(), image())).rejects.toMatchObject({ status: 404 });
-    await expect(service.confirm(row.id, { musicbrainzId: randomUUID() }, deadline())).rejects.toMatchObject({ status: 400 });
+    await expect(
+      other.confirm(row.id, choice, deadline()),
+    ).rejects.toMatchObject({ status: 404 });
+    await expect(
+      other.retry(row.id, row.revision, deadline(), image()),
+    ).rejects.toMatchObject({ status: 404 });
+    await expect(
+      service.confirm(row.id, { musicbrainzId: randomUUID() }, deadline()),
+    ).rejects.toMatchObject({ status: 400 });
     expect(onCompleted).not.toHaveBeenCalled();
     const confirmed = await service.confirm(row.id, choice, deadline());
     expect(confirmed.status).toBe("completed");
     const [stored] = await db.select().from(scans).where(eq(scans.id, row.id));
     expect(stored.capturedAt).toEqual(capturedAt);
     expect(stored.scannedAt!.getTime()).toBeGreaterThan(capturedAt.getTime());
-    expect(await service.confirm(row.id, choice, deadline())).toEqual(confirmed);
+    expect(await service.confirm(row.id, choice, deadline())).toEqual(
+      confirmed,
+    );
     expect(onCompleted.mock.calls).toEqual([[match.musicbrainzId]]);
-    await expect(service.confirm(row.id, { musicbrainzId: randomUUID() }, deadline())).rejects.toMatchObject({ status: 409 });
+    await expect(
+      service.confirm(row.id, { musicbrainzId: randomUUID() }, deadline()),
+    ).rejects.toMatchObject({ status: 409 });
     expect(lookup).toHaveBeenCalledTimes(1);
   });
 
   test("a non-cover cannot be confirmed even with a manual query", async () => {
     const { service, execute, match, search, lookup } = await setup();
-    execute.mockResolvedValueOnce({ data: { coverIssue: "not_a_cover", candidates: [] } });
+    execute.mockResolvedValueOnce({
+      data: { coverIssue: "not_a_cover", candidates: [] },
+    });
     const key = randomUUID();
     const { row } = await service.start(key, image(), deadline());
-    expect(view(await service.read(row.id))).toMatchObject({ coverIssue: "not_a_cover", retry: null });
+    expect(view(await service.read(row.id))).toMatchObject({
+      coverIssue: "not_a_cover",
+      retry: null,
+    });
     expect((await service.start(key, image(), deadline())).row).toEqual(row);
     for (const query of [undefined, "Test"]) {
-      await expect(service.confirm(row.id, { query, musicbrainzId: match.musicbrainzId }, deadline()))
-        .rejects.toMatchObject({ code: "NOT_A_COVER" });
+      await expect(
+        service.confirm(
+          row.id,
+          { query, musicbrainzId: match.musicbrainzId },
+          deadline(),
+        ),
+      ).rejects.toMatchObject({ code: "NOT_A_COVER" });
     }
     expect(search).not.toHaveBeenCalled();
     expect(lookup).not.toHaveBeenCalled();
     expect(execute).toHaveBeenCalledTimes(1);
   });
 
-  test.each(["unclear", "unrecognized"])("%s cover supports verified manual correction", async (coverIssue) => {
-    const { service, execute, match } = await setup();
-    execute.mockResolvedValueOnce({ data: { coverIssue, candidates: [] } });
-    const { row } = await service.start(randomUUID(), image(), deadline());
-    expect(view(row)).toMatchObject({ status: "needs_confirmation", coverIssue, candidates: [] });
-    const query = "Test";
-    await expect(service.confirm(row.id, { query, musicbrainzId: randomUUID() }, deadline())).rejects.toMatchObject({ status: 400 });
-    const done = await service.confirm(row.id, { query, musicbrainzId: match.musicbrainzId }, deadline());
-    expect(done.status).toBe("completed");
-    expect(execute).toHaveBeenCalledTimes(1);
-  });
+  test.each(["unclear", "unrecognized"])(
+    "%s cover supports verified manual correction",
+    async (coverIssue) => {
+      const { service, execute, match } = await setup();
+      execute.mockResolvedValueOnce({ data: { coverIssue, candidates: [] } });
+      const { row } = await service.start(randomUUID(), image(), deadline());
+      expect(view(row)).toMatchObject({
+        status: "needs_confirmation",
+        coverIssue,
+        candidates: [],
+      });
+      const query = "Test";
+      await expect(
+        service.confirm(
+          row.id,
+          { query, musicbrainzId: randomUUID() },
+          deadline(),
+        ),
+      ).rejects.toMatchObject({ status: 400 });
+      const done = await service.confirm(
+        row.id,
+        { query, musicbrainzId: match.musicbrainzId },
+        deadline(),
+      );
+      expect(done.status).toBe("completed");
+      expect(execute).toHaveBeenCalledTimes(1);
+    },
+  );
 
   test("multiple catalog results never silently choose the first candidate", async () => {
     const { service, search, lookup, match } = await setup();
-    search.mockResolvedValueOnce([match, { ...match, musicbrainzId: randomUUID() }]);
+    search.mockResolvedValueOnce([
+      match,
+      { ...match, musicbrainzId: randomUUID() },
+    ]);
     const { row } = await service.start(randomUUID(), image(), deadline());
     expect(view(row).candidates).toHaveLength(2);
     expect(lookup).not.toHaveBeenCalled();
@@ -321,42 +599,97 @@ export function scanScenarios(db: NodePgDatabase) {
     const { service, execute } = await setup();
     execute.mockRejectedValueOnce(new AIError("TIMEOUT"));
     const { row } = await service.start(randomUUID(), image(), deadline());
-    expect(view(row)).toMatchObject({ status: "failed", retry: "image", error: { code: "AI_TIMEOUT" } });
-    await expect(service.retry(row.id, row.revision, deadline())).rejects.toMatchObject({ status: 400 });
-    const retry = () => service.retry(row.id, row.revision, deadline(), image());
+    expect(view(row)).toMatchObject({
+      status: "failed",
+      retry: "image",
+      error: { code: "AI_TIMEOUT" },
+    });
+    await expect(
+      service.retry(row.id, row.revision, deadline()),
+    ).rejects.toMatchObject({ status: 400 });
+    const retry = () =>
+      service.retry(row.id, row.revision, deadline(), image());
     await Promise.allSettled([retry(), retry()]);
     expect((await retry()).status).toBe("completed");
     expect(execute).toHaveBeenCalledTimes(2);
   });
 
-  test("catalog search and lookup failures retry without a photo or new AI charge", async () => {
+  test("catalog search and lookup failures retry without a photo or new AI charge", async ({
+    onTestFinished,
+  }) => {
+    const events = vi.spyOn(analytics, "track");
+    onTestFinished(() => {
+      events.mockRestore();
+    });
     const { service, execute, search, lookup } = await setup();
     search.mockRejectedValueOnce(new MetadataError("TIMEOUT"));
     lookup.mockRejectedValueOnce(new MetadataError("UNAVAILABLE"));
     const key = randomUUID();
     const { row } = await service.start(key, image(), deadline());
     const other = await setup();
-    await expect(other.service.readByKey(key)).rejects.toMatchObject({ status: 404 });
+    await expect(other.service.readByKey(key)).rejects.toMatchObject({
+      status: 404,
+    });
     expect(view(await service.readByKey(key))).toMatchObject({
-      id: row.id, retry: "metadata", error: { code: "METADATA_TIMEOUT" },
+      id: row.id,
+      retry: "metadata",
+      error: { code: "METADATA_TIMEOUT" },
     });
     expect((await service.start(key, image(), deadline())).created).toBe(false);
     const result = await service.retry(row.id, row.revision, deadline());
-    expect(view(result)).toMatchObject({ retry: "metadata", error: { code: "METADATA_UNAVAILABLE" } });
+    expect(view(result)).toMatchObject({
+      retry: "metadata",
+      error: { code: "METADATA_UNAVAILABLE" },
+    });
     const done = await service.retry(row.id, result.revision, deadline());
     expect(done.status).toBe("completed");
+    expect(events.mock.calls.map(([, event, tags]) => [event, tags])).toEqual([
+      [
+        "Scan started",
+        { provider: "unknown", billing: "unknown", shop: false },
+      ],
+      [
+        "Scan failed",
+        {
+          provider: "unknown",
+          stage: "musicbrainz_search",
+          error: "METADATA_TIMEOUT",
+        },
+      ],
+      ["Scan retried", { type: "metadata" }],
+      [
+        "Scan failed",
+        {
+          provider: "unknown",
+          stage: "verification",
+          error: "METADATA_UNAVAILABLE",
+        },
+      ],
+      ["Scan retried", { type: "metadata" }],
+      [
+        "Scan completed",
+        { provider: "unknown", method: "automatic", shop: false },
+      ],
+    ]);
     expect(execute).toHaveBeenCalledTimes(1);
     expect(search).toHaveBeenCalledTimes(2);
   });
 
   test("malformed results and timeouts cannot write an album or raw failure details", async () => {
     const { service, execute, lookup } = await setup();
-    execute.mockResolvedValueOnce({ data: { coverIssue: null, candidates: [{ ...hint, raw: "sensitive" }] } });
+    execute.mockResolvedValueOnce({
+      data: { coverIssue: null, candidates: [{ ...hint, raw: "sensitive" }] },
+    });
     const { row } = await service.start(randomUUID(), image(), deadline());
     expect(row.status).toBe("failed");
     expect(JSON.stringify(row)).not.toContain("sensitive");
     execute.mockImplementationOnce(() => new Promise(() => {}));
-    const timed = await service.retry(row.id, row.revision, Date.now() + 50, image());
+    const timed = await service.retry(
+      row.id,
+      row.revision,
+      Date.now() + 50,
+      image(),
+    );
     expect(view(timed).error?.code).toBe("TIMEOUT");
     expect(lookup).not.toHaveBeenCalled();
   });

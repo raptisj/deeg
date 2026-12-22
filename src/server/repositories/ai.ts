@@ -1,14 +1,22 @@
 import "server-only";
 import { and, eq, gte, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import { aiCredentials, aiUsage, scans, userSettings } from "../../db/schema/app";
+import {
+  aiCredentials,
+  aiUsage,
+  scans,
+  userSettings,
+} from "../../db/schema/app";
 import type { Provider } from "../../lib/ai-settings";
 import type { seal } from "../../lib/encryption";
 import type { AIConfig } from "../ai/config";
 import { AIError, type Usage } from "../ai/errors";
 import { ownedBy } from "./ownership";
 
-type Entry = Pick<typeof aiUsage.$inferInsert, "provider" | "model" | "operation" | "billingMode" | "requestId" | "scanId">;
+type Entry = Pick<
+  typeof aiUsage.$inferInsert,
+  "provider" | "model" | "operation" | "billingMode" | "requestId" | "scanId"
+>;
 
 function utcDay(now: Date) {
   const start = new Date(now);
@@ -30,38 +38,74 @@ export function aiRepository(db: NodePgDatabase, owner: { id: string }) {
 
   return {
     async settings() {
-      const [row] = await db.select({
-        preferredProvider: userSettings.preferredProvider, billingMode: userSettings.billingMode,
-      }).from(userSettings).where(scope.settings);
+      const [row] = await db
+        .select({
+          preferredProvider: userSettings.preferredProvider,
+          billingMode: userSettings.billingMode,
+        })
+        .from(userSettings)
+        .where(scope.settings);
       return row ?? { preferredProvider: null, billingMode: null };
     },
-    async configure(preferredProvider: Provider, billingMode: "byok" | "hosted") {
+    async configure(
+      preferredProvider: Provider,
+      billingMode: "byok" | "hosted",
+    ) {
       const values = { preferredProvider, billingMode };
-      await db.insert(userSettings).values({ userId, ...values })
-        .onConflictDoUpdate({ target: userSettings.userId, set: values });
+      const [row] = await db
+        .insert(userSettings)
+        .values({ userId, ...values })
+        .onConflictDoUpdate({ target: userSettings.userId, set: values })
+        .returning({ previous: sql<Provider | null>`old.preferred_provider` });
+      return row.previous !== preferredProvider;
     },
     async present() {
-      return db.select({ provider: aiCredentials.provider }).from(aiCredentials).where(eq(aiCredentials.userId, userId));
+      return db
+        .select({ provider: aiCredentials.provider })
+        .from(aiCredentials)
+        .where(eq(aiCredentials.userId, userId));
     },
     async read(provider: Provider) {
-      const [row] = await db.select().from(aiCredentials).where(matches(provider));
+      const [row] = await db
+        .select()
+        .from(aiCredentials)
+        .where(matches(provider));
       if (!row) throw new AIError("KEY_REQUIRED");
       return row;
     },
     async save(provider: Provider, encrypted: ReturnType<typeof seal>) {
-      await db.insert(aiCredentials).values({ userId, provider, ...encrypted })
-        .onConflictDoUpdate({ target: [aiCredentials.userId, aiCredentials.provider], set: encrypted });
+      const [row] = await db
+        .insert(aiCredentials)
+        .values({ userId, provider, ...encrypted })
+        .onConflictDoUpdate({
+          target: [aiCredentials.userId, aiCredentials.provider],
+          set: encrypted,
+        })
+        .returning({ added: sql<boolean>`old.id is null` });
+      return row.added;
     },
     async remove(provider: Provider) {
-      await db.delete(aiCredentials).where(matches(provider));
+      return (
+        (await db.delete(aiCredentials).where(matches(provider))).rowCount === 1
+      );
     },
     async allowance(limits: AIConfig["hosted"]) {
       const { start, resetAt } = utcDay(new Date());
-      const [row] = await db.select({
-        used: usedToday,
-        unavailable: limits ? overBudget(limits) : sql<boolean>`true`,
-      }).from(aiUsage).where(and(eq(aiUsage.billingMode, "hosted"), gte(aiUsage.createdAt, start)));
-      return { limit: limits?.limit ?? null, used: row.used, resetAt, hostedAvailable: !row.unavailable };
+      const [row] = await db
+        .select({
+          used: usedToday,
+          unavailable: limits ? overBudget(limits) : sql<boolean>`true`,
+        })
+        .from(aiUsage)
+        .where(
+          and(eq(aiUsage.billingMode, "hosted"), gte(aiUsage.createdAt, start)),
+        );
+      return {
+        limit: limits?.limit ?? null,
+        used: row.used,
+        resetAt,
+        hostedAvailable: !row.unavailable,
+      };
     },
     async reserve(entry: Entry, limits: AIConfig["hosted"]) {
       await db.transaction(async (tx) => {
@@ -69,51 +113,100 @@ export function aiRepository(db: NodePgDatabase, owner: { id: string }) {
         if (entry.billingMode === "hosted") {
           await tx.execute(sql`select pg_advisory_xact_lock(301, 1)`);
         } else if (entry.operation === "validate") {
-          await tx.execute(sql`select pg_advisory_xact_lock(302, hashtext(${userId}))`);
+          await tx.execute(
+            sql`select pg_advisory_xact_lock(302, hashtext(${userId}))`,
+          );
         }
         if (entry.operation === "enrich") {
-          await tx.execute(sql`select pg_advisory_xact_lock(303, hashtext(${userId}))`);
+          await tx.execute(
+            sql`select pg_advisory_xact_lock(303, hashtext(${userId}))`,
+          );
         }
         const now = new Date();
         if (entry.operation === "validate" || entry.operation === "enrich") {
           const limit = entry.operation === "validate" ? 5 : 10;
-          const recent = await tx.select({ id: aiUsage.id }).from(aiUsage).where(and(
-            eq(aiUsage.userId, userId), eq(aiUsage.operation, entry.operation),
-            gte(aiUsage.createdAt, new Date(now.getTime() - 60000)),
-          )).limit(limit);
+          const recent = await tx
+            .select({ id: aiUsage.id })
+            .from(aiUsage)
+            .where(
+              and(
+                eq(aiUsage.userId, userId),
+                eq(aiUsage.operation, entry.operation),
+                gte(aiUsage.createdAt, new Date(now.getTime() - 60000)),
+              ),
+            )
+            .limit(limit);
           if (recent.length >= limit) throw new AIError("RATE_LIMIT");
         }
         if (entry.operation !== "validate") {
           if (!entry.scanId) throw new AIError("INVALID_INPUT");
-          const [scan] = await tx.select({ id: scans.id }).from(scans)
-            .where(scope.record(scans, entry.scanId)).for("key share");
+          const [scan] = await tx
+            .select({ id: scans.id })
+            .from(scans)
+            .where(scope.record(scans, entry.scanId))
+            .for("key share");
           if (!scan) throw new AIError("NOT_FOUND");
         }
         let reservedCost: string | null = null;
         if (entry.billingMode === "hosted") {
           if (!limits || !entry.scanId) throw new AIError("NOT_CONFIGURED");
-          const [state] = await tx.select({
-            used: usedToday,
-            sameScan: sql<boolean>`bool_or(${aiUsage.scanId} = ${entry.scanId})`,
-            overBudget: overBudget(limits),
-          }).from(aiUsage).where(and(eq(aiUsage.billingMode, "hosted"), gte(aiUsage.createdAt, utcDay(now).start)));
-          if (!state.sameScan && state.used >= limits.limit) throw new AIError("QUOTA");
+          const [state] = await tx
+            .select({
+              used: usedToday,
+              sameScan: sql<boolean>`bool_or(${aiUsage.scanId} = ${entry.scanId})`,
+              overBudget: overBudget(limits),
+            })
+            .from(aiUsage)
+            .where(
+              and(
+                eq(aiUsage.billingMode, "hosted"),
+                gte(aiUsage.createdAt, utcDay(now).start),
+              ),
+            );
+          if (!state.sameScan && state.used >= limits.limit)
+            throw new AIError("QUOTA");
           if (state.overBudget) throw new AIError("HOSTED_UNAVAILABLE");
-          reservedCost = (BigInt(limits.reserve) / 1000000n).toString() + "." +
+          reservedCost =
+            (BigInt(limits.reserve) / 1000000n).toString() +
+            "." +
             (limits.reserve % 1000000).toString().padStart(6, "0");
         }
-        const inserted = await tx.insert(aiUsage).values({
-          ...entry, userId, status: "reserved", createdAt: now, reservedCost,
-          currency: reservedCost ? "USD" : null,
-        }).onConflictDoNothing().returning({ id: aiUsage.id });
+        const inserted = await tx
+          .insert(aiUsage)
+          .values({
+            ...entry,
+            userId,
+            status: "reserved",
+            createdAt: now,
+            reservedCost,
+            currency: reservedCost ? "USD" : null,
+          })
+          .onConflictDoNothing()
+          .returning({ id: aiUsage.id });
         if (!inserted.length) throw new AIError("DUPLICATE_REQUEST");
       });
     },
-    async finish(requestId: string, status: "succeeded" | "failed" | "unknown", usage: Usage) {
-      await db.update(aiUsage).set({
-        status, inputTokens: usage.inputTokens, outputTokens: usage.outputTokens,
-        estimatedCost: usage.estimatedCost, currency: usage.estimatedCost != null ? "USD" : undefined,
-      }).where(and(eq(aiUsage.requestId, requestId), eq(aiUsage.userId, userId), eq(aiUsage.status, "reserved")));
+    async finish(
+      requestId: string,
+      status: "succeeded" | "failed" | "unknown",
+      usage: Usage,
+    ) {
+      await db
+        .update(aiUsage)
+        .set({
+          status,
+          inputTokens: usage.inputTokens,
+          outputTokens: usage.outputTokens,
+          estimatedCost: usage.estimatedCost,
+          currency: usage.estimatedCost != null ? "USD" : undefined,
+        })
+        .where(
+          and(
+            eq(aiUsage.requestId, requestId),
+            eq(aiUsage.userId, userId),
+            eq(aiUsage.status, "reserved"),
+          ),
+        );
     },
   };
 }

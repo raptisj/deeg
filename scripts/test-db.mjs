@@ -15,6 +15,7 @@ const passwordOnly = process.argv[2] === "password-only";
 const browser = passwordOnly || process.argv[2] === "e2e";
 const env = {
   ...process.env,
+  LOGSNAG_TOKEN: "", LOGSNAG_PROJECT: "",
   MIGRATION_ALLOW_REMOTE: "false",
   // Match secure session cookies in the production browser server and test identities.
   ...(browser ? { NODE_ENV: "production" } : {}),

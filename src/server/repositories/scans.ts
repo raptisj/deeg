@@ -26,6 +26,7 @@ const progress = z.object({
   hints: identification.shape.candidates.default([]),
   matches: z.array(candidate).max(50).default([]),
   selected: candidate.optional(),
+  method: z.enum(["automatic", "suggestion", "manual"]).optional(),
   failure: z.object({ status: z.int(), error: problem }).optional(),
   deadline: z.number().optional(),
 });
@@ -37,6 +38,7 @@ function unpack(row: Row) {
   return {
     id: row.id,
     albumId: row.albumId,
+    hasShop: !!row.shopId,
     status: row.status,
     ...state.data,
   };
@@ -123,6 +125,7 @@ export function scanRepository(db: NodePgDatabase, owner: { id: string }) {
     ) {
       const next = progress.parse({
         choice: row.choice,
+        method: status === "completed" ? undefined : row.method,
         recognitionProvider: row.recognitionProvider,
         ...data,
         revision: randomUUID(),

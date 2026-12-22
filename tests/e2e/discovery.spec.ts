@@ -6,7 +6,7 @@ import { testAuth } from "../test-auth";
 
 test("personal discovery rejects anonymous requests before validation", async ({ request }) => {
   for (const [method, path] of [["GET", "digs?view=home"], ["GET", "shops"], ["GET", "shops/bad/scans"], ["GET", "albums/bad/shops"], ["PATCH", "scans/bad"], ["GET", "scans"], ["DELETE", "scans/bad"], ["GET", "library"],
-    ["POST", "library"], ["PATCH", "library/bad"], ["DELETE", "library/bad"]]) {
+    ["POST", "analytics"], ["POST", "library"], ["PATCH", "library/bad"], ["DELETE", "library/bad"]]) {
     const response = await request.fetch("/api/" + path, { method });
     expect(response.status()).toBe(401);
     expect(response.headers()["cache-control"]).toContain("no-store");

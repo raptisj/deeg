@@ -1,4 +1,5 @@
 import "server-only";
+import { track } from "../analytics";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
@@ -77,7 +78,9 @@ export function aiService(db: NodePgDatabase, owner: { id: string }, config: AIC
     async configure(input: unknown) {
       const settings = validate(selection, input);
       await resolve(settings.preferredProvider, settings.billingMode);
-      await repo.configure(settings.preferredProvider, settings.billingMode);
+      if (await repo.configure(settings.preferredProvider, settings.billingMode)) {
+        track(owner.id, "AI provider changed", { provider: settings.preferredProvider });
+      }
       return settings;
     },
     async save(input: unknown) {
@@ -88,11 +91,15 @@ export function aiService(db: NodePgDatabase, owner: { id: string }, config: AIC
         if (!await factory(name, model, apiKey, config.timeout!).validateCredentials()) throw new AIError("INVALID_KEY");
         return { usage: {} };
       });
-      await repo.save(name, seal(config.key!, owner.id, name, apiKey));
+      const added = await repo.save(name, seal(config.key!, owner.id, name, apiKey));
+      track(owner.id, "Personal API key updated", { provider: name, action: added ? "added" : "replaced" });
       return { provider: name, hasCredential: true };
     },
     async remove(name: unknown) {
-      await repo.remove(validate(provider, name));
+      const selected = validate(provider, name);
+      if (await repo.remove(selected)) {
+        track(owner.id, "Personal API key updated", { provider: selected, action: "removed" });
+      }
     },
     async execute(input: z.infer<typeof operation>, deadline?: number, expected?: z.infer<typeof selection>) {
       const task = validate(operation, input);

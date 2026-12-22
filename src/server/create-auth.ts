@@ -8,10 +8,19 @@ import type { readAuthEnvironment } from "./env";
 type Config = ReturnType<typeof readAuthEnvironment>;
 export type Mail = (to: string, subject: string, url: string) => Promise<void>;
 
-export function createAuth(pool: Pool, env: Config, send?: Mail) {
-  const google = env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
-    ? { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET }
-    : undefined;
+export function createAuth(
+  pool: Pool,
+  env: Config,
+  send?: Mail,
+  onRegister?: (id: string, method: "email" | "google") => void,
+) {
+  const google =
+    env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
+      ? {
+          clientId: env.GOOGLE_CLIENT_ID,
+          clientSecret: env.GOOGLE_CLIENT_SECRET,
+        }
+      : undefined;
 
   return betterAuth({
     appName: "deeg",
@@ -19,6 +28,18 @@ export function createAuth(pool: Pool, env: Config, send?: Mail) {
     trustedOrigins: [env.BETTER_AUTH_URL],
     secret: env.BETTER_AUTH_SECRET,
     database: drizzleAdapter(drizzle(pool), { provider: "pg", schema }),
+    databaseHooks: {
+      user: {
+        create: {
+          after: async (user, context) => {
+            if (context?.path === "/sign-up/email")
+              onRegister?.(user.id, "email");
+            else if (context?.params?.id === "google")
+              onRegister?.(user.id, "google");
+          },
+        },
+      },
+    },
     logger: { disabled: true },
     account: { encryptOAuthTokens: true },
     socialProviders: { google },
@@ -28,12 +49,16 @@ export function createAuth(pool: Pool, env: Config, send?: Mail) {
       maxPasswordLength: 128,
       requireEmailVerification: !env.skipEmailVerification,
       revokeSessionsOnPasswordReset: true,
-      sendResetPassword: send && (({ user, url }) => send(user.email, "Reset your deeg password", url)),
+      sendResetPassword:
+        send &&
+        (({ user, url }) => send(user.email, "Reset your deeg password", url)),
     },
     emailVerification: {
       sendOnSignUp: !env.skipEmailVerification,
       sendOnSignIn: !env.skipEmailVerification,
-      sendVerificationEmail: send && (({ user, url }) => send(user.email, "Verify your deeg email", url)),
+      sendVerificationEmail:
+        send &&
+        (({ user, url }) => send(user.email, "Verify your deeg email", url)),
     },
     rateLimit: {
       enabled: true,
@@ -48,11 +73,15 @@ export function createAuth(pool: Pool, env: Config, send?: Mail) {
     advanced: {
       disableCSRFCheck: false,
       disableOriginCheck: false,
-      useSecureCookies: process.env.NODE_ENV === "production" || env.BETTER_AUTH_URL.startsWith("https:"),
+      useSecureCookies:
+        process.env.NODE_ENV === "production" ||
+        env.BETTER_AUTH_URL.startsWith("https:"),
       // No forwarded header is trusted until the deployment proxy is configured.
       ipAddress: { ipAddressHeaders: [] },
       backgroundTasks: {
-        handler: (task) => { void task.catch(() => console.error("AUTH_DELIVERY_FAILED")); },
+        handler: (task) => {
+          void task.catch(() => console.error("AUTH_DELIVERY_FAILED"));
+        },
       },
     },
   });

@@ -1,4 +1,5 @@
 import "server-only";
+import { track } from "../analytics";
 import { randomUUID } from "node:crypto";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { ImageInput } from "../ai/contracts";
@@ -14,7 +15,8 @@ import type { getMetadata } from "./metadata";
 type AI = Pick<ReturnType<typeof aiService>, "execute">;
 type Metadata = ReturnType<typeof getMetadata>;
 const same = (left: string, right: string) =>
-  left.normalize("NFC").trim().toLowerCase() === right.normalize("NFC").trim().toLowerCase();
+  left.normalize("NFC").trim().toLowerCase() ===
+  right.normalize("NFC").trim().toLowerCase();
 
 async function bounded<T>(deadline: number, run: () => Promise<T>) {
   const ms = deadline - Date.now();
@@ -33,35 +35,57 @@ async function bounded<T>(deadline: number, run: () => Promise<T>) {
 }
 
 export function scanService(
-  db: NodePgDatabase, owner: { id: string }, ai: AI, metadata: Metadata,
+  db: NodePgDatabase,
+  owner: { id: string },
+  ai: AI,
+  metadata: Metadata,
   onCompleted?: (group: string) => void,
   requestId: string = randomUUID(),
   requireDefault = false,
 ) {
   const repo = scanRepository(db, owner);
-  type Stage = "recognition" | "musicbrainz_search" | "verification" | "recovery";
+  type Stage =
+    | "recognition"
+    | "musicbrainz_search"
+    | "verification"
+    | "recovery";
   function diagnostic(row: Attempt, stage: Stage, errorCode?: string) {
     // Only log categories and counts. Scan state includes private album details.
-    console.info(JSON.stringify({
-      event: "scan_stage", requestId, stage,
-      provider: row.recognitionProvider ?? row.choice?.provider ?? null,
-      outcome: errorCode ? "failed" : row.coverIssue ?? "succeeded",
-      candidateCount: row.hints.length,
-      matchCount: stage === "musicbrainz_search" ? row.matches.length : undefined,
-      errorCode,
-    }));
+    console.info(
+      JSON.stringify({
+        event: "scan_stage",
+        requestId,
+        stage,
+        provider: row.recognitionProvider ?? row.choice?.provider ?? null,
+        outcome: errorCode ? "failed" : (row.coverIssue ?? "succeeded"),
+        candidateCount: row.hints.length,
+        matchCount:
+          stage === "musicbrainz_search" ? row.matches.length : undefined,
+        errorCode,
+      }),
+    );
   }
 
-  function failed(row: Attempt, cause: unknown, stage: Stage) {
+  async function failed(row: Attempt, cause: unknown, stage: Stage) {
     const problem = failure(cause, row.choice?.provider);
     diagnostic(row, stage, problem.error.code);
-    return repo.move(row, "failed", {
-      hints: row.hints, matches: row.matches, selected: row.selected, failure: problem,
+    const result = await repo.move(row, "failed", {
+      hints: row.hints,
+      matches: row.matches,
+      selected: row.selected,
+      failure: problem,
     });
+    track(owner.id, "Scan failed", {
+      stage,
+      error: problem.error.code,
+      provider: row.recognitionProvider ?? row.choice?.provider ?? "unknown",
+    });
+    return result;
   }
 
   async function recover(row: Attempt) {
-    if (row.deadline && row.deadline <= Date.now()) return failed(row, new ScanError("TIMEOUT"), "recovery");
+    if (row.deadline && row.deadline <= Date.now())
+      return failed(row, new ScanError("TIMEOUT"), "recovery");
     return row;
   }
 
@@ -70,16 +94,30 @@ export function scanService(
     let albumId: string;
     let facts: Candidate;
     try {
-      const album = await bounded(deadline, () => metadata.verify(selected, { requestId, deadline }));
+      const album = await bounded(deadline, () =>
+        metadata.verify(selected, { requestId, deadline }),
+      );
       albumId = album.id;
       facts = candidate.parse({
-        musicbrainzId: album.musicbrainzId, artist: album.artist,
-        title: album.title, firstReleaseDate: album.firstReleaseDate,
+        musicbrainzId: album.musicbrainzId,
+        artist: album.artist,
+        title: album.title,
+        firstReleaseDate: album.firstReleaseDate,
       });
     } catch (error) {
       return failed(row, error, "verification");
     }
-    const completed = await repo.move(row, "completed", { selected: facts }, albumId);
+    const completed = await repo.move(
+      row,
+      "completed",
+      { selected: facts },
+      albumId,
+    );
+    track(owner.id, "Scan completed", {
+      method: row.method ?? "unknown",
+      provider: row.recognitionProvider ?? row.choice?.provider ?? "unknown",
+      shop: completed.hasShop,
+    });
     diagnostic(row, "verification");
     onCompleted?.(facts.musicbrainzId);
     return completed;
@@ -89,23 +127,44 @@ export function scanService(
     const found = new Map<string, Candidate>();
     try {
       for (const { artist, title } of row.hints) {
-        const results = await bounded(deadline, () => metadata.search(owner, { artist, title }, { requestId, deadline }));
+        const results = await bounded(deadline, () =>
+          metadata.search(owner, { artist, title }, { requestId, deadline }),
+        );
         for (const item of results) found.set(item.musicbrainzId, item);
       }
     } catch (error) {
-      return failed({ ...row, matches: [...found.values()] }, error, "musicbrainz_search");
+      return failed(
+        { ...row, matches: [...found.values()] },
+        error,
+        "musicbrainz_search",
+      );
     }
     const matches = [...found.values()];
     diagnostic({ ...row, matches }, "musicbrainz_search");
     const hint = row.hints[0];
     const only = matches[0];
-    if (row.hints.length === 1 && matches.length === 1 && hint.confidence === "high" &&
-        same(hint.artist, only.artist) && same(hint.title, only.title) &&
-        (hint.year === null || String(hint.year) === only.firstReleaseDate?.slice(0, 4))) {
-      const next = await repo.move(row, "verifying", { selected: only, matches, deadline });
+    if (
+      row.hints.length === 1 &&
+      matches.length === 1 &&
+      hint.confidence === "high" &&
+      same(hint.artist, only.artist) &&
+      same(hint.title, only.title) &&
+      (hint.year === null ||
+        String(hint.year) === only.firstReleaseDate?.slice(0, 4))
+    ) {
+      const next = await repo.move(row, "verifying", {
+        selected: only,
+        method: "automatic",
+        matches,
+        deadline,
+      });
       return verify(next, deadline);
     }
-    return repo.move(row, "needs_confirmation", { matches });
+    const pending = await repo.move(row, "needs_confirmation", { matches });
+    track(owner.id, "Scan needs confirmation", {
+      reason: matches.length ? "ambiguous" : "no_match",
+    });
+    return pending;
   }
 
   async function identify(row: Attempt, image: ImageInput, deadline: number) {
@@ -113,11 +172,24 @@ export function scanService(
     let hints: Attempt["hints"];
     let recognitionProvider: Attempt["recognitionProvider"];
     try {
-      const result = await bounded(deadline, () => ai.execute({
-        operation: "identify", choice: row.choice, input: image, requestId: randomUUID(), scanId: row.id,
-      }, deadline, requireDefault && row.choice ? {
-        preferredProvider: row.choice.provider, billingMode: row.choice.expectedBillingMode,
-      } : undefined));
+      const result = await bounded(deadline, () =>
+        ai.execute(
+          {
+            operation: "identify",
+            choice: row.choice,
+            input: image,
+            requestId: randomUUID(),
+            scanId: row.id,
+          },
+          deadline,
+          requireDefault && row.choice
+            ? {
+                preferredProvider: row.choice.provider,
+                billingMode: row.choice.expectedBillingMode,
+              }
+            : undefined,
+        ),
+      );
       const output = identification.safeParse(result.data);
       if (!output.success) throw new AIError("INVALID_RESPONSE");
       issue = output.data.coverIssue ?? undefined;
@@ -128,15 +200,56 @@ export function scanService(
     } finally {
       image.bytes.fill(0);
     }
-    diagnostic({ ...row, hints, recognitionProvider, coverIssue: issue }, "recognition");
-    if (issue) return repo.move(row, "needs_confirmation", { recognitionProvider, coverIssue: issue });
-    return search(await repo.move(row, "verifying", { hints, deadline, recognitionProvider }), deadline);
+    diagnostic(
+      { ...row, hints, recognitionProvider, coverIssue: issue },
+      "recognition",
+    );
+    if (issue) {
+      const pending = await repo.move(row, "needs_confirmation", {
+        recognitionProvider,
+        coverIssue: issue,
+      });
+      const reason = {
+        not_a_cover: "unrelated",
+        unclear: "unclear_cover",
+        unrecognized: "no_match",
+      } as const;
+      track(owner.id, "Scan needs confirmation", { reason: reason[issue] });
+      return pending;
+    }
+    return search(
+      await repo.move(row, "verifying", {
+        hints,
+        deadline,
+        recognitionProvider,
+      }),
+      deadline,
+    );
   }
 
   return {
-    async start(key: string, image: ImageInput, deadline: number, choice?: ScanChoice, shopId?: string, capturedAt?: Date) {
-      const { created, row } = await repo.create(key, deadline, choice, shopId, capturedAt);
-      return { created, row: await (created ? identify(row, image, deadline) : recover(row)) };
+    async start(
+      key: string,
+      image: ImageInput,
+      deadline: number,
+      choice?: ScanChoice,
+      shopId?: string,
+      capturedAt?: Date,
+    ) {
+      const { created, row } = await repo.create(
+        key,
+        deadline,
+        choice,
+        shopId,
+        capturedAt,
+      );
+      if (!created) return { created, row: await recover(row) };
+      track(owner.id, "Scan started", {
+        provider: choice?.provider ?? "unknown",
+        billing: choice?.expectedBillingMode ?? "unknown",
+        shop: row.hasShop,
+      });
+      return { created, row: await identify(row, image, deadline) };
     },
     async readByKey(key: string) {
       return recover(await repo.readByKey(key));
@@ -148,29 +261,54 @@ export function scanService(
       const row = await recover(await repo.read(id));
       const choice = confirmInput.safeParse(input).data;
       if (!choice) throw new ScanError("INVALID_INPUT");
-      if (row.status === "completed" && row.selected?.musicbrainzId === choice.musicbrainzId) return row;
-      if (row.status !== "needs_confirmation" && row.status !== "failed") throw new ScanError("CONFLICT");
+      if (
+        row.status === "completed" &&
+        row.selected?.musicbrainzId === choice.musicbrainzId
+      )
+        return row;
+      if (row.status !== "needs_confirmation" && row.status !== "failed")
+        throw new ScanError("CONFLICT");
       if (row.coverIssue === "not_a_cover") throw new ScanError("NOT_A_COVER");
       const query = choice.query;
-      const matches = query ? await bounded(deadline, () => metadata.search(owner, { q: query })) : row.matches;
-      const selected = matches.find((item) => item.musicbrainzId === choice.musicbrainzId);
+      const matches = query
+        ? await bounded(deadline, () => metadata.search(owner, { q: query }))
+        : row.matches;
+      const selected = matches.find(
+        (item) => item.musicbrainzId === choice.musicbrainzId,
+      );
       if (!selected) throw new ScanError("INVALID_CHOICE");
-      const next = await repo.move(row, "verifying", { selected, matches, deadline });
+      const next = await repo.move(row, "verifying", {
+        selected,
+        matches,
+        deadline,
+        method: query ? "manual" : "suggestion",
+      });
       return verify(next, deadline);
     },
-    async retry(id: string, revision: string, deadline: number, image?: ImageInput) {
+    async retry(
+      id: string,
+      revision: string,
+      deadline: number,
+      image?: ImageInput,
+    ) {
       const row = await recover(await repo.read(id));
       if (row.revision !== revision) return row;
       if (row.status !== "failed") throw new ScanError("CONFLICT");
       if (row.selected || row.hints.length) {
         if (image) throw new ScanError("INVALID_INPUT");
         const next = await repo.move(row, "verifying", {
-          selected: row.selected, matches: row.matches, hints: row.hints, deadline,
+          selected: row.selected,
+          matches: row.matches,
+          hints: row.hints,
+          deadline,
         });
+        track(owner.id, "Scan retried", { type: "metadata" });
         return row.selected ? verify(next, deadline) : search(next, deadline);
       }
       if (!image) throw new ScanError("INVALID_IMAGE");
-      return identify(await repo.move(row, "identifying", { deadline }), image, deadline);
+      const next = await repo.move(row, "identifying", { deadline });
+      track(owner.id, "Scan retried", { type: "image" });
+      return identify(next, image, deadline);
     },
   };
 }
