@@ -99,8 +99,16 @@ test("saved covers stay local across reconnect and reload, separate from immedia
   expect(keys[1]).toBe(keys[2]);
   expect(new Set(keys).size).toBe(3);
   await page.reload();
-  await button("Review").click();
   const review = page.getByRole("region", { name: "Saved covers" });
+  const summary = review.getByText("0 identified · 1 needs attention · 0 remaining");
+  await expect(button("Review")).toBeVisible();
+  await expect(summary).toBeHidden();
+  await button("Review").click();
+  await expect(summary).toBeVisible();
+  await button("Close review").click();
+  await expect(summary).toBeHidden();
+  await button("Review").click();
+  await expect(summary).toBeVisible();
   await expect(review).not.toContainText(/openai|gemini|hosted|scans available|scans may incur charges|saving uses no allowance/i);
   await expect(review).toContainText("Record · Example");
   await expect(review.getByAltText("Cover thumbnail")).toBeVisible();

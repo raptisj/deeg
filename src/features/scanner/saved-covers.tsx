@@ -319,10 +319,11 @@ export function SavedCovers({ queue, busy }: { queue: Queue; busy: boolean }) {
         </div>
       )}
       {queue.returned && !!left && !queue.running && <p role="status">You’re back online. You have {count(left)} ready to scan.</p>}
-      {(queue.running || queue.identified > 0 || queue.notice || n !== left) && (
+      {expanded && (queue.running || queue.identified > 0 || queue.notice || n !== left) && (
         <p role="status">{queue.identified} identified · {n - left} {n - left === 1 ? "needs" : "need"} attention · {left} remaining</p>
       )}
       {queue.running && <Button onClick={() => queue.pause()}>Pause</Button>}
+      {!expanded && !n && !queue.running && <p role="status">Saved to History.</p>}
       {!n && !queue.running && <Button variant="link" onClick={queue.dismiss}>Dismiss</Button>}
       {queue.notice && <p role="status">{queue.notice}</p>}
       {!!n && (expanded || queue.returned || !!queue.remaining.length) &&
