@@ -6,7 +6,7 @@
 
 1. Take a photo or select a gallery image. **Scan cover** still submits one cover immediately when eligible. **Save for later** moves the preview into the queue and frees the scanner. Saving works even at the daily hosted limit and consumes no allowance.
 2. Open **Review** to check thumbnails, original branches, selection times and expiry. Remove unwanted covers or select a subset. For example, with five hosted scans left and twelve photos, select five and leave the other seven on the device.
-3. Choose **Scan all** or **Scan selected**. Keep Home visible. The app submits one cover at a time. Newly saved covers wait for a separate selection.
+3. Choose **Scan all** or **Scan selected**. Keep Home visible. The app submits one cover at a time. A spinner shows when processing is underway. Open Review to see which cover is being processed. Newly saved covers wait for a separate selection.
 4. **Pause** lets the current request settle. Losing connectivity or hiding Home pauses further submissions. After returning, check the selection and choose **Resume**. Restoring, reconnecting or opening another tab never starts an upload.
 
 ## What happens to each cover?
@@ -14,7 +14,7 @@
 | Outcome | What the listener can do |
 | --- | --- |
 | Verified | Find it in History. The batch leaves album pages closed, avoiding automatic insight requests. |
-| Uncertain | Return to Review, choose a candidate or search manually. Other covers can proceed. |
+| Uncertain | Return to Review, choose a candidate or search manually. The selected album stays highlighted during verification. A confirmation appears when the album is saved to History. |
 | No matches | Check the suggested artist and title when available, edit the search field or choose **Retry recognition** to submit the photo again. This may incur charges. |
 | MusicBrainz unavailable after recognition | Retry metadata using the saved result without a second recognition call. |
 | Interrupted submission | Check the scan status or resume the original attempt. Recovery reuses its identity to avoid duplicate charges. |

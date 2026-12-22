@@ -466,6 +466,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
       )}
       {scan && !waiting && !scan.verified && issue !== "not_a_cover" && (
         <Matches scan={scan} matches={matches} busy={busy} hostedLimit={hostedLimit}
+          pendingId={mutation.isPending ? mutation.variables.selected?.musicbrainzId : undefined}
           submit={submit} clearNotice={() => setNotice("")} />
       )}
       {(preview || scan || busy) && (

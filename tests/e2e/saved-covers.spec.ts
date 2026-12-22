@@ -232,10 +232,14 @@ test("pause settles the active request, excludes new covers and allows only one 
   await page.getByRole("button", { name: "Review" }).click();
   await page.getByRole("button", { name: "Scan all 2 covers" }).click();
   await expect.poll(() => keys.length).toBe(1);
+  const progress = page.getByText("Scanning cover 1 of 2…");
+  await expect(progress).toBeVisible();
+  await expect(page.locator('article[aria-busy="true"]')).toHaveCount(1);
   await page.getByRole("button", { name: "Pause" }).click();
   first.resolve();
   const resume = page.getByRole("button", { name: "Resume" });
   await expect(resume).toBeEnabled();
+  await expect(progress).toBeHidden();
   await add();
   await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(1);
   await resume.click();
@@ -278,7 +282,21 @@ test("saved scans recheck billing before upload and reuse server metadata after 
     expect(route.request().headers()["idempotency-key"]).toBe(revision);
     expect(route.request().postDataBuffer()).toBeNull();
     return route.fulfill({ json: {
-      ...attempt, retry: null, error: null, status: "completed", albumId: randomUUID(),
+      ...attempt, retry: null, error: null, status: "needs_confirmation",
+    } });
+  });
+  const album = { musicbrainzId: randomUUID(), title: "Madar", artist: "Jan Garbarek", firstReleaseDate: "1994" };
+  const search = Promise.withResolvers<void>();
+  const confirm = Promise.withResolvers<void>();
+  await page.route("**/api/albums/search?*", async route => {
+    await search.promise;
+    return route.fulfill({ json: { candidates: [album, { ...album, musicbrainzId: randomUUID(), artist: "Other" }] } });
+  });
+  await page.route("**/api/scans/" + id + "/confirm", async route => {
+    expect(route.request().postDataJSON()).toEqual({ query: "Madar", musicbrainzId: album.musicbrainzId });
+    await confirm.promise;
+    return route.fulfill({ json: {
+      ...attempt, retry: null, error: null, status: "completed", verified: album, albumId: randomUUID(),
     } });
   });
   await page.reload();
@@ -304,6 +322,24 @@ test("saved scans recheck billing before upload and reuse server metadata after 
   await page.getByRole("button", { name: "Review" }).click();
   await expect(page.getByAltText("Cover thumbnail")).toHaveCount(0);
   await page.getByRole("button", { name: "Retry MusicBrainz" }).click();
+  await page.getByLabel("Search by artist or album").fill("Madar");
+  const searchButton = page.getByRole("button", { name: "Search", exact: true });
+  await searchButton.click();
+  await expect(searchButton).toHaveAttribute("aria-busy", "true");
+  search.resolve();
+  const match = page.getByRole("button", { name: /Madar.*Jan Garbarek/ });
+  const other = page.getByRole("button", { name: /Madar.*Other/ });
+  await expect(match).toHaveCSS("border-top-width", "1px");
+  const background = await match.evaluate(el => getComputedStyle(el).backgroundColor);
+  await match.click();
+  await expect(match).toContainText("Verifying…");
+  await expect(match).not.toHaveCSS("background-color", background);
+  await expect(other).toHaveAttribute("aria-busy", "false");
+  await expect(other).toBeDisabled();
+  await expect(page.getByText("Verifying album…")).toBeVisible();
+  confirm.resolve();
+  await expect(page.locator('[data-slot="toast"]')).toHaveText("Album saved to History.");
+  await expect(page.getByText("Verifying album…")).toBeHidden();
   await expect(page.getByText(/1 identified/)).toBeVisible();
   expect(uploads).toBe(1);
   await expect.poll(() => retries).toBe(1);

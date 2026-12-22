@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { LoaderCircle } from "lucide-react";
+import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api";
 import { useScanCompleted } from "@/components/dashboard-queries";
@@ -18,7 +20,8 @@ export function useSavedCovers(owner: string) {
   const [online, setOnline] = useState(true);
   const [returned, setReturned] = useState(false);
   const [notice, setNotice] = useState("");
-  const [running, setRunning] = useState(false);
+  const toast = useToast();
+  const [processing, setProcessing] = useState<{ key: string; label: string; pendingId?: string }>();
   const [identified, setIdentified] = useState(0);
   const [remaining, setRemaining] = useState<string[]>([]);
   const [billing, setBilling] = useState<ScanChoice>();
@@ -129,7 +132,15 @@ export function useSavedCovers(owner: string) {
     const signal = controller.signal;
     active.current = controller;
     paused.current = false;
-    setRunning(true);
+    const ordered = selection.toSorted((a, b) => Number(needsCheck(b)) - Number(needsCheck(a)));
+    function progress(item: SavedCover, index: number) {
+      const label = operation?.selected ? "Verifying album…"
+        : needsCheck(item) ? "Checking scan status…"
+        : item.scan?.retry === "metadata" ? "Checking MusicBrainz…"
+        : ordered.length > 1 ? `Scanning cover ${index + 1} of ${ordered.length}…` : "Scanning cover…";
+      setProcessing({ key: item.key, label, pendingId: operation?.selected?.musicbrainzId });
+    }
+    progress(ordered[0], 0);
     setNotice("");
     // Reviewing one ambiguous result must not replace the paused batch or
     // expand the user's selection to covers saved since it started.
@@ -142,13 +153,16 @@ export function useSavedCovers(owner: string) {
     try {
       await withQueueLock(async () => {
         // Reconcile unknown outcomes before advancing to new submissions.
-        const ordered = selection.toSorted((a, b) => Number(needsCheck(b)) - Number(needsCheck(a)));
-        for (const item of ordered) {
+        for (const [index, item] of ordered.entries()) {
           if (stopped()) break;
+          if (index) progress(item, index);
           const outcome = await processCover(item, operation ?? { action: "scan" }, choice, signal, stopped);
           if (!outcome || signal.aborted) break;
           setRemaining(keys => keys.filter(key => key !== item.key));
-          if (outcome.completed) setIdentified(n => n + 1);
+          if (outcome.completed) {
+            setIdentified(n => n + 1);
+            if (operation?.selected) toast("Album saved to History.");
+          }
           await changed(outcome.completed);
           if (outcome.pause) {
             pause(outcome.pause);
@@ -165,7 +179,7 @@ export function useSavedCovers(owner: string) {
         await changed();
         void client.invalidateQueries({ queryKey: ["scan-options"] });
         active.current = null;
-        setRunning(false);
+        setProcessing(undefined);
       }
     }
   }
@@ -176,7 +190,7 @@ export function useSavedCovers(owner: string) {
     setReturned(false);
   }
 
-  return { items, online, returned, changed, pause, running, notice, setNotice, start, edit, dismiss,
+  return { items, online, returned, changed, pause, processing, running: !!processing, notice, setNotice, start, edit, dismiss,
     remaining, billing, identified };
 }
 
@@ -231,6 +245,7 @@ function Resolve({ item, queue, blocked, choice, capacity }: {
       {mismatch && <p>Restore the original provider and billing mode to retry.</p>}
       {matches.searchResults.isError && <p role="alert">{requestMessage(matches.searchResults.error)}</p>}
       <Matches matches={matches} scan={scan} busy={blocked || matches.searchResults.isFetching}
+        pendingId={queue.processing?.key === item.key ? queue.processing.pendingId : undefined}
         hostedLimit={scan.retry === "image" && (!capacity || mismatch)}
         clearNotice={() => queue.setNotice("")}
         submit={(action, selected) => queue.start([item], choice, {
@@ -267,7 +282,8 @@ function Review({ queue, expanded, busy }: { queue: Queue; expanded: boolean; bu
       {expanded && queue.items.map(item => {
         const checked = selected.includes(item);
         return (
-          <article key={item.key} className="space-y-3 border-t py-3">
+          <article key={item.key} aria-busy={queue.processing?.key === item.key}
+            className="space-y-3 border-t py-3 aria-busy:border-accent">
             <div className="flex flex-wrap items-center gap-3">
               {ready(item) && <input type="checkbox" className="size-5" aria-label="Select cover"
                 checked={checked} disabled={queue.running} onChange={() => setPicked(checked
@@ -322,7 +338,15 @@ export function SavedCovers({ queue, busy }: { queue: Queue; busy: boolean }) {
       {expanded && (queue.running || queue.identified > 0 || queue.notice || n !== left) && (
         <p role="status">{queue.identified} identified · {n - left} {n - left === 1 ? "needs" : "need"} attention · {left} remaining</p>
       )}
-      {queue.running && <Button onClick={() => queue.pause()}>Pause</Button>}
+      {queue.processing && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p role="status" className="flex items-center gap-2 text-sm font-semibold">
+            <LoaderCircle aria-hidden className="size-5 motion-safe:animate-spin" />
+            {expanded ? queue.processing.label : "Processing saved cover…"}
+          </p>
+          <Button onClick={() => queue.pause()}>Pause</Button>
+        </div>
+      )}
       {!expanded && !n && !queue.running && <p role="status">Saved to History.</p>}
       {!n && !queue.running && <Button variant="link" onClick={queue.dismiss}>Dismiss</Button>}
       {queue.notice && <p role="status">{queue.notice}</p>}
