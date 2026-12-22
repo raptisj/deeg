@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import { getDb } from "../../db";
 import { metadataRepository } from "../repositories/metadata";
@@ -18,14 +19,17 @@ function singleFlight<T>(flights: Map<string, Promise<T>>, key: string, load: ()
 
 const normalize = (value: string) => value.normalize("NFC").toLowerCase().replace(/\s+/g, " ");
 
+const candidates = z.array(candidate).max(10);
+const emptySearchTtlMs = 60 * 60 * 1000;
+
 function checkIdentity(selected: Candidate, result: Candidate) {
   if (selected.musicbrainzId !== result.musicbrainzId ||
       normalize(selected.artist) !== normalize(result.artist) ||
       normalize(selected.title) !== normalize(result.title)) throw new MetadataError("MISMATCH");
 }
 
-export function metadataService(repo: Repository, provider: Pick<ReturnType<typeof musicBrainz>, "lookup" | "search">, ttlMs: number) {
-  const searches = new Map<string, { expires: number; results: Candidate[] }>();
+export function metadataService(repo: Repository, provider: Pick<ReturnType<typeof musicBrainz>, "lookup" | "search">, ttlMs = 365 * 24 * 60 * 60 * 1000) {
+  const manualSearches = new Map<string, { expires: number; results: Candidate[] }>();
   const pendingSearches = new Map<string, Promise<Candidate[]>>();
   const verifications = new Map<string, Promise<Album>>();
   const attempts = new Map<string, number[]>();
@@ -42,15 +46,33 @@ export function metadataService(repo: Repository, provider: Pick<ReturnType<type
       if (recent.length >= 10) throw new MetadataError("RATE_LIMIT");
       attempts.set(owner.id, [...recent, now]);
 
-      const key = JSON.stringify(parsed.data);
-      const cached = searches.get(key);
-      if (cached && cached.expires > now) return cached.results;
+      const query = parsed.data;
+      const structured = "artist" in query;
+      const key = structured
+        ? createHash("sha256").update(JSON.stringify([normalize(query.artist), normalize(query.title)])).digest("hex")
+        : JSON.stringify(query);
+      const lifetime = (results: Candidate[]) => results.length ? ttlMs : Math.min(ttlMs, emptySearchTtlMs);
+
       return singleFlight(pendingSearches, key, async () => {
-        const results = await provider.search(parsed.data, scan);
-        if (ttlMs > 0) {
-          searches.delete(key);
-          if (searches.size >= 100) searches.delete(searches.keys().next().value!);
-          searches.set(key, { expires: Date.now() + ttlMs, results });
+        if (ttlMs <= 0) return provider.search(query, scan);
+        if (structured) {
+          const row = await repo.findSearch(key);
+          if (row) {
+            const results = candidates.safeParse(row.results).data;
+            if (results && row.fetchedAt.getTime() + lifetime(results) > Date.now()) return results;
+          }
+        } else {
+          const cached = manualSearches.get(key);
+          if (cached && cached.expires > now) return cached.results;
+        }
+
+        const results = await provider.search(query, scan);
+        if (structured) {
+          await repo.saveSearch(key, results, new Date(now));
+        } else {
+          manualSearches.delete(key);
+          if (manualSearches.size >= 100) manualSearches.delete(manualSearches.keys().next().value!);
+          manualSearches.set(key, { expires: now + lifetime(results), results });
         }
         return results;
       });
@@ -80,10 +102,12 @@ export function metadataService(repo: Repository, provider: Pick<ReturnType<type
 
 let service: ReturnType<typeof metadataService> | undefined;
 export function getMetadata() {
+  const override = process.env.MUSICBRAINZ_CACHE_TTL_SECONDS;
   const seconds = z.string().regex(/^[1-9]\d*$/).transform(Number)
     .pipe(z.int().max(Math.floor(Number.MAX_SAFE_INTEGER / 1000)))
-    .safeParse(process.env.MUSICBRAINZ_CACHE_TTL_SECONDS).data;
+    .safeParse(override).data;
   return service ??= metadataService(
-    metadataRepository(getDb()), musicBrainz(process.env.MUSICBRAINZ_USER_AGENT), (seconds ?? 0) * 1000,
+    metadataRepository(getDb()), musicBrainz(process.env.MUSICBRAINZ_USER_AGENT),
+    override ? (seconds ?? 0) * 1000 : undefined,
   );
 }

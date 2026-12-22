@@ -242,17 +242,18 @@ test("shop management previews, cancels and applies atomic changes while keeping
   }
 });
 
-test("upgrade and repeat migration preserve identity and produce twenty-four tables", async () => {
+test("upgrade and repeat migration preserve identity and produce twenty-five tables", async () => {
   const tables = await pool.query(
     "select tablename from pg_tables where schemaname='public'",
   );
-  expect(tables.rows).toHaveLength(24);
+  expect(tables.rows).toHaveLength(25);
   expect(tables.rows.map((row) => row.tablename)).toEqual(
     expect.arrayContaining([
       "vocabulary_aliases",
       "vocabulary_versions",
       "insight_vocabulary",
       "album_genres",
+      "album_search_results",
     ]),
   );
   const [item] = await db

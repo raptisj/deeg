@@ -11,6 +11,12 @@ Deeg keeps the release-group ID, title, artist credit and first release date. Be
 - Prefer the lookup date over the search date. Preserve partial dates and leave unknown dates empty.
 - Generate listening searches from verified artist and title text. A search link makes no claim that the album is available.
 
+## Shared searches
+
+Structured artist and title searches reuse the ordered MusicBrainz candidates across accounts and restarts. The key hashes the pair after Unicode NFC normalization, lowercasing and whitespace normalization. Year and confidence still participate in scan matching. Manual free-text queries stay in memory only.
+
+Search results and verified albums age independently under the [configured freshness interval](SETUP.md#musicbrainz). Empty results use the shorter of that interval and one hour. Reuse never extends freshness. Expired entries remain until replaced on a successful refresh. Errors never count as empty results. A fresh search still requires separate verification by release-group ID, artist and title.
+
 ## Limits and failure behavior
 
 - Each account gets ten searches per rolling minute, including cache hits. Identical concurrent searches or verifications share one request.

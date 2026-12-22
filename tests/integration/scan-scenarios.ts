@@ -29,7 +29,7 @@ const image = () => ({
 const deadline = () => Date.now() + 30000;
 
 export function scanScenarios(db: NodePgDatabase) {
-  async function setup() {
+  async function setup(ttlMs = 0) {
     const owner = { id: randomUUID() };
     await db
       .insert(user)
@@ -48,7 +48,7 @@ export function scanScenarios(db: NodePgDatabase) {
     const metadata = metadataService(
       metadataRepository(db),
       { search, lookup },
-      0,
+      ttlMs,
     );
     const onCompleted = vi.fn();
     const service = scanService(db, owner, { execute }, metadata, onCompleted);
@@ -63,6 +63,25 @@ export function scanScenarios(db: NodePgDatabase) {
       metadata,
     };
   }
+
+  test("a second account can scan the same album after restart without MusicBrainz or shared history", async () => {
+    const first = await setup(60000);
+    const original = (await first.service.start(randomUUID(), image(), deadline())).row;
+    expect(original.status).toBe("completed");
+    expect(first.search).toHaveBeenCalledTimes(1);
+    expect(first.lookup).toHaveBeenCalledTimes(1);
+
+    const second = await setup(60000);
+    const history = discoveryRepository(db, second.owner);
+    expect((await history.list("scans", { limit: 1 })).items).toEqual([]);
+    const repeat = (await second.service.start(randomUUID(), image(), deadline())).row;
+    expect(repeat.status).toBe("completed");
+    expect(repeat.albumId).toBe(original.albumId);
+    expect(repeat.id).not.toBe(original.id);
+    expect(second.execute).toHaveBeenCalledTimes(1);
+    expect(second.search).not.toHaveBeenCalled();
+    expect(second.lookup).not.toHaveBeenCalled();
+  });
 
   test("shop counts, Want pages and album locations follow private scans and current status", async () => {
     const { owner, service } = await setup();

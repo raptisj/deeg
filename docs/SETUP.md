@@ -31,7 +31,7 @@ New enrichment and tag search use the active PostgreSQL dictionary. Follow the [
 
 ## MusicBrainz
 
-Set `MUSICBRAINZ_USER_AGENT` to the app name, version and a monitored contact, for example `deeg/0.1 (contact@example.com)`. Replace the placeholder. Leave `MUSICBRAINZ_CACHE_TTL_SECONDS` unset to revalidate each time, or set a positive freshness interval in seconds.
+Set `MUSICBRAINZ_USER_AGENT` to the app name, version and a monitored contact, for example `deeg/0.1 (contact@example.com)`. Replace the placeholder. After migration 0015, an unset or blank `MUSICBRAINZ_CACHE_TTL_SECONDS` defaults to 365 days (31536000 seconds) for search results and verified albums. Existing positive overrides still apply. Set it to `0` to revalidate each time. Empty results expire within one hour.
 
 ## Image limits
 

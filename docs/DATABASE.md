@@ -8,6 +8,7 @@ See the [application schema](../src/db/schema/app.ts) for columns, constraints a
 
 - Migration 0009 adds `shops` with a stable UUID and unique slug per physical branch, plus nullable `scans.shop_id`. Existing scans stay unassigned. Mark closed branches inactive to preserve history. The picker derives recency from the signed-in account’s completed scans.
 
+- Migration 0015 adds `album_search_results`, keyed by a SHA-256 digest of the normalized artist and title pair. Each row stores up to ten ordered MusicBrainz candidates and a retrieval timestamp. It contains no account IDs, selections or photos. Existing albums alone cannot reconstruct a complete result list, so searches populate it on demand.
 - `albums` stores one record per MusicBrainz release group. Metadata refreshes preserve artwork state. `album_links` allows one link per album and platform.
 - Migration 0008 adds one `album_metadata_snapshots` row per enriched album, with reference IDs, a versioned display projection, generation token and freshness state. `album_credits` and `album_works` store scoped relationships indexed by artist and work. A successful refresh replaces all three atomically. No private membership or personal edits enter these tables.
 - `tags` and `tag_aliases` identify names within each category. Genres and subgenres share a dictionary but retain separate display fields.

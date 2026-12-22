@@ -3,7 +3,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { ownedBy } from "./ownership";
 import type { GenreEvidence } from "../metadata/genres";
-import { albums, albumGenres, albumLinks, libraryItems, scans } from "../../db/schema/app";
+import { albumSearchResults, albums, albumGenres, albumLinks, libraryItems, scans } from "../../db/schema/app";
 import { candidate, type Candidate } from "../metadata/contracts";
 import { listeningLinks } from "../metadata/links";
 
@@ -43,6 +43,19 @@ export function fromVerifiedRow(row: typeof albums.$inferSelect) {
 
 export function metadataRepository(db: NodePgDatabase) {
   return {
+    async findSearch(searchKey: string) {
+      const [row] = await db.select().from(albumSearchResults)
+        .where(eq(albumSearchResults.searchKey, searchKey));
+      return row;
+    },
+    async saveSearch(searchKey: string, results: Candidate[], fetchedAt: Date) {
+      await db.insert(albumSearchResults).values({ searchKey, results, fetchedAt })
+        .onConflictDoUpdate({
+          target: albumSearchResults.searchKey,
+          set: { results, fetchedAt },
+          setWhere: sql`${albumSearchResults.fetchedAt} <= excluded.fetched_at`,
+        });
+    },
     async find(id: string) {
       const [row] = await db.select().from(albums).where(eq(albums.musicbrainzReleaseGroupId, id));
       return row ? fromVerifiedRow(row) : null;

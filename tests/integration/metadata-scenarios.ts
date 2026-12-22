@@ -14,7 +14,7 @@ function group() {
 export function metadataScenarios(db: NodePgDatabase) {
   const repository = metadataRepository(db);
 
-  test("candidate cache shares concurrent reads, limits each user and never persists a search", async () => {
+  test("concurrent searches share candidates and enforce per-user limits without verifying albums", async () => {
     const item = group();
     const search = vi.fn().mockResolvedValue([item]);
     const service = metadataService(repository, { search, lookup: vi.fn() }, 10000);
@@ -25,6 +25,72 @@ export function metadataScenarios(db: NodePgDatabase) {
     expect(await service.search({ id: randomUUID() }, request)).toEqual([item]);
     expect(search).toHaveBeenCalledTimes(1);
     expect(await repository.find(item.musicbrainzId)).toBeNull();
+  });
+
+  test("normalized searches retain ordered alternatives, while manual and disabled searches bypass persistence", async () => {
+    const owner = { id: randomUUID() };
+    const items = [group(), group()];
+    const request = { artist: "Café Ensemble", title: randomUUID() };
+    const search = vi.fn().mockResolvedValueOnce(items).mockResolvedValue([]);
+    const create = (ttl = 60000) => metadataService(repository, { search, lookup: vi.fn() }, ttl);
+    await create().search(owner, request);
+    expect(await create().search(owner, { ...request, artist: "CAFE\u0301  ENSEMBLE" })).toEqual(items);
+    expect(await create(0).search(owner, request)).toEqual([]);
+    expect(await create().search(owner, request)).toEqual(items);
+    await create().search(owner, { q: request.title });
+    await create().search(owner, { q: request.title });
+    expect(search).toHaveBeenCalledTimes(4);
+  });
+
+  test("successful searches and verified albums refresh after 365 days by default", async () => {
+    const item = { ...group(), title: randomUUID() };
+    const request = { artist: item.artist, title: item.title };
+    const owner = { id: randomUUID() };
+    const search = vi.fn().mockResolvedValue([item]);
+    const lookup = vi.fn().mockResolvedValue(item);
+    const service = metadataService(repository, { search, lookup });
+    const check = async () => {
+      const [match] = await service.search(owner, request);
+      return service.verify(match);
+    };
+    const saved = await check();
+    const day = 86400000;
+    const clock = vi.spyOn(Date, "now");
+    try {
+      clock.mockReturnValue(saved.fetchedAt.getTime() + 364 * day);
+      await check();
+      expect(search).toHaveBeenCalledTimes(1);
+      expect(lookup).toHaveBeenCalledTimes(1);
+      clock.mockReturnValue(saved.fetchedAt.getTime() + 365 * day);
+      expect((await check()).id).toBe(saved.id);
+      expect(search).toHaveBeenCalledTimes(2);
+      expect(lookup).toHaveBeenCalledTimes(2);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  test("empty searches expire after one hour and failed refreshes remain retryable", async () => {
+    const owner = { id: randomUUID() };
+    const request = { artist: "Example", title: randomUUID() };
+    const item = group();
+    const search = vi.fn().mockResolvedValueOnce([]).mockRejectedValueOnce(new MetadataError("UNAVAILABLE"))
+      .mockResolvedValueOnce([item]);
+    const service = metadataService(repository, { search, lookup: vi.fn() }, 86400000);
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+    try {
+      expect(await service.search(owner, request)).toEqual([]);
+      expect(await service.search(owner, request)).toEqual([]);
+      clock.mockReturnValue(now + 3600000);
+      await expect(service.search(owner, request)).rejects.toMatchObject({ code: "UNAVAILABLE" });
+      expect(await service.search(owner, request)).toEqual([item]);
+      clock.mockReturnValue(now + 7200000);
+      expect(await service.search(owner, request)).toEqual([item]);
+      expect(search).toHaveBeenCalledTimes(3);
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   test("a lookup must confirm the selected artist, title and release group before saving", async () => {

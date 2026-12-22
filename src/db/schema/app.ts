@@ -22,6 +22,14 @@ export const scanStatus = pgEnum("scan_status", [
 export const operation = pgEnum("ai_operation", ["identify", "enrich", "validate"]);
 export const usageStatus = pgEnum("usage_status", ["reserved", "succeeded", "failed", "unknown"]);
 
+export const albumSearchResults = pgTable("album_search_results", {
+  searchKey: text("search_key").primaryKey(),
+  results: jsonb().notNull(),
+  fetchedAt: time("fetched_at").notNull(),
+}, (t) => [
+  check("album_search_candidates", sql`jsonb_typeof(${t.results}) = 'array' and jsonb_array_length(${t.results}) <= 10`),
+]);
+
 export const albums = pgTable("albums", {
   id: id(),
   musicbrainzReleaseGroupId: uuid("musicbrainz_release_group_id").notNull().unique(),
