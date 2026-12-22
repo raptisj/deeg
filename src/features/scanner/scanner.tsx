@@ -283,7 +283,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
     const code = scan.error.code;
     if (!["METADATA_UNAVAILABLE", "METADATA_TIMEOUT", "TIMEOUT"].includes(code)) return scan.error.message;
     const issue = code === "METADATA_UNAVAILABLE" ? "MusicBrainz is temporarily unavailable." : "The album lookup timed out.";
-    return `${issue} Your suggested matches are saved. Retry MusicBrainz without another AI call.`;
+    return `${issue} Your suggested matches are saved. You can retry without scanning again.`;
   }
   const waiting =
     scan?.status === "identifying" || scan?.status === "verifying";
@@ -428,7 +428,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
       {hostedLimit && <PersonalKeyLink />}
       {needsSettings && (
         <Link className="block underline" href="/settings">
-          Check AI settings
+          Check scan settings
         </Link>
       )}
       {waiting && (

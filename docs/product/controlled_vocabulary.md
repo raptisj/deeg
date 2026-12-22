@@ -17,7 +17,7 @@ Opening a scanned album can request missing insights from the default provider a
 | Priority | Source and behavior |
 | --- | --- |
 | 1 | **Your selection** overrides both genre fields, including when deliberately cleared. Editing prose alone leaves automatic selection intact. |
-| 2 | **MusicBrainz** supplies up to five supported community genres with positive counts, ordered by support and then identifier. This replaces both AI genre fields. Follow the source link or expand **Original AI genres** to compare. |
+| 2 | **MusicBrainz** supplies up to five supported community genres with positive counts, ordered by support and then identifier. This replaces both AI genre fields. Expand **Sources** and follow the MusicBrainz link to view the release group. |
 | 3 | When community evidence is unavailable, the app uses the saved AI genres and subgenres. |
 
 The providers receive the same active mood, characteristic and instrument lists with album metadata. Community genre assignments, historical labels and private edits stay local to deeg. The server validates generated labels and resolves aliases. New edits require active IDs in the correct group. Historical labels without a mapping remain readable and earn no points. Updating the dictionary does not trigger paid regeneration.

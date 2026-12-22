@@ -56,22 +56,7 @@ function InsightDisplay({ data, source }: { data: Interpretation; source: string
           if (!data[field].length) return null;
           return (
             <div key={field}>
-              <dt className="mb-1.5 font-semibold">
-                <span>{label}</span>
-                {field === "genres" && (data.genreSource === "musicbrainz" || data.genreSource === "personal") && (
-                  <span className="ml-2 text-sm font-normal text-muted-foreground">
-                    {data.genreSource === "musicbrainz" ? (
-                      <>
-                        <a href={source} className="underline" target="_blank" rel="noopener noreferrer">
-                          MusicBrainz community
-                        </a>{" · "}
-                        <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/" className="underline"
-                          target="_blank" rel="noopener noreferrer">CC BY-NC-SA 3.0</a>
-                      </>
-                    ) : "Your selection"}
-                  </span>
-                )}
-              </dt>
+              <dt className="mb-1.5 font-semibold">{label}</dt>
               <TagList tags={data[field]} label={label} />
             </div>
           );
@@ -83,11 +68,17 @@ function InsightDisplay({ data, source }: { data: Interpretation; source: string
           </div>
         )}
       </dl>
-      {data.aiClassification && (
+      {data.genreSource === "musicbrainz" && (
         <details className="mt-3 text-sm text-muted-foreground">
-          <summary className="cursor-pointer">Original AI genres</summary>
-          <p>Genres · {data.aiClassification.genres.join(", ") || "None"}</p>
-          <p>Subgenres · {data.aiClassification.subgenres.join(", ") || "None"}</p>
+          <summary className="cursor-pointer">Sources</summary>
+          <p>
+            Genres from{" "}
+            <a href={source} className="underline" target="_blank" rel="noopener noreferrer">
+              MusicBrainz community
+            </a>{" · "}
+            <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/" className="underline"
+              target="_blank" rel="noopener noreferrer">CC BY-NC-SA 3.0</a>
+          </p>
         </details>
       )}
     </>
@@ -248,7 +239,7 @@ export function AlbumInsights({
                 <p className="text-sm text-muted-foreground">
                   Retrying may incur charges under your{" "}
                   <Link className="underline" href="/settings">
-                    AI settings
+                    billing settings
                   </Link>
                   .
                 </p>

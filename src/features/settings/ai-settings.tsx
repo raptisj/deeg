@@ -34,7 +34,7 @@ const errors: Record<string, string> = {
   TIMEOUT: "The provider timed out. Try again later.",
   UNAUTHORIZED: "Your session expired. Please sign in again.",
 };
-const failure = "Couldn’t update AI settings. Please try again.";
+const failure = "Couldn’t update provider settings. Please try again.";
 
 type Props = {
   providers: z.infer<typeof providerStatus>[];
@@ -119,7 +119,7 @@ export function AISettings({ providers, settings, usage }: Props) {
   return (
     <Card className="mt-6">
       <CardContent className="space-y-5">
-        <h2 className="text-xl font-bold">AI providers</h2>
+        <h2 className="text-xl font-bold">Providers</h2>
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2" aria-live="polite">
             <span className="rounded-full bg-accent px-3 py-1 text-xs font-semibold">

@@ -141,7 +141,7 @@ Check the [expected results](#expected-results-for-this-release) and remove temp
 
 Apply 0014 and synchronize the 0.2.0 dictionary before starting the updated application. Configure the existing `MUSICBRAINZ_USER_AGENT` contact in `.env.local` for development or the server environment for production. Restart the local server or deploy the updated application. [Community genres](../METADATA.md#release-group-genres) are automatic in both environments and independent of the optional credit settings.
 
-Check a normal uncached verification for a release group with supported genres. In About the sound, check the source link, original AI genres, a prose edit and restore. Ordinary scan and insight charges can still apply. Existing albums acquire evidence on subsequent verification after cache expiry. Opening album details alone does not fetch genres. No bulk refresh is required.
+Check a normal uncached verification for a release group with supported genres. In About the sound, check the community genres, the link under **Sources**, a prose edit and restore. Ordinary scan and insight charges can still apply. Existing albums acquire evidence on subsequent verification after cache expiry. Opening album details alone does not fetch genres. No bulk refresh is required.
 
 ## Phase 7 verification and recovery
 

@@ -71,10 +71,10 @@ type Props = {
 
 export function ScanOptions({ busy, retry, onScan }: Props) {
   const options = useScanOptions();
-  if (options.isPending) return <p role="status">Checking AI settings…</p>;
+  if (options.isPending) return <p role="status">Checking scan settings…</p>;
   if (options.isError) return (
     <p role="alert">
-      Couldn’t load AI settings.{" "}
+      Couldn’t load scan settings.{" "}
       <Button variant="link" size="auto" onClick={() => options.refetch()}>Try again</Button>
     </p>
   );
@@ -83,7 +83,7 @@ export function ScanOptions({ busy, retry, onScan }: Props) {
   const { choice, capacity } = eligibility(options.data);
   if (!choice) return (
     <Link className="block font-semibold underline" href="/settings">
-      Choose an available AI provider in Settings to scan this cover
+      Choose an available provider in Settings to scan this cover
     </Link>
   );
 

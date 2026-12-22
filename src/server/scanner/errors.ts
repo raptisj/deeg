@@ -39,7 +39,7 @@ function errorCode(error: ScanError | AIError | MetadataError) {
 
 function scanMessage(error: ScanError | AIError | MetadataError, provider?: Provider) {
   if (error instanceof AIError) {
-    const method = provider === "gemini" ? "Gemini" : provider === "openai" ? "OpenAI" : "your AI provider";
+    const method = provider === "gemini" ? "Gemini" : provider === "openai" ? "OpenAI" : "your provider";
     switch (error.code) {
       case "UNAVAILABLE":
         return `Cover recognition with ${method} is temporarily unavailable. Try again later.`;

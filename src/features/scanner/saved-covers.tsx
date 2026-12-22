@@ -258,7 +258,7 @@ function Review({ queue, expanded, busy }: { queue: Queue; expanded: boolean; bu
           {choice.expectedBillingMode === "byok" ? "Your key" : "Hosted · " + capacity + " scans available"}.
           {" "}Scans may incur charges. Saving uses no allowance.
         </p>
-      ) : <p>Check your AI provider and billing in Settings before scanning.</p>}
+      ) : <p>Check your provider and billing method in Settings before scanning.</p>}
       {resume && !queue.running && <p>{count(selected.length)} left in this batch.</p>}
       {mismatch && <p role="alert">Provider or billing changed. Restore the previous settings or choose a new selection.</p>}
       {over && <p role="status">Choose up to {capacity} new covers. The rest stay here until expiry.</p>}

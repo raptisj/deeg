@@ -101,7 +101,7 @@ export function HostedUsage({
     }
     if (left === 0) return "You’ve reached your daily hosted scan limit.";
     if (!hostedAvailable) {
-      return "Hosted AI is temporarily unavailable. Try again after midnight UTC.";
+      return "The hosted service is temporarily unavailable. Try again after midnight UTC.";
     }
 
     if (low) return `Only ${remaining} in your daily allowance.`;

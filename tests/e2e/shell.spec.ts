@@ -304,7 +304,7 @@ test.describe("verified account", () => {
     await expect(page.getByText("Updating…")).toHaveClass(/sr-only/);
     expect((await save.boundingBox())!.width).toBe(size!.width);
     saving.resolve();
-    await expect(page.getByText(/Couldn’t update AI settings/)).toBeVisible();
+    await expect(page.getByText(/Couldn’t update provider settings/)).toBeVisible();
     const toast = page.locator('[data-slot="toast"]');
     await expect(toast).toHaveText("Settings weren’t saved.");
     await expect(current).toContainText("Google Gemini · Hosted");
@@ -411,7 +411,7 @@ test.describe("verified account", () => {
             error: {
               code: "AI_HOSTED_UNAVAILABLE",
               message:
-                "Hosted AI is temporarily unavailable. Try again after midnight UTC.",
+                "The hosted service is temporarily unavailable. Try again after midnight UTC.",
               retryable: false,
             },
           },
@@ -647,7 +647,7 @@ test.describe("verified account", () => {
     ).toBe(400);
     await page.getByLabel("Gallery image").setInputFiles(file);
     await expect(
-      page.getByRole("link", { name: /Choose an available AI provider/ }),
+      page.getByRole("link", { name: /Choose an available provider/ }),
     ).toBeVisible();
     await page.getByRole("button", { name: "Discard cover" }).click();
     // Simulate settings that are no longer available on the server.
@@ -911,7 +911,7 @@ test.describe("verified account", () => {
         await expect(profileLinks.getByRole("link")).toHaveCount(2);
         await expect(profileLinks.getByRole("link").nth(0)).toHaveAccessibleName("History");
         await expect(profileLinks.getByRole("link").nth(1)).toHaveAccessibleName("Settings");
-        await expect(settings).toHaveAccessibleDescription("Manage your AI providers and scan settings.");
+        await expect(settings).toHaveAccessibleDescription("Manage your provider and scan settings.");
         await expect(settings).toHaveAttribute("href", "/settings");
         await history.click();
         await expect(page).toHaveURL(/\/history$/);
@@ -980,7 +980,7 @@ test.describe("verified account", () => {
     ).toBeVisible();
     await expect(settings).toHaveCount(0);
     await expect(
-      page.getByRole("heading", { name: "AI providers" }),
+      page.getByRole("heading", { name: "Providers" }),
     ).toBeVisible();
     await expect(
       page.getByRole("heading", { name: "Test", exact: true }),
@@ -1489,10 +1489,16 @@ test.describe("verified account", () => {
         [id, genre],
       );
       await page.goto("/albums/" + id);
-      await expect(page.getByRole("link", { name: "MusicBrainz community" })).toHaveAttribute("href", url);
       await expect(page.getByText("test genre", { exact: true })).toBeVisible();
-      await page.getByText("Original AI genres").click();
-      await expect(page.locator("details").filter({ hasText: "Original AI genres" }).getByText("Genres · soul", { exact: true })).toBeVisible();
+      await expect(page.locator("dt").filter({ hasText: "Genre" })).toHaveText("Genre");
+      const credit = page.getByRole("link", { name: "MusicBrainz community" });
+      await expect(credit).toBeHidden();
+      await page.getByText("Sources", { exact: true }).click();
+      await expect(credit).toBeVisible();
+      await expect(credit).toHaveAttribute("href", url);
+      await expect(page.getByRole("link", { name: "CC BY-NC-SA 3.0" })).toBeVisible();
+      await expect(page.getByText("Original AI genres")).toHaveCount(0);
+      await expect(page.getByText("Genres · soul", { exact: true })).toHaveCount(0);
       await page.goto("/albums/" + prior);
       await pool.query("delete from scans where user_id=$1 and album_id=$2", [
         owner,

@@ -15,7 +15,7 @@ test("password signup and login work without mail", async ({ page }) => {
   await expect(page).toHaveURL(/\/home$/);
   await page.goto("/settings");
   await expect(
-    page.getByRole("heading", { name: "AI providers" }),
+    page.getByRole("heading", { name: "Providers" }),
   ).toBeVisible();
   await expect(page.getByText(email)).toHaveCount(0);
   await expect(page.getByText("To do: Verify your email")).toHaveCount(0);

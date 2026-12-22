@@ -7,8 +7,8 @@ Open **About**, **Contact**, **Privacy** or **Terms** from the landing page foot
 ## Profile and settings
 
 - Sign in with Google or create an account with email and password. You can reset a forgotten password by email.
-- Open **Profile** from the top right to check your email address, verify it or sign out. Below your account card, choose **History** for past scans or **Settings** to manage AI providers and scan settings.
-- In **Settings**, choose a default AI provider for scans and album insights. Check your daily scan allowance and when it resets. If personal keys are available, you can add, replace or delete yours. Billing never switches automatically.
+- Open **Profile** from the top right to check your email address, verify it or sign out. Below your account card, choose **History** for past scans or **Settings** to manage your provider and scan settings.
+- In **Settings**, choose a default provider for scans and album insights. Check your daily scan allowance and when it resets. If personal keys are available, you can add, replace or delete yours. Billing never switches automatically.
 
 ## Home
 
@@ -25,7 +25,7 @@ Open **About**, **Contact**, **Privacy** or **Terms** from the landing page foot
 - A clear, verified match saves automatically. For ambiguous matches, choose a suggestion or search by artist or album. When artwork is enabled, suggestions and search results show available covers, with a record icon as the fallback.
 - If there’s no confirmed match, try scanning the back cover if it shows the artist, album title or tracklist. You can also search by artist or album.
 - If the photo appears unrelated to an album, take another photo or choose a different image. If the cover is unclear or unrecognized, you can also search manually.
-- If MusicBrainz is temporarily unavailable after recognition, Deeg retries automatically. If the lookup still fails, choose **Retry MusicBrainz** to use the saved suggestions without another photo or AI call.
+- If MusicBrainz is temporarily unavailable after recognition, Deeg retries automatically. If the lookup still fails, choose **Retry MusicBrainz** to use the saved suggestions without scanning again.
 - If the server response times out, Deeg checks for a saved scan. Choose **Check scan status** if it is still running.
 - The saved scan shows a small album cover when artwork is enabled and available, or a record icon otherwise. Open the matched album or keep scanning.
 - **Current dig** shows your latest visit, its start time and scan count. Scroll through the latest 20 covers, tap one for the album or tap the heading for the whole dig. The shop above the scanner applies to your next cover and can differ from the current dig.
@@ -46,7 +46,7 @@ Open **About**, **Contact**, **Privacy** or **Terms** from the landing page foot
 - Each group has a counter and accepts up to five selections. Remove a tag to make room. On small screens, expand a group to see tags beyond the first three.
 - Choose **Edit** to review saved labels that differ from the displayed tags, including values outside the current vocabulary. Editing other fields preserves them. To change one of these groups, choose **Replace with up to five selections**. Check your choices before saving. **Keep saved values** cancels the replacement.
 - Under **About the sound**, choose **Restore original insights** and confirm to discard your changes to the selected interpretation. Deeg then shows the preferred saved interpretation and applies the current genre selection.
-- **Genre** shows a MusicBrainz credit for community genres or **Your selection** for personal edits. AI suggestions appear under **Genre** alone. Follow the MusicBrainz link or expand **Original AI genres** to compare. Editing the description keeps automatic genres. Changing or clearing genres or subgenres overrides them privately. Restoring your insights returns to the current automatic selection.
+- **Genre** lists the selected genres. For community genres, expand **Sources** to see the MusicBrainz credit and license. Editing the description keeps automatic genres. Changing or clearing genres or subgenres overrides them privately. Restoring your insights returns to the current automatic selection.
 
 - When **Album credits** is available, expand the tracklist to see documented performers and producers. Follow the MusicBrainz link to check the reference edition. Credits can differ between releases.
 - **Related discoveries** shows up to three albums from your history and library, with the tags they share. Open any match to explore it.

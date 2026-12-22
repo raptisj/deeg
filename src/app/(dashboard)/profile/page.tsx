@@ -8,7 +8,7 @@ export const metadata = { title: "Profile" };
 
 const items = [
   { href: "/history", id: "history", title: "History", description: "View the albums you’ve scanned.", icon: History },
-  { href: "/settings", id: "settings", title: "Settings", description: "Manage your AI providers and scan settings.", icon: Settings },
+  { href: "/settings", id: "settings", title: "Settings", description: "Manage your provider and scan settings.", icon: Settings },
 ];
 
 export default function Profile() {
