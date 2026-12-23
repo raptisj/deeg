@@ -58,7 +58,8 @@ export async function scanRoute(request: Request, action: "start" | "recover" | 
       if (request.headers.get("origin") !== process.env.BETTER_AUTH_URL) throw new ScanError("ORIGIN");
       throttle(session.user.id);
     }
-    const owner = session.user;
+    const { id: userId, email } = session.user;
+    const owner = { id: userId, email };
     const db = getDb();
     const config = readAIConfig(process.env);
     const savedCover = request.headers.get("X-Saved-Cover") === "1";

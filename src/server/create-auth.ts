@@ -12,7 +12,7 @@ export function createAuth(
   pool: Pool | PoolClient,
   env: Config,
   send?: Mail,
-  onRegister?: (id: string, method: "email" | "google") => void,
+  onRegister?: (owner: { id: string; email: string }, method: "email" | "google") => void,
 ) {
   const google =
     env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
@@ -31,11 +31,11 @@ export function createAuth(
     databaseHooks: {
       user: {
         create: {
-          after: async (user, context) => {
+          after: async ({ id, email }, context) => {
             if (context?.path === "/sign-up/email")
-              onRegister?.(user.id, "email");
+              onRegister?.({ id, email }, "email");
             else if (context?.params?.id === "google")
-              onRegister?.(user.id, "google");
+              onRegister?.({ id, email }, "google");
           },
         },
       },

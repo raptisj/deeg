@@ -1,5 +1,5 @@
 import "server-only";
-import { track } from "../analytics";
+import { track, type AnalyticsOwner } from "../analytics";
 import { randomUUID } from "node:crypto";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { ImageInput } from "../ai/contracts";
@@ -36,7 +36,7 @@ async function bounded<T>(deadline: number, run: () => Promise<T>) {
 
 export function scanService(
   db: NodePgDatabase,
-  owner: { id: string },
+  owner: AnalyticsOwner,
   ai: AI,
   metadata: Metadata,
   onCompleted?: (group: string) => void,
@@ -75,7 +75,7 @@ export function scanService(
       selected: row.selected,
       failure: problem,
     });
-    track(owner.id, "Scan failed", {
+    track(owner, "Scan failed", {
       stage,
       error: problem.error.code,
       provider: row.recognitionProvider ?? row.choice?.provider ?? "unknown",
@@ -113,7 +113,7 @@ export function scanService(
       { selected: facts },
       albumId,
     );
-    track(owner.id, "Scan completed", {
+    track(owner, "Scan completed", {
       method: row.method ?? "unknown",
       provider: row.recognitionProvider ?? row.choice?.provider ?? "unknown",
       shop: completed.hasShop,
@@ -161,7 +161,7 @@ export function scanService(
       return verify(next, deadline);
     }
     const pending = await repo.move(row, "needs_confirmation", { matches, hints: row.hints });
-    track(owner.id, "Scan needs confirmation", {
+    track(owner, "Scan needs confirmation", {
       reason: matches.length ? "ambiguous" : "no_match",
     });
     return pending;
@@ -214,7 +214,7 @@ export function scanService(
         unclear: "unclear_cover",
         unrecognized: "no_match",
       } as const;
-      track(owner.id, "Scan needs confirmation", { reason: reason[issue] });
+      track(owner, "Scan needs confirmation", { reason: reason[issue] });
       return pending;
     }
     return search(
@@ -244,7 +244,7 @@ export function scanService(
         capturedAt,
       );
       if (!created) return { created, row: await recover(row) };
-      track(owner.id, "Scan started", {
+      track(owner, "Scan started", {
         provider: choice?.provider ?? "unknown",
         billing: choice?.expectedBillingMode ?? "unknown",
         shop: row.hasShop,
@@ -303,12 +303,12 @@ export function scanService(
           hints: row.hints,
           deadline,
         });
-        track(owner.id, "Scan retried", { type: "metadata" });
+        track(owner, "Scan retried", { type: "metadata" });
         return row.selected ? verify(next, deadline) : search(next, deadline);
       }
       if (!image) throw new ScanError("INVALID_IMAGE");
       const next = await repo.move(row, "identifying", { deadline });
-      track(owner.id, "Scan retried", { type: "image" });
+      track(owner, "Scan retried", { type: "image" });
       return identify(next, image, deadline);
     },
   };

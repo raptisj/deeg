@@ -12,7 +12,7 @@ export function POST(request: Request) {
       const data = click.safeParse(input);
       if (!data.success || new URL(request.url).search)
         throw new AIError("INVALID_INPUT");
-      track(owner.id, data.data.event);
+      track(owner, data.data.event);
     },
     128,
   );

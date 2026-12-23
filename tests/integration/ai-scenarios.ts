@@ -122,18 +122,18 @@ export function aiScenarios(
       await service.remove("openai");
       expect(events.mock.calls).toEqual([
         [
-          a.id,
+          a,
           "Personal API key updated",
           { provider: "openai", action: "added" },
         ],
-        [a.id, "AI provider changed", { provider: "openai" }],
+        [a, "AI provider changed", { provider: "openai" }],
         [
-          a.id,
+          a,
           "Personal API key updated",
           { provider: "openai", action: "replaced" },
         ],
         [
-          a.id,
+          a,
           "Personal API key updated",
           { provider: "openai", action: "removed" },
         ],

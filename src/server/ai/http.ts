@@ -31,7 +31,7 @@ async function body(req: Request, limit: number) {
 }
 
 export async function accountRoute(request: Request, action: (
-  owner: { id: string }, input: unknown,
+  owner: { id: string; email: string }, input: unknown,
 ) => Promise<unknown>, limit = 8192) {
   const requestId = randomUUID();
   const headers = { "Cache-Control": "private, no-store", "X-Request-Id": requestId };
@@ -43,7 +43,7 @@ export async function accountRoute(request: Request, action: (
       throw new AIError("ORIGIN");
     }
     const input = ["PATCH", "POST"].includes(request.method) ? await body(request, limit) : undefined;
-    const data = await action(session.user, input);
+    const data = await action({ id: session.user.id, email: session.user.email }, input);
     if (data instanceof Response) {
       for (const [key, value] of Object.entries(headers)) data.headers.set(key, value);
       return data;

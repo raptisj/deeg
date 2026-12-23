@@ -1,4 +1,5 @@
 import "server-only";
+import { z } from "zod";
 import { LogSnag } from "@logsnag/node";
 import type { Provider } from "../lib/ai-settings";
 import type { LibraryStatus } from "../lib/discovery";
@@ -65,13 +66,28 @@ export function analyticsEnabled() {
 }
 
 // Only pass explicit categories. Never forward a request, session, or database row.
+export type AnalyticsOwner = { id: string; email?: string };
+
+const accountEmail = z.email();
+
+function excluded(email: string | undefined) {
+  const list = process.env.ANALYTICS_EXCLUDED_EMAILS;
+  if (!list) return false;
+  const addresses = list.split(",").map((entry) => entry.trim().toLowerCase()).filter(Boolean);
+  if (!addresses.length) return false;
+
+  // Never deliver an event if we cannot check the account against the list.
+  const address = typeof email === "string" ? email.trim().toLowerCase() : "";
+  return !accountEmail.safeParse(address).success || addresses.includes(address);
+}
+
 export function track<E extends keyof Events>(
-  userId: string,
+  { id: userId, email }: AnalyticsOwner,
   event: E,
   ...[tags]: Events[E] extends undefined ? [] : [Events[E]]
 ) {
   const config = analyticsConfig();
-  if (!config) return;
+  if (!config || !userId?.trim() || excluded(email)) return;
 
   // Best effort on the long-running Node server. Keep delivery off the request path.
   void (async () => {

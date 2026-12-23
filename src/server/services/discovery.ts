@@ -22,7 +22,7 @@ export function createLibraryItem(request: Request) {
     const data = saveLibraryItem.safeParse(input).data;
     if (!data || new URL(request.url).search) throw new AIError("INVALID_INPUT");
     const { row, created } = await discoveryRepository(getDb(), owner).save(data.albumId, data.status);
-    if (created) track(owner.id, "Album saved", { status: row.status });
+    if (created) track(owner, "Album saved", { status: row.status });
     return Response.json(serializeItem(row), { status: created ? 201 : 200 });
   });
 }
@@ -40,7 +40,7 @@ export function changeLibraryStatus(request: Request, rawId: string) {
     const data = updateLibraryItem.safeParse(input).data;
     if (!data || !id || new URL(request.url).search) throw new AIError("INVALID_INPUT");
     const row = await discoveryRepository(getDb(), owner).updateStatus(id, data.status);
-    if (row.previous !== row.status) track(owner.id, "Library status changed", { status: row.status });
+    if (row.previous !== row.status) track(owner, "Library status changed", { status: row.status });
     return serializeItem(row);
   });
 }
@@ -60,7 +60,7 @@ export function removeDiscovery(request: Request, collection: Collection, rawId:
     const repo = discoveryRepository(getDb(), owner);
     if (collection === "library") {
       await repo.removeLibraryItem(id);
-      track(owner.id, "Album removed");
+      track(owner, "Album removed");
       return;
     }
     return repo.removeScan(id);

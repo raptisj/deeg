@@ -75,6 +75,10 @@ See [Manage the record shop registry](guides/shops.md) for production access, ge
 
 Leave `LOGSNAG_TOKEN` unset by default. [Production approval](PROD.md), a decision on consent and retention, and a reviewed privacy notice are pending. After approval, set the server-only token and `LOGSNAG_PROJECT` to the project slug and restart. Both are required in production mode. Development and automated tests disable delivery.
 
+To exclude accounts from all future LogSnag events, including registration, set the private server environment variable `ANALYTICS_EXCLUDED_EMAILS` to a comma-separated list (for example, `tester@example.invalid, demo@example.invalid`) and restart the app after each change. Keep real addresses out of source control. Matching ignores case and surrounding whitespace and requires the full address. List aliases separately. Blank entries are ignored. Unset or empty lists apply no exclusions.
+
+With a nonempty list, the server skips events if it cannot determine the account email. It never sends the email or list to LogSnag. Changes leave historical events, usage records and billing untouched.
+
 - `users` records registration, default provider selection or change, and personal key additions, replacements and removals.
 - `scans` records new attempts, requests for confirmation, failures, explicit retries and completions. A failed scan can later complete. Missing provider, billing or match information appears as `unknown`.
 - `actions` records Library saves, status changes, removals and related album clicks.
