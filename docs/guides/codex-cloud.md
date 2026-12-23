@@ -1,0 +1,43 @@
+# deeg in Codex Cloud
+
+Use a private [cloud environment](https://learn.chatgpt.com/docs/environments/cloud-environments) for tasks that should run while your Mac is off. The cloud checkout starts from GitHub. Local edits and local databases stay on your Mac.
+
+## Prepare the environment
+
+1. Make these files available on a reviewed GitHub branch. Select that branch for setup. **Pushes to main trigger [DigitalOcean deployment](../deployment.md).**
+2. In a new Codex task choose **Work in → Cloud → Select environment → Create environment**. Select only `raptisj/deeg`, choose **Get started**, name it `deeg` and keep access set to **Only me**.
+3. Give the setup chat the following instructions. Run commands from the repository root. Do not copy a personal environment file, provider keys, database URLs or deployment credentials into the cloud.
+
+> Prepare Node from .nvmrc and pnpm from package.json on PATH for setup and future tasks. Verify the managed Docker socket and Docker Compose are available. Configure the install script and Start skill from docs/guides/codex-cloud.md. Verify dependencies and report any blocked downloads. Do not commit, push, deploy or connect to production.
+
+**Install script**
+
+```sh
+bash scripts/codex-cloud.sh install
+```
+
+This checks the pinned tools, installs the frozen lockfile and Playwright Chromium with system dependencies, and pulls the Compose PostgreSQL image. Allow package manager downloads and the specific browser and container registry hosts needed during setup. If Docker, system packages or downloads are blocked, resolve the reported requirement in setup before publishing.
+
+**Start skill**
+
+> Before integration tests, browser tests or local development, run `bash scripts/codex-cloud.sh db` from the repository root. Wait for the database health check. For interactive development only, follow the README local password sign-in instructions, check the database target, then run `pnpm db:migrate`, `pnpm vocabulary:seed` on a fresh database and `pnpm dev`. Verify /sign-in responds on port 3000. Never run production commands.
+
+The db command creates ignored development settings on first use and reuses them on restart. It uses a dedicated Compose project on the managed Docker socket and requires loopback port 5433 to be free. Automated suites migrate their own disposable databases and mock providers. Do not run this helper alongside local Compose on your Mac.
+
+## Publish and verify
+
+Review the setup report and files, save and **Publish**. In a fresh cloud task confirm the selected branch contains the helper, then run the checks below. A saved filesystem does not guarantee a running database. If the lockfile or tool versions change, update setup and republish.
+
+```sh
+bash scripts/codex-cloud.sh db
+pnpm lint && pnpm typecheck && pnpm test && pnpm test:integration
+pnpm build && pnpm test:e2e
+```
+
+## Delegate through Dot
+
+In the same ChatGPT workspace, send [your Dot](https://learn.chatgpt.com/docs/dots) this first task, naming the actual branch.
+
+> Start a new Codex Cloud task in the published deeg environment for raptisj/deeg on branch BRANCH. Use cloud only. If the environment or branch is unavailable, stop and tell me. Follow AGENTS.md and run the verification commands in docs/guides/codex-cloud.md. Report the branch, commit, test counts and blockers. Do not edit tracked files, commit, push, open a PR, merge or deploy.
+
+Open the cloud task to review results or respond to requests. Dot cannot grant a required human approval. For later implementation tasks, specify the scope and whether a feature branch push or pull request is authorized. Review changes before merging.

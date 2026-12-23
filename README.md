@@ -25,6 +25,8 @@ See [Security and privacy](docs/SECURITY.md) and [AI usage and billing](docs/AI.
 
 ## Local development
 
+For remote work, see [Codex Cloud and Dot](docs/guides/codex-cloud.md).
+
 You can run deeg locally with Node.js 24.24.0, pnpm 12.29.0 and Docker Compose. The repository pins Node.js in [`.nvmrc`](.nvmrc) and pnpm in [`package.json`](package.json). If needed, install pnpm with `npm install --global pnpm@12.29.0`.
 
 ### Prepare the environment
