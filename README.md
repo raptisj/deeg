@@ -71,6 +71,10 @@ Compose runs PostgreSQL 18.7 with the database and user `deeg`. Run `pnpm db:psq
 
 For schema changes, follow the [migration guide](docs/guides/database-migrations.md#local-workflow). After migrating, follow the [local vocabulary workflow](docs/guides/vocabulary.md#local-workflow) to check the dictionary and backfill saved interpretations.
 
+### Sample accounts for development
+
+After migrations and vocabulary setup, run `pnpm db:seed:dev` on local Compose to add a populated account and an empty account. See [sample accounts](docs/guides/codex-cloud.md#sample-accounts) for sign-in, data and rerun behavior.
+
 ### Checks
 
 Keep the database running for integration and browser tests. Each suite creates and removes its own local database. Automated tests require no live provider credentials.

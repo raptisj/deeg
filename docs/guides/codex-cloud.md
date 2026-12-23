@@ -20,9 +20,26 @@ This checks the pinned tools, installs the frozen lockfile and Playwright Chromi
 
 **Start skill**
 
-> Before integration tests, browser tests or local development, run `bash scripts/codex-cloud.sh db` from the repository root. Wait for the database health check. For interactive development only, follow the README local password sign-in instructions, check the database target, then run `pnpm db:migrate`, `pnpm vocabulary:seed` on a fresh database and `pnpm dev`. Verify /sign-in responds on port 3000. Never run production commands.
+> Before integration tests, browser tests or local development, run `bash scripts/codex-cloud.sh db` from the repository root. Wait for the database health check. For interactive development only, follow the README local password sign-in instructions, check the database target, then run `pnpm db:migrate` and `pnpm vocabulary:seed` on a fresh database. For sample previews run `pnpm db:seed:dev` in the task before `pnpm dev`. Verify /sign-in responds on port 3000. Never run production commands.
 
 The db command creates ignored development settings on first use and reuses them on restart. It uses a dedicated Compose project on the managed Docker socket and requires loopback port 5433 to be free. Automated suites migrate their own disposable databases and mock providers. Do not run this helper alongside local Compose on your Mac.
+
+## Sample accounts
+
+Run `pnpm db:seed:dev` in a development checkout after migrations and vocabulary setup. For Cloud, seed inside each new task that needs sample data. Keep credentials and demo sessions out of the published setup snapshot.
+
+| Email | Password field in `.env.seed-dev` | Starting state |
+| --- | --- | --- |
+| `digger@example.invalid` | `DIGGER_PASSWORD` | 48 scans, 23 albums, 8 Want, 5 Have and 20 sample interpretations |
+| `empty@example.invalid` | `EMPTY_PASSWORD` | No scans, library entries, settings or interpretations |
+
+Use the normal email sign-in form. The seed uses Better Auth and verifies the accounts in memory without sending mail. The app still needs email sign-in enabled. Passwords are random per checkout. Open the Git-ignored, owner-only file privately or have the browser test read the fields directly. Never print them or paste them into a chat.
+
+Six visits include four fictional Athens shops, an unassigned visit and a repeat in the most recent dig. The latest visit is current for about two hours after creation. Shops and album metadata are shared across the development database. The sample notes and library are private. Release-group IDs link to MusicBrainz. The seed downloads no artwork and makes no live requests.
+
+Set `GEMINI_MODEL` or `OPENAI_MODEL` before seeding and use the same setting when starting the app to see notes and related discoveries. Gemini takes precedence. Without either model the seed stores notes under `dev-sample` for OpenAI. The populated account starts in personal-key mode with no key so opening an album cannot spend hosted credits by default.
+
+Rerunning verifies both credentials and leaves edits, deletions and timestamps intact. If either account already exists without matching credentials, the seed stops. It accepts only the project’s local Compose database and isolated test databases. There is no reset or remote mode.
 
 ### Private HTTP preview
 

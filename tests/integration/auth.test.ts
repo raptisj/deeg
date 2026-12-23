@@ -1,3 +1,4 @@
+import { devSeedScenario } from "./seed-dev";
 import { snapshot, synchronize } from "../../scripts/vocabulary.mjs";
 import { digScenarios } from "./dig-scenarios";
 import { manageShops, registerShop } from "../../scripts/register-shop.mjs";
@@ -549,3 +550,4 @@ discoveryScenarios(db);
 digScenarios(db);
 relatedScenarios(db);
 creditScenarios(db);
+devSeedScenario(pool, auth);

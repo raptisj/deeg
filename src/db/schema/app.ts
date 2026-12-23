@@ -3,7 +3,7 @@ import {
   boolean, check, foreignKey, index, integer, jsonb, numeric, pgEnum, pgTable,
   text, timestamp, unique, uuid,
 } from "drizzle-orm/pg-core";
-import { user } from "./auth";
+import { user } from "./auth.ts";
 
 const id = () => uuid("id").defaultRandom().primaryKey();
 const time = (name: string) => timestamp(name, { withTimezone: true });

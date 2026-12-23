@@ -1,15 +1,15 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { drizzle } from "drizzle-orm/node-postgres";
-import type { Pool } from "pg";
-import * as schema from "../db/schema/auth";
+import type { Pool, PoolClient } from "pg";
+import * as schema from "../db/schema/auth.ts";
 import type { readAuthEnvironment } from "./env";
 
 type Config = ReturnType<typeof readAuthEnvironment>;
 export type Mail = (to: string, subject: string, url: string) => Promise<void>;
 
 export function createAuth(
-  pool: Pool,
+  pool: Pool | PoolClient,
   env: Config,
   send?: Mail,
   onRegister?: (id: string, method: "email" | "google") => void,
