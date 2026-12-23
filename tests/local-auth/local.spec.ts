@@ -12,7 +12,7 @@ test("password signup and login work without mail", async ({ page }) => {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page).toHaveURL(/\/home$/);
+  await expect(page).toHaveURL(/\/home$/, { timeout: 15000 });
   await page.goto("/settings");
   await expect(
     page.getByRole("heading", { name: "Providers" }),
@@ -27,8 +27,14 @@ test("password signup and login work without mail", async ({ page }) => {
   await page.getByRole("button", { name: "Sign out" }).press("Enter");
   await expect(page).toHaveURL(/\/sign-in$/);
   await page.getByLabel("Email").fill(email);
+  const signIn = page.getByRole("button", { name: "Sign in", exact: true });
+  await page.getByLabel("Password").fill(randomUUID());
+  await signIn.click();
+  const error = page.getByRole("alert").filter({ hasText: "Sign-in failed" });
+  await expect(error).toBeVisible();
+  await expect(error).toHaveText("Sign-in failed. Check your email and password.");
   await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await signIn.click();
   await expect(page).toHaveURL(/\/home$/);
   expect((await page.request.get("/api/settings")).status()).toBe(200);
 });

@@ -49,18 +49,22 @@ export function AuthForm({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(function initialMessage() {
     if (params.has("error") || (params.has("token") && !token.success)) {
-      return "The link or sign-in attempt failed. Please try again.";
+      return { text: "The link or sign-in attempt failed. Please try again.", error: true };
     }
     if (params.get("verified") === "1")
-      return "Email verified. Sign in to continue.";
-    return "";
+      return { text: "Email verified. Sign in to continue.", error: false };
+    return null;
   });
+
+  function setError(text: string) {
+    setMessage({ text, error: true });
+  }
 
   function change(next: Mode, notice = "") {
     if (mode === "reset" || params.size)
       history.replaceState(null, "", "/sign-in");
     setMode(next);
-    setMessage(notice);
+    setMessage(notice ? { text: notice, error: false } : null);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -77,10 +81,10 @@ export function AuthForm({
       })
       .safeParse(Object.fromEntries(data));
     if (!parsed.success)
-      return setMessage("Please check the fields and try again.");
+      return setError("Please check the fields and try again.");
     const { email = "", password = "", name = "" } = parsed.data;
     setBusy(true);
-    setMessage("");
+    setMessage(null);
     try {
       if (mode === "register") {
         const result = await authClient.signUp.email({
@@ -89,7 +93,7 @@ export function AuthForm({
           name,
           callbackURL: "/sign-in?verified=1",
         });
-        if (result.error) return setMessage(failure);
+        if (result.error) return setError(failure);
         if (skipEmailVerification) return window.location.replace("/home");
         change(
           "login",
@@ -100,7 +104,7 @@ export function AuthForm({
           email,
           redirectTo: "/sign-in",
         });
-        if (result.error) return setMessage(failure);
+        if (result.error) return setError(failure);
         change(
           "login",
           "If the account exists, check your inbox for a reset link.",
@@ -111,7 +115,7 @@ export function AuthForm({
           newPassword: password,
         });
         if (result.error)
-          return setMessage(
+          return setError(
             "This link may have expired. Request a new reset link.",
           );
         change("login", "Password updated. Sign in again.");
@@ -122,7 +126,7 @@ export function AuthForm({
           callbackURL: "/home",
         });
         if (result.error)
-          return setMessage(
+          return setError(
             skipEmailVerification
               ? "Sign-in failed. Check your email and password."
               : "Sign-in failed. Check your details and verify your email.",
@@ -130,7 +134,7 @@ export function AuthForm({
         window.location.replace("/home");
       }
     } catch {
-      setMessage(failure);
+      setError(failure);
     } finally {
       setBusy(false);
     }
@@ -144,9 +148,9 @@ export function AuthForm({
         callbackURL: "/home",
         errorCallbackURL: "/sign-in?error=1",
       });
-      if (result.error) setMessage(failure);
+      if (result.error) setError(failure);
     } catch {
-      setMessage(failure);
+      setError(failure);
     } finally {
       setBusy(false);
     }
@@ -156,7 +160,14 @@ export function AuthForm({
     <Card>
       <CardContent className="space-y-5">
         <h1 className="text-3xl!">{titles[mode]}</h1>
-        {message && <p role="status">{message}</p>}
+        {message && (
+          <p
+            role={message.error ? "alert" : "status"}
+            className={message.error ? "rounded-lg border border-red-200 bg-red-50 p-3 text-red-900" : undefined}
+          >
+            {message.text}
+          </p>
+        )}
         {!google && !email && (
           <p>Sign-in is unavailable until a provider is configured.</p>
         )}
