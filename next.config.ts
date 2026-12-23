@@ -1,6 +1,13 @@
 import type { NextConfig } from "next";
+import { z } from "zod";
+
+// Only the current private preview may opt in to cross-origin dev assets.
+const previewHost = z.hostname().safeParse(process.env.CODEX_PREVIEW_HOST);
+const allowPreview = process.env.NODE_ENV === "development" &&
+  previewHost.success && process.env.BETTER_AUTH_URL === `https://${previewHost.data}`;
 
 const config: NextConfig = {
+  ...(allowPreview ? { allowedDevOrigins: [previewHost.data] } : {}),
   // Keep the repository's AGENTS.md under manual control.
   logging: { incomingRequests: false },
   async headers() {

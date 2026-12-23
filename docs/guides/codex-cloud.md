@@ -24,6 +24,12 @@ This checks the pinned tools, installs the frozen lockfile and Playwright Chromi
 
 The db command creates ignored development settings on first use and reuses them on restart. It uses a dedicated Compose project on the managed Docker socket and requires loopback port 5433 to be free. Automated suites migrate their own disposable databases and mock providers. Do not run this helper alongside local Compose on your Mac.
 
+### Private HTTP preview
+
+For an owner-only HTTP preview on port 3000, have the Start skill read the current task's HTTPS preview URL. Set `CODEX_PREVIEW_HOST` to its hostname alone and `BETTER_AUTH_URL` to its exact HTTPS origin without a trailing slash in the development server process. Run `pnpm dev --hostname 0.0.0.0 --port 3000`. Recompute both values when the preview changes and restart the server. Keep them out of shared environment settings and test commands.
+
+Next.js allows the extra development hostname only when both values match. Local password exemptions do not apply to a hosted origin. Verify the hosted sign-in page and its assets separately from the local health check.
+
 ## Publish and verify
 
 Review the setup report and files, save and **Publish**. In a fresh cloud task confirm the selected branch contains the helper, then run the checks below. A saved filesystem does not guarantee a running database. If the lockfile or tool versions change, update setup and republish.
