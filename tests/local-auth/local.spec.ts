@@ -1,6 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";
 
+test.describe("before hydration", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("sign-in cannot submit credentials in the URL", async ({ page }) => {
+    await page.goto("/sign-in");
+    await expect(page.locator("form")).toHaveAttribute("method", "post");
+    await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeDisabled();
+    await page.getByLabel("Email").fill("demo@example.invalid");
+    await page.getByLabel("Password").fill(randomUUID());
+    await page.getByLabel("Password").press("Enter");
+    await expect(page).toHaveURL(/\/sign-in$/);
+  });
+});
+
 test("password signup and login work without mail", async ({ page }) => {
   const email = randomUUID() + "@example.com";
   const password = randomUUID();

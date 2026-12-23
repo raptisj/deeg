@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { useState, type FormEvent } from "react";
+import { useState, useSyncExternalStore, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { z } from "zod";
 import { authClient } from "@/lib/auth-client";
@@ -17,6 +17,7 @@ const titles = {
   reset: "Reset password",
 };
 type Mode = keyof typeof titles;
+const subscribe = () => () => {};
 const input =
   "mt-1 block w-full rounded-lg border bg-background p-3 font-normal";
 const failure =
@@ -47,6 +48,8 @@ export function AuthForm({
     mail && token.success ? "reset" : "login",
   );
   const [busy, setBusy] = useState(false);
+  // Keep the native submit button disabled until React can intercept the form.
+  const ready = useSyncExternalStore(subscribe, () => true, () => false);
   const [message, setMessage] = useState(function initialMessage() {
     if (params.has("error") || (params.has("token") && !token.success)) {
       return { text: "The link or sign-in attempt failed. Please try again.", error: true };
@@ -186,6 +189,7 @@ export function AuthForm({
           <>
             <form
               key={mode}
+              method="post"
               onSubmit={submit}
               className="space-y-4 font-medium"
             >
@@ -234,7 +238,7 @@ export function AuthForm({
               )}
               <Button
                 className="w-full p-3 disabled:opacity-60"
-                disabled={busy}
+                disabled={!ready || busy}
               >
                 {titles[mode]}
               </Button>
