@@ -30,6 +30,32 @@ export function discoveryScenarios(db: NodePgDatabase) {
     return { owner, album, repo, service, scan };
   }
 
+  test("catalogue exposes only verified facts and own status, without scans or AI reservations", async () => {
+    const a = await fixture();
+    const b = await fixture();
+    const { id, musicbrainzId, artist, title, firstReleaseDate } = a.album;
+    const facts = { albumId: id, musicbrainzId, artist, title, firstReleaseDate };
+    const ids = [musicbrainzId, musicbrainzId];
+    await expect(a.repo.save(id)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(a.repo.save(id, "have", b.album.musicbrainzId)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    const saved = await a.repo.save(id, "have", musicbrainzId);
+    expect(await a.repo.catalogue({ ids })).toEqual([{ ...facts, status: "have", libraryItemId: saved.row.id }]);
+    expect(await b.repo.catalogue({ ids })).toEqual([{ ...facts, status: null, libraryItemId: null }]);
+    for (const q of ["a_B", "eCHO 100%"]) {
+      expect((await b.repo.catalogue({ q })).some(row => row.albumId === id)).toBe(true);
+    }
+    const other = await b.repo.save(id, "want", musicbrainzId);
+    expect((await b.repo.save(id, "have", musicbrainzId)).created).toBe(false);
+    expect(await b.repo.catalogue({ ids })).toEqual([{ ...facts, status: "want", libraryItemId: other.row.id }]);
+    for (const { owner } of [a, b]) {
+      expect(await db.select().from(scans).where(eq(scans.userId, owner.id))).toHaveLength(0);
+      expect(await db.select().from(aiUsage).where(eq(aiUsage.userId, owner.id))).toHaveLength(0);
+    }
+    await db.update(albums).set({ provenance: {} }).where(eq(albums.id, b.album.id));
+    expect(await a.repo.catalogue({ ids: [b.album.musicbrainzId] })).toEqual([]);
+    await expect(a.repo.save(b.album.id, "want", b.album.musicbrainzId)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
   test("both lists only expose available artwork while enabled", async () => {
     const { repo, album, scan } = await fixture();
     await scan();

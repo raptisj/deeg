@@ -26,6 +26,7 @@ Use internal album UUIDs for `:id`. Only album and tag searches accept query par
 
 | Request | Contract |
 | --- | --- |
+| `POST /albums/catalogue` | Send `{q}` for up to 20 verified artist/title matches or `{ids}` for up to ten release-group UUIDs. Send `{q, musicbrainzId}` to recheck a MusicBrainz suggestion and verify it before storage. Returns an array of catalogue facts, album IDs and only the caller’s Library item IDs and statuses. No scan is created. |
 | `GET /albums/search` | Supply `q` or both `artist` and `title` (1–200 characters each). Returns [MusicBrainz candidates](../src/lib/metadata.ts). |
 | `GET /albums/:id` | Read verified facts, listening links, saved insights, `libraryItemId`, `libraryStatus` and `hasScan`. |
 | `GET /albums/:id/artwork` | Returns `{artworkUrl}` for an album available through a completed scan or Library item. Null when artwork is disabled or unavailable. |
@@ -73,7 +74,7 @@ Authenticated `GET /digs` returns `{ digs, nextCursor, now }`. The [validated sh
 - `GET /scans` and `GET /library` accept `q`, `limit` (1–100, default 20) and `cursor`. Pass `nextCursor` unchanged with the same search and filter until null. Each item includes `artworkUrl`, which is null when artwork is disabled or unavailable.
 - On the first request, send `total=1` for the total number of matching entries in the signed-in account. Cursor requests omit the count. The dashboard’s `page` URL parameter represents loaded batches of 20 and is used only by the browser.
 - `GET /library` also accepts an optional `status` of `want` or `have`. Omit it for all items. Each library item includes its status.
-- `POST /library` accepts `{albumId, status}`. A new entry returns 201. Repeated saves return the existing entry unchanged with 200.
+- `POST /library` accepts `{albumId, status}` for a scanned album or `{albumId, musicbrainzId, status}` for a verified catalogue pair. A new entry returns 201. Repeated saves return the existing entry unchanged with 200.
 - `PATCH /library/:id` accepts `{status}` for the library entry ID. Both writes return `{id, albumId, status, savedAt, updatedAt}`.
 - `DELETE /scans/:id` and `DELETE /library/:id` take the corresponding record ID, not the album ID.
 

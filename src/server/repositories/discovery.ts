@@ -26,11 +26,31 @@ import {
 } from "../../lib/discovery";
 import { AIError } from "../ai/errors";
 import { shopFields } from "./shops";
+import { fromVerifiedRow } from "./metadata";
+import { catalogueResults } from "../../lib/catalogue";
 import { ownedBy } from "./ownership";
 
 export function discoveryRepository(db: NodePgDatabase, owner: { id: string }) {
   const scope = ownedBy(owner);
   return {
+    async catalogue(input: { q: string } | { ids: string[] }) {
+      const rows = await db.select({
+        album: albums, libraryItemId: libraryItems.id, status: libraryItems.status,
+      }).from(albums)
+        .leftJoin(libraryItems, and(scope.library, eq(libraryItems.albumId, albums.id)))
+        .where("ids" in input
+          ? inArray(albums.musicbrainzReleaseGroupId, input.ids)
+          : sql`strpos(lower(${albums.artistCredit} || ' ' || ${albums.title}), lower(${input.q})) > 0`)
+        .orderBy(albums.artistCredit, albums.title, albums.musicbrainzReleaseGroupId)
+        .limit(20);
+      return catalogueResults.parse(rows.flatMap(({ album, libraryItemId, status }) => {
+        const verified = fromVerifiedRow(album);
+        if (!verified) return [];
+        const { id, artist, title, firstReleaseDate, musicbrainzId } = verified;
+        return [{ albumId: id, artist, title, firstReleaseDate, musicbrainzId, libraryItemId, status }];
+      }));
+    },
+
     async list(
       collection: Collection,
       { limit, cursor, q, status, total }: DiscoveryQuery,
@@ -158,24 +178,32 @@ export function discoveryRepository(db: NodePgDatabase, owner: { id: string }) {
       });
     },
 
-    async save(albumId: string, status: LibraryStatus = "want") {
+    async save(albumId: string, status: LibraryStatus = "want", musicbrainzId?: string) {
       return db.transaction(async (tx) => {
         const match = and(scope.library, eq(libraryItems.albumId, albumId));
         const [existing] = await tx.select().from(libraryItems).where(match);
         if (existing) return { row: existing, created: false };
-        const [confirmed] = await tx
-          .select({ id: scans.id })
-          .from(scans)
-          .where(
-            and(
-              scope.scans,
-              eq(scans.albumId, albumId),
-              eq(scans.status, "completed"),
-            ),
-          )
-          .limit(1)
-          .for("key share");
-        if (!confirmed) throw new AIError("NOT_FOUND");
+        if (musicbrainzId) {
+          // Manual saves authorize only the verified catalogue pair, never a private scan.
+          const [album] = await tx.select().from(albums)
+            .where(and(eq(albums.id, albumId), eq(albums.musicbrainzReleaseGroupId, musicbrainzId)))
+            .for("share");
+          if (!album || !fromVerifiedRow(album)) throw new AIError("NOT_FOUND");
+        } else {
+          const [confirmed] = await tx
+            .select({ id: scans.id })
+            .from(scans)
+            .where(
+              and(
+                scope.scans,
+                eq(scans.albumId, albumId),
+                eq(scans.status, "completed"),
+              ),
+            )
+            .limit(1)
+            .for("key share");
+          if (!confirmed) throw new AIError("NOT_FOUND");
+        }
         const [inserted] = await tx
           .insert(libraryItems)
           .values({ albumId, status, userId: owner.id })

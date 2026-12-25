@@ -1,4 +1,5 @@
 import "server-only";
+import { mbid } from "../../lib/metadata";
 import { track } from "../analytics";
 import { shopRepository } from "../repositories/shops";
 import { editShop } from "../../lib/shops";
@@ -17,11 +18,13 @@ export function listDiscovery(request: Request, collection: Collection) {
   });
 }
 
+const libraryInput = saveLibraryItem.extend({ musicbrainzId: mbid.optional() });
+
 export function createLibraryItem(request: Request) {
   return accountRoute(request, async (owner, input) => {
-    const data = saveLibraryItem.safeParse(input).data;
+    const data = libraryInput.safeParse(input).data;
     if (!data || new URL(request.url).search) throw new AIError("INVALID_INPUT");
-    const { row, created } = await discoveryRepository(getDb(), owner).save(data.albumId, data.status);
+    const { row, created } = await discoveryRepository(getDb(), owner).save(data.albumId, data.status, data.musicbrainzId);
     if (created) track(owner, "Album saved", { status: row.status });
     return Response.json(serializeItem(row), { status: created ? 201 : 200 });
   });

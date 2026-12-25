@@ -20,6 +20,7 @@ import {
   type ChangeEvent,
 } from "react";
 import { isHostedLimit, PersonalKeyLink } from "../settings/hosted-usage";
+import { CatalogueSearch } from "../discovery/catalogue-search";
 import { PhotoPicker, ScanOptions } from "./scan-options";
 import { Matches, useMatches } from "./matches";
 import { writeScan, requestMessage, type Write } from "./submission";
@@ -349,7 +350,10 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
       {!queue.online && <p role="status">You’re offline. Take photos now and scan them when you’re back online.</p>}
       {limits && !preview && (!scan || retake) && <ShopControl />}
       {!limits ? (
-        <p>Cover scanning is unavailable until image limits are configured.</p>
+        <>
+          <p>Cover scanning is unavailable until image limits are configured.</p>
+          <CatalogueSearch owner={owner} online={queue.online} />
+        </>
       ) : (
         (!scan || retake) &&
         !preview && (
@@ -399,6 +403,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
               <ImagePlus aria-hidden size={19} />
               Choose image
             </Button>
+            {!retake && <CatalogueSearch owner={owner} online={queue.online} />}
           </PhotoPicker>
         )
       )}

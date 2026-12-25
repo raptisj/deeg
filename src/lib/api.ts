@@ -52,9 +52,9 @@ export function jsonBody(data: object, key?: string): RequestInit {
   return { headers, body: JSON.stringify(data) };
 }
 
-export async function removeEntry(path: string) {
+export async function removeEntry(path: string, headers?: HeadersInit) {
   try {
-    await request(path, z.undefined(), { method: "DELETE" });
+    await request(path, z.undefined(), { method: "DELETE", headers });
   } catch (error) {
     if (!(error instanceof ApiError && error.code === "NOT_FOUND")) throw error;
   }

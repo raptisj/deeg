@@ -17,8 +17,9 @@ const choices = {
 };
 
 export function LibraryButton({
-  albumId, libraryItemId, title, status, view,
+  albumId, libraryItemId, title, status, view, catalogue,
 }: {
+  catalogue?: { musicbrainzId: string; owner: string };
   albumId: string;
   libraryItemId: string | null;
   title: string;
@@ -46,21 +47,29 @@ export function LibraryButton({
   const change = useMutation({
     mutationFn: async (next: LibraryStatus | null) => {
       const path = libraryItemId ? "/api/library/" + libraryItemId : "/api/library";
-      if (!next) return removeEntry(path);
+      const body = jsonBody(libraryItemId
+        ? { status: next }
+        : { albumId, status: next, musicbrainzId: catalogue?.musicbrainzId });
+      const headers = new Headers(body.headers);
+      if (catalogue) headers.set("X-Expected-Account", catalogue.owner);
+      if (!next) return removeEntry(path, catalogue ? { "X-Expected-Account": catalogue.owner } : undefined);
       const saved = await request(path, savedLibraryItem, {
         method: libraryItemId ? "PATCH" : "POST",
-        ...jsonBody(libraryItemId ? { status: next } : { albumId, status: next }),
+        ...body,
+        headers,
       });
       if (saved.albumId !== albumId) throw new Error("Unexpected album");
       return saved.status;
     },
-    onError: () => toast("Couldn’t update your library.", "error"),
+    onError: () => {
+      if (!catalogue) toast("Couldn’t update your library.", "error");
+    },
     onSuccess: (saved) => {
       if (view === "want" && saved === "have") {
         toast("Moved to Have.", "success", {
           label: "Undo", altText: "Move " + title + " back to Want", onClick: undoMove,
         });
-      } else {
+      } else if (!catalogue) {
         toast(saved ? "Saved to " + choices[saved].label + "." : "Removed from Library.");
       }
       if (!inList) startTransition(() => router.refresh());
@@ -90,18 +99,28 @@ export function LibraryButton({
 
   return (
     <Dialog.Root>
+      {/* Keep feedback inside the search dialog. A global toast would intercept Escape. */}
+      {catalogue && (
+        <span role="status" className={change.isError ? "text-sm text-red-800 dark:text-red-300" : "sr-only"}>
+          {change.isError ? "Couldn’t update your library." : change.isSuccess && (
+            change.data ? title + " saved to " + choices[change.data].label + "." : title + " removed from Library."
+          )}
+        </span>
+      )}
       <Dialog.Trigger asChild>
         <LoadingButton
           variant={inList && !more ? "outline" : "plain"}
           size={inList && !more ? "sm" : "icon"}
-          loading={pending}
-          aria-label={more ? "More options for " + title : status ? label + " · Change library status for " + title : "Add to Library"}
+          loading={!catalogue && pending}
+          aria-disabled={catalogue && pending}
+          onClick={event => { if (pending) event.preventDefault(); }}
+          aria-label={more ? "More options for " + title : status ? label + " · Change library status for " + title : catalogue ? "Add to Library · " + title : "Add to Library"}
           className="w-auto justify-self-end rounded-full px-3 font-semibold hover:bg-black/5 disabled:opacity-60"
         >
           {more ? <Ellipsis aria-hidden size={20} /> : (
             <>
               <Icon aria-hidden size={inList ? 17 : 22} />
-              <span className={status ? "" : "hidden md:inline"}>{label}</span>
+              <span className={status || catalogue ? "" : "hidden md:inline"}>{label}</span>
               {view === "all" && <ChevronDown aria-hidden size={14} />}
             </>
           )}
