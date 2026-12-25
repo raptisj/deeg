@@ -16,6 +16,7 @@ Use [product briefs](../product/README.md) for implemented behavior. These plans
 
 | Plan | Next decision |
 | --- | --- |
+| [Multiple albums, partial covers and record labels](multi_album_recognition.md) | Decide the three-item review limit and hosted allowance per photo. |
 | [Account deletion](account_deletion.md) | Agree on confirmation, erasure and shared spending safeguards. |
 | [Public Discover](PUBLIC_DISCOVER.md) | Define signed-out access while keeping personal activity private. |
 | [Hosted scan allowance](hosted_scan_allowance.md) | Decide which failures restore quota and set retake and abuse limits. |
