@@ -966,6 +966,17 @@ test.describe("verified account", () => {
       page.getByRole("button", { name: "Choose image" }),
     ).toBeFocused();
     await page.keyboard.press("Tab");
+    const search = page.getByRole("button", {
+      name: "Search by artist or album", exact: true,
+    });
+    await expect(search).toBeFocused();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Search by artist or album" });
+    await expect(dialog.getByRole("searchbox", { name: "Artist or album" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(search).toBeFocused();
+    await page.keyboard.press("Tab");
     await expect(page.getByText("View history")).toBeFocused();
     const buffer = await sharp({
       create: { width: 48, height: 48, channels: 3, background: "blue" },
