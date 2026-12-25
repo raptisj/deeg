@@ -21,5 +21,6 @@ Use [product briefs](../product/README.md) for implemented behavior. These plans
 | [Hosted scan allowance](hosted_scan_allowance.md) | Decide which failures restore quota and set retake and abuse limits. |
 | [Album cover caching](image_caching.md) | Resolve artwork rights, Worker approval and Cloudflare setup. |
 | [Record shop partnerships](PARTNERSHIPS.md) | Evaluate the private trial before considering a retailer pilot or commercial features. |
+| [deeg for Shops MVP](deeg_for_shops.md) | Evaluate phone-only inventory and checkout with handwritten copy numbers and optional printed tags. |
 
 When a feature lands, move its behavior into a brief, link the relevant tests and leave only unresolved decisions, checks and future scope in its plan.
