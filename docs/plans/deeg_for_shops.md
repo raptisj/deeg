@@ -69,9 +69,35 @@ Record a reversal against the original sale line for a return or mistake. Restor
 
 ## Customer discovery
 
+**Inventory is private by default.** In the MVP, neither visitors nor signed-in listeners can browse or search a branch's stock. Anyone with a tag link can open that one album page, including someone who received a shared link. A scan, a past visit or a Want entry never establishes availability. The [public directory proposal](PUBLIC_DISCOVER.md) is independent of tag access.
+
 A printed QR opens a read-only album page without sign-in. Show artist, title, permitted metadata, external listening links and any approved public sound description, clearly distinguished from verified facts. For unmatched records, show the confirmed artist and title. Require sign-in to save a matched album to Want. Opening a tag never triggers an AI charge, records a personal scan or updates inventory.
 
-For the pilot, show price and branch availability only when the owner enables publication and the copy is available. After sale or withdrawal keep the music page and hide price and availability. Exclude costs, private notes, sales, customer identities and personal activity from public responses. This route does not require opening the [whole directory](PUBLIC_DISCOVER.md) to signed-out visitors.
+### Owner controls for tag pages
+
+Offer two independent branch settings, both off by default. Preview the customer view before saving. Explain that these settings apply to all existing and future tag links for the branch. They do not change the text on physical stickers.
+
+| Show availability | Show price | What a customer sees alongside the music for an available copy |
+| --- | --- | --- |
+| Off | Off | Music only |
+| On | Off | Available at this branch, with the branch name |
+| Off | On | Current selling price only |
+| On | On | Branch availability and current selling price |
+
+Explain that a visible price can indirectly suggest availability. After sale or withdrawal, keep the same music page and omit both fields, even if another copy is available. After a reversal, apply the current settings again. Never expose the reason a field disappeared.
+
+Evaluate visibility on the server for every tag request. Return only permitted fields and prevent stale cached responses after a change. Exclude inventory numbers, exact quantities, costs, margins, suppliers, private notes, sales history, customer identities and personal activity from all public responses.
+
+### Options to evaluate after the pilot
+
+Keep the branch's publication settings separate from stock status and print history. Any broader sharing requires a new owner opt-in. Enabling price or availability on tags gives no permission to list stock elsewhere.
+
+| Possible extension | What to validate |
+| --- | --- |
+| Want matches and personalized recommendations | Show eligible records to the listener while keeping their library and taste private from the shop. Explain that repeated searches could reveal stock and test safeguards against bulk lookups. |
+| Selected records | Let the owner publish chosen arrivals and withdraw them individually. |
+| Public catalogue | Let customers browse stock if the owner chooses broad publication. Keep pricing optional and avoid cross-shop price comparisons. |
+| In-store browsing | Test temporary access through an entrance QR. A shared static code cannot prove physical presence. |
 
 ## Implementation sequence
 
@@ -79,21 +105,23 @@ Keep the existing [modular monolith](../ARCHITECTURE.md). Use a separate busines
 
 1. **Prove handwritten checkout.** Verify the pilot owner's relationship to the branch manually. Authorize every business read, export and write from the Better Auth session and active membership. Add reviewed Drizzle migrations for membership, copies, inventory events, sales and sale lines. Store both identifiers and print versions on the copy. Enforce shop-number and public-code uniqueness in PostgreSQL. Allocate numbers atomically. Deliver manual intake, virtual preview, inventory search, checkout and reversal.
 2. **Add phone scanning.** Support batch cover intake, manufacturer barcodes and QR lookup. Validate inputs and provider responses with Zod. Keep photos transient. Confirm provider usage rights, limits and billing before enabling recognition. Preserve manual entry when the camera or provider fails, with no automatic billing fallback.
-3. **Add discovery and export.** Build the public page with an explicit field allowlist, then individual and batch PDFs, print confirmation, CSV export and dashboard counts. Review metadata and artwork permissions before publication. Test the complete pilot workflow on real phones and paper.
+3. **Add discovery and export.** Store the two visibility flags per branch, restrict changes to its verified owner and build the public page with an explicit field allowlist. Add individual and batch PDFs, print confirmation, CSV export and dashboard counts. Review metadata and artwork permissions before publication. Test the complete pilot workflow on real phones and paper.
 
 ## Acceptance checks
 
 - [ ] With one existing login, request access, verify pending access is denied, approve membership and switch views without another login. Confirm personal and shop scans stay separate. Revoke membership while checkout is open and verify the sale fails without changing stock or interrupting personal access.
-
 - [ ] In Vitest and PostgreSQL integration tests, cover concurrent number allocation, leading zeros, rollover, repeated saves, duplicate copies, conflicting sales, failed transactions and repeated reversals.
 - [ ] Verify two shops can each have #04821 without cross-shop access. Reject unauthorized reads, edits, exports and sales even with a valid QR or guessed item ID.
 - [ ] In Playwright, complete the example sale without camera access, AI or printing. Verify a cancelled checkout preserves both copies and a reversal restores the correct one.
-- [ ] Confirm ordinary consumer scans create no tags and public QR visits expose no private data. Check the same URL before and after a sale.
+- [ ] Confirm ordinary consumer scans create no tags. Verify signed-out visitors and signed-in listeners cannot list stock, look up handwritten numbers or change publication settings.
+- [ ] Check the page and response data for all four visibility combinations, starting with both off. Reopen the same link after disabling sharing, selling one of two copies, reversing the sale and withdrawing the copy. Verify no stale price, branch availability or private fields leak.
 - [ ] Export a batch, change one price, confirm a partial print and check reprint status. Scan a physical sheet with two phones and verify each QR and handwritten number resolve to the intended copy.
 - [ ] Before pilot use, run lint, typecheck, unit, integration and relevant end-to-end tests. Record results and unresolved hardware or browser issues.
 
 ## Pilot decision
 
 Start with 200–500 records including duplicates and records without barcodes. Observe the owner using handwritten numbers first. Then offer printed tags. Measure registration time excluding grading, lookup time by method, wrong-copy selections, stock discrepancies and how often the owner chooses to print. Reconcile against a physical count and ask whether the owner would keep using the phone-only workflow.
+
+Show the owner all four tag previews. Record which details they would share, whether they would publish selected records or a full catalogue, and what concerns they have about competitors, stale listings or preserving in-store discovery. Use their feedback to decide whether to test Want matches next.
 
 Defer dedicated printer integration, supplied sticker rolls, payment processing, fiscal receipts, automatic pressing identification, marketplace sync, multi-branch operations, subscription billing and advanced reporting.
