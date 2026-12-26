@@ -83,7 +83,7 @@ export function musicBrainz(userAgent: string | undefined, throttle = sharedThro
     const trace = budget && "stage" in budget ? budget : undefined;
     const scan = budget && !("stage" in budget) ? budget : undefined;
     const metrics = scan?.metrics;
-    const attempts = budget && !metrics ? 3 : 2;
+    const attempts = budget ? 3 : 2;
     for (let attempt = 1; attempt <= attempts; attempt++) {
       let status: number | undefined;
       let networkFailure = false;

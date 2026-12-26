@@ -19,7 +19,7 @@ import { AIError, safeError, type Usage } from "../ai/errors";
 
 const ids = { requestId: z.uuid(), scanId: z.uuid() };
 const operation = z.discriminatedUnion("operation", [
-  z.strictObject({ ...ids, operation: z.literal("identify"), input: imageInput, choice: scanChoice.optional() }),
+  z.strictObject({ ...ids, operation: z.literal("identify"), traceId: z.uuid().optional(), input: imageInput, choice: scanChoice.optional() }),
   z.strictObject({ ...ids, operation: z.literal("enrich"), input: verifiedAlbum }),
 ]);
 
@@ -128,7 +128,7 @@ export function aiService(db: NodePgDatabase, owner: AnalyticsOwner, config: AIC
         const remaining = deadline === undefined ? config.timeout! : Math.min(config.timeout!, deadline - Date.now());
         if (remaining <= 0) throw new AIError("TIMEOUT");
         const client = factory(name, model, key, remaining);
-        if (task.operation === "identify") return client.identifyAlbum(task.input);
+        if (task.operation === "identify") return client.identifyAlbum(task.input, task.traceId ?? task.requestId);
         if (!lists) throw new AIError("UNAVAILABLE");
         const result = await client.enrichAlbum(task.input, lists);
         const raw = generatedInsights.safeParse(result.data).data;

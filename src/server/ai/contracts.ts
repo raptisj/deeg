@@ -38,7 +38,7 @@ export type Result<T> = {
   data: T; provider: Provider; model: string; promptVersion: string; usage: Usage;
 };
 export interface AIProvider {
-  identifyAlbum(input: ImageInput): Promise<Result<z.infer<typeof identification>>>;
+  identifyAlbum(input: ImageInput, requestId?: string): Promise<Result<z.infer<typeof identification>>>;
   enrichAlbum(album: VerifiedAlbum, vocabulary: Vocabulary): Promise<Result<z.infer<typeof generatedInsights>>>;
   validateCredentials(): Promise<boolean>;
 }

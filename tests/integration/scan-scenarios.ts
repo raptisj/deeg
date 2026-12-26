@@ -289,6 +289,7 @@ export function scanScenarios(db: NodePgDatabase) {
         { ...common, stage: "musicbrainz_search", matchCount: 0 },
       ]);
       expect(events[0].requestId).toBe(events[1].requestId);
+      expect(execute.mock.calls[0][0]).toMatchObject({ traceId: events[0].requestId });
 
       log.mockClear();
       execute.mockResolvedValueOnce({

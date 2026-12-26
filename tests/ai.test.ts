@@ -67,7 +67,7 @@ for (const name of provider.options) {
     const adapter = client();
     expect(await adapter.validateCredentials()).toBe(true);
     expect(await adapter.identifyAlbum(image)).toMatchObject({
-      data: { coverIssue: "unrecognized", candidates: [] }, provider: name, model: "fixture", promptVersion: "identify_v4",
+      data: { coverIssue: "unrecognized", candidates: [] }, provider: name, model: "fixture", promptVersion: "identify_v5",
       usage: { inputTokens: 7, outputTokens: 2 },
     });
     expect((await adapter.enrichAlbum(album, lists)).data).toEqual(insights);
@@ -160,3 +160,43 @@ for (const name of provider.options) {
     expect(await client().validateCredentials()).toBe(false);
   });
 }
+
+test("Gemini recognition diagnostics explain failures without retaining private data", async () => {
+  const requestId = randomUUID();
+  const adapter = createProvider("gemini", "fixture", "private-key", 2000);
+  const log = vi.spyOn(console, "info").mockImplementation(() => {});
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  const response = (text: string, finishReason = "STOP") => Response.json({
+    candidates: [{ finishReason, content: { parts: [{ thought: true, text: "private reasoning" }, { text }] } }],
+    usageMetadata: { promptTokenCount: 7, candidatesTokenCount: 5, thoughtsTokenCount: 9 },
+  });
+  const candidate = { artist: "private artist", title: "private title", confidence: "medium", year: null, searchHint: null };
+  const answer = JSON.stringify({ coverIssue: null, candidates: [candidate] });
+  try {
+    fetch.mockResolvedValueOnce(response(answer));
+    await adapter.identifyAlbum(image, requestId);
+    expect(JSON.parse(log.mock.calls[0][0])).toMatchObject({
+      event: "ai_recognition_diagnostic", requestId, provider: "gemini", model: "fixture",
+      promptVersion: "identify_v5", finishReason: "STOP", inputTokens: 7, outputTokens: 14,
+      candidateTokens: 5, thoughtTokens: 9, responseChars: answer.length, confidence: "medium", candidateCount: 1,
+    });
+    for (const [result, expected] of [
+      [response(answer, "MAX_TOKENS"), { failureReason: "incomplete", finishReason: "MAX_TOKENS" }],
+      [response(answer, "private reason"), { failureReason: "incomplete", finishReason: "other" }],
+      [response(""), { failureReason: "empty" }],
+      [response("private"), { failureReason: "json" }],
+      [response("private".repeat(3000)), { failureReason: "oversized" }],
+      [response(answer.replace("medium", "private")), { failureReason: "schema", path: ["candidates", 0, "confidence"] }],
+      [Response.json({ candidates: "private" }), { failureReason: "envelope", path: ["candidates"] }],
+    ] as const) {
+      fetch.mockResolvedValueOnce(result);
+      await expect(adapter.identifyAlbum(image, requestId)).rejects.toMatchObject({ code: "INVALID_RESPONSE" });
+      expect(JSON.parse(log.mock.calls.at(-1)![0])).toMatchObject({ ...expected, requestId, errorCode: "INVALID_RESPONSE" });
+    }
+    expect(log).toHaveBeenCalledTimes(8);
+    expect(JSON.stringify(log.mock.calls)).not.toMatch(/private|AAEC/);
+  } finally {
+    log.mockRestore();
+  }
+});

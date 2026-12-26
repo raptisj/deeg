@@ -224,14 +224,14 @@ test("incomplete genre data is ignored independently of verified identity", asyn
   expect((await client().lookup(id)).genres).toEqual([]);
 });
 
-test("manual searches retry a network failure once and honor the shared cooldown", async () => {
+test("manual searches stop retries at the deadline and honor the shared cooldown", async () => {
   vi.useFakeTimers();
   const fetch = vi.fn().mockRejectedValueOnce(new Error("private diagnostic"))
     .mockResolvedValueOnce(new Response(null, { status: 503, headers: { "Retry-After": "4" } }));
   vi.stubGlobal("fetch", fetch);
   const api = client();
   const metrics = { cache: "miss" as const, queueMs: 0, providerMs: 0, retries: 0 };
-  const trace = { requestId: crypto.randomUUID(), deadline: Date.now() + 12000, metrics };
+  const trace = { requestId: crypto.randomUUID(), deadline: Date.now() + 5000, metrics };
   const log = vi.spyOn(console, "info").mockImplementation(() => {});
   try {
     const pending = expect(api.search({ q: "private title" }, trace)).rejects.toMatchObject({ code: "UNAVAILABLE" });
@@ -259,4 +259,22 @@ test("expired queued searches do not start or consume the next request slot", as
   await Promise.all([pending, next]);
   expect(expired).not.toHaveBeenCalled();
   await expect(throttle.run(async () => 1)).resolves.toBe(1);
+});
+
+test("manual searches recover from two consecutive 503s within the request budget", async () => {
+  vi.useFakeTimers();
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(Response.json({ "release-groups": [raw] }));
+  vi.stubGlobal("fetch", fetch);
+  const metrics = { cache: "miss" as const, queueMs: 0, providerMs: 0, retries: 0 };
+  const trace = { requestId: crypto.randomUUID(), deadline: Date.now() + 12000, metrics };
+  const pending = client().search({ q: "private title" }, trace);
+  await vi.advanceTimersByTimeAsync(4499);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(await pending).toHaveLength(1);
+  expect(metrics.retries).toBe(2);
+  expect(fetch).toHaveBeenCalledTimes(3);
 });

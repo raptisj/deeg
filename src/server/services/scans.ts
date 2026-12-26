@@ -206,6 +206,7 @@ export function scanService(
             choice: row.choice,
             input: image,
             requestId: randomUUID(),
+            traceId: requestId,
             scanId: row.id,
           },
           deadline,
