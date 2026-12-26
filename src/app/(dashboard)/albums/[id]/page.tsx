@@ -165,7 +165,7 @@ export default async function AlbumDetails({
           ))}
         </section>
       </div>
-      <DiscoveredAt albumId={album.id} libraryItemId={album.libraryItemId} />
+      <DiscoveredAt savedAt={album.savedAt} albumId={album.id} libraryItemId={album.libraryItemId} />
       {credits && <AlbumCredits key={album.id} albumId={album.id} initial={{
         details: flags.display ? credits.details : null,
         stale: credits.stale, refresh: flags.fetch && credits.refresh,

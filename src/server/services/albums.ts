@@ -48,7 +48,8 @@ export function albumService(db: NodePgDatabase, owner: { id: string }, config: 
     const record = await confirmedAlbum(db, owner, id);
     if (!record) return null;
     const current = await versionForOwner();
-    return { ...record.album, libraryItemId: record.libraryItemId, libraryStatus: record.libraryStatus, hasScan: !!record.scanId && !record.manualSearch,
+    return { ...record.album, libraryItemId: record.libraryItemId, savedAt: record.savedAt?.toISOString() ?? null,
+      libraryStatus: record.libraryStatus, hasScan: !!record.scanId && !record.manualSearch,
       profile: current ? await cache.read(record.album.id, current.version) : null };
   }
 

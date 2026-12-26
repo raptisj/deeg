@@ -12,7 +12,7 @@ Choose **Open album** after verifying a search, **View album** after a [scan](sc
 | **+** or current status | Add the album to [Library](library.md), change Want or Have, or remove it. |
 | **About the sound** | Read an AI interpretation based on album metadata. Edit the text and tags privately or restore the original. These edits leave the verified artist, title and date unchanged. |
 | **Find a stream** | Search Spotify, YouTube or Bandcamp in a new tab using the verified artist and title. The listener chooses the result on that service. Availability and edition can vary. |
-| **Discovered at** | Add a shop to a saved album or review [shop encounters](record_shops.md), correct a scan’s shop or open the associated dig. |
+| **Discovered at** | See the original save date and time for albums without History. Add a shop to a saved album or review [shop encounters](record_shops.md), correct a scan’s shop or open the associated dig. |
 | **Album credits** | When enabled and available, inspect performers and producers for a [reference edition](musicbrainz_enrichment.md). |
 | **Related discoveries** | Open up to three other albums from this account. [Shared sound tags](controlled_vocabulary.md) and optional documented musical connections explain why they appear. |
 

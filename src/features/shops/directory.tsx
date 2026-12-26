@@ -275,6 +275,17 @@ export function AlbumShopSummary({ albumId }: { albumId: string }) {
   );
 }
 
+function DiscoveryTime({ timestamp }: { timestamp: string }) {
+  return (
+    <time dateTime={timestamp} className="block text-sm text-muted-foreground">
+      {new Date(timestamp).toLocaleString(undefined, {
+        dateStyle: "medium",
+        timeStyle: "medium",
+      })}
+    </time>
+  );
+}
+
 function Encounter({
   scan,
 }: {
@@ -284,12 +295,7 @@ function Encounter({
   const href = "/digs/" + scan.id;
   return (
     <div className="text-sm">
-      <time dateTime={scan.scannedAt} className="block text-muted-foreground">
-        {new Date(scan.scannedAt).toLocaleString(undefined, {
-          dateStyle: "medium",
-          timeStyle: "medium",
-        })}
-      </time>
+      <DiscoveryTime timestamp={scan.scannedAt} />
       {scan.digScans > 0 && <Link
         href={href}
         onNavigate={() => remember(href)}
@@ -301,7 +307,11 @@ function Encounter({
   );
 }
 
-export function DiscoveredAt({ albumId, libraryItemId }: { albumId: string; libraryItemId: string | null }) {
+export function DiscoveredAt({ albumId, libraryItemId, savedAt }: {
+  albumId: string;
+  libraryItemId: string | null;
+  savedAt: string | null;
+}) {
   const list = useAlbumShops(albumId);
   if (list.isError)
     return (
@@ -318,7 +328,11 @@ export function DiscoveredAt({ albumId, libraryItemId }: { albumId: string; libr
     >
       <h2 className="text-xl font-bold">Discovered at</h2>
       {!list.data.length && libraryItemId && (
-        <div className="pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 py-3">
+          <div className="min-w-0 flex-1 wrap-anywhere">
+            <span>No shop</span>
+            {savedAt && <DiscoveryTime timestamp={savedAt} />}
+          </div>
           <EditScanShop id={albumId} libraryItemId={libraryItemId} label="Add shop" />
         </div>
       )}

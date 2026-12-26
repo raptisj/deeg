@@ -113,9 +113,17 @@ test.describe("navigation and manual discovery", () => {
         const generation = page.waitForRequest(req => req.method() === "POST" && req.url().endsWith("/insights"));
         await page.goto("/albums/" + items[0].albumId);
         expect((await generation).headers()["idempotency-key"]).toBe("automatic");
+        const discovered = page.locator("#discovered-at");
+        const savedAt = new Date(items[0].timestamp).toISOString();
+        await expect(discovered.getByText("No shop", { exact: true })).toBeVisible();
+        await expect(discovered.locator("time")).toHaveAttribute("datetime", savedAt);
+        await expect(discovered.locator("time")).toHaveText(await page.evaluate(timestamp =>
+          new Date(timestamp).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "medium" }), savedAt));
+        await expect(discovered.getByRole("link", { name: /View dig/ })).toHaveCount(0);
         await page.getByRole("button", { name: "Add shop" }).click();
         await page.getByRole("button", { name: new RegExp(name) }).click();
         await expect(page.getByRole("link", { name: /View dig/ })).toBeVisible();
+        await expect(discovered.locator("time")).toHaveAttribute("datetime", savedAt);
         await page.getByRole("button", { name: "Edit shop" }).click();
         await page.getByRole("button", { name: "Remove shop" }).click();
         await expect(page.getByRole("button", { name: "Add shop" })).toBeVisible();

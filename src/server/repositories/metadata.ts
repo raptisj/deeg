@@ -27,7 +27,7 @@ export async function confirmedAlbum(db: NodePgDatabase, owner: { id: string }, 
   const scope = ownedBy(owner);
   // Prefer a photo scan so its existing hosted allowance covers same-day insights.
   const [record] = await db.select({
-    scanId: scans.id, manualSearch, libraryItemId: libraryItems.id, libraryStatus: libraryItems.status, row: albums,
+    scanId: scans.id, manualSearch, libraryItemId: libraryItems.id, savedAt: libraryItems.savedAt, libraryStatus: libraryItems.status, row: albums,
   }).from(albums)
     .leftJoin(scans, and(eq(scans.albumId, albums.id), scope.scans, eq(scans.status, "completed")))
     .leftJoin(libraryItems, and(eq(libraryItems.albumId, albums.id), scope.library))
@@ -35,7 +35,7 @@ export async function confirmedAlbum(db: NodePgDatabase, owner: { id: string }, 
     .orderBy(manualSearch, desc(scans.scannedAt), desc(scans.id)).limit(1);
   if (!record) return null;
   const verified = fromVerifiedRow(record.row);
-  return verified && { scanId: record.scanId, manualSearch: record.manualSearch, libraryItemId: record.libraryItemId, libraryStatus: record.libraryStatus, album: verified };
+  return verified && { scanId: record.scanId, manualSearch: record.manualSearch, libraryItemId: record.libraryItemId, savedAt: record.savedAt, libraryStatus: record.libraryStatus, album: verified };
 }
 
 export function fromVerifiedRow(row: typeof albums.$inferSelect) {

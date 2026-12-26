@@ -28,7 +28,7 @@ Use internal album UUIDs for `:id`. Only album and tag searches accept query par
 | --- | --- |
 | `POST /albums/catalogue` | Send `{q}` for up to 20 verified artist/title matches or `{ids}` for up to ten release-group UUIDs. Send `{q, musicbrainzId, verificationId}` to verify a match and add it to History. Reuse the same verification UUID on retries. Omitting it starts a new verification. Returns an array of catalogue facts, album IDs and only the caller’s Library item IDs and statuses. No scan allowance is used. |
 | `GET /albums/search` | Supply `q` or both `artist` and `title` (1–200 characters each). Returns [MusicBrainz candidates](../src/lib/metadata.ts). |
-| `GET /albums/:id` | Read verified facts, listening links, saved insights, `libraryItemId`, `libraryStatus` and `hasScan`. |
+| `GET /albums/:id` | Read verified facts, listening links, saved insights, `libraryItemId`, `libraryStatus`, the original Library `savedAt` timestamp (null if unsaved) and `hasScan`. |
 | `GET /albums/:id/artwork` | Returns `{artworkUrl}` for an album available through a completed scan or Library item. Null when artwork is disabled or unavailable. |
 | `POST /albums/:id/insights` | Send `{}` with `Idempotency-Key: automatic` initially. Use a fresh UUID for a deliberate retry. Verified searches and Library-only albums are eligible. A cache miss for an unscanned album uses one hosted daily allowance slot when hosted billing is selected. When paused, a configured cache miss returns 503 `ENRICHMENT_PAUSED` without reserving usage. Compatible hits still succeed. |
 | `PATCH /albums/:id/insights` | Send `{revision, changes}` with [changed fields](../src/lib/insights.ts) or `{revision, personal: null}` to restore. Stale revisions return 409. |
