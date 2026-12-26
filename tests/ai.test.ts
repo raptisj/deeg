@@ -67,7 +67,7 @@ for (const name of provider.options) {
     const adapter = client();
     expect(await adapter.validateCredentials()).toBe(true);
     expect(await adapter.identifyAlbum(image)).toMatchObject({
-      data: { coverIssue: "unrecognized", candidates: [] }, provider: name, model: "fixture", promptVersion: "identify_v2",
+      data: { coverIssue: "unrecognized", candidates: [] }, provider: name, model: "fixture", promptVersion: "identify_v3",
       usage: { inputTokens: 7, outputTokens: 2 },
     });
     expect((await adapter.enrichAlbum(album, lists)).data).toEqual(insights);
@@ -85,8 +85,20 @@ for (const name of provider.options) {
     else expect(body.generationConfig.responseMimeType).toBe("application/json");
   });
 
+  test(name + " returns a structured search hint in the original recognition call", async () => {
+    const searchHint = { artist: "Artist", title: "Record" };
+    const match = { artist: "Artist with Guest", title: "Record", year: null, confidence: "high", searchHint };
+    const fetch = vi.fn().mockResolvedValueOnce(output(JSON.stringify({ coverIssue: null, candidates: [match] })));
+    vi.stubGlobal("fetch", fetch);
+    expect((await client().identifyAlbum(image)).data.candidates[0].searchHint).toEqual(searchHint);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const body = JSON.parse(fetch.mock.calls[0][1].body);
+    const schema = isOpenAI ? body.text.format.schema : body.generationConfig.responseJsonSchema;
+    expect(schema.properties.candidates.items.required).toContain("searchHint");
+  });
+
   test(name + " validates cover issues against the candidate list", async () => {
-    const match = { artist: "Example", title: "Test", year: null, confidence: "low" };
+    const match = { artist: "Example", title: "Test", year: null, confidence: "low", searchHint: null };
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
     for (const coverIssue of ["not_a_cover", "unclear", "unrecognized", null]) {

@@ -20,6 +20,7 @@ export type Photo = z.infer<typeof draft>;
 const saved = draft.extend({
   capturedAt: z.int(),
   blob: jpeg.optional(),
+  thumbnail: jpeg.refine(b => b.size <= 16384).optional(),
   scan: scanView.optional(),
   version: z.uuid(),
   interrupted: z.boolean(),
@@ -155,7 +156,7 @@ export function movePhoto(photo: Photo, memoryOnly: boolean) {
       const current = same ? pending : memoryOnly ? photo : undefined;
       if (!current || current.scan || current.choice || !valid(current)) return done("changed");
       visit(tx, items => {
-        const bytes = items.reduce((sum, item) => sum + (item.blob?.size ?? 0), current.blob.size);
+        const bytes = items.reduce((sum, item) => sum + (item.blob?.size ?? 0) + (item.thumbnail?.size ?? 0), current.blob.size);
         if (items.length >= 20 || bytes > 25_000_000) return done("full");
         tx.objectStore(queue).add(saved.parse({
           ...current, capturedAt: current.capturedAt ?? current.expires - lifetime,

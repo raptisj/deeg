@@ -134,7 +134,7 @@ export function useSavedCovers(owner: string) {
     paused.current = false;
     const ordered = selection.toSorted((a, b) => Number(needsCheck(b)) - Number(needsCheck(a)));
     function progress(item: SavedCover, index: number) {
-      const label = operation?.selected ? "Verifying album…"
+      const label = operation?.selected ? "Saving album…"
         : needsCheck(item) ? "Checking scan status…"
         : item.scan?.retry === "metadata" ? "Checking MusicBrainz…"
         : ordered.length > 1 ? `Scanning cover ${index + 1} of ${ordered.length}…` : "Scanning cover…";
@@ -233,19 +233,10 @@ function Resolve({ item, queue, blocked, choice, capacity }: {
   const mismatch = scan.retry === "image" && !sameChoice(choice, item.choice);
   return (
     <div className="space-y-3">
-      {scan.suggestion && (
-        <p className="wrap-anywhere">
-          <span className="block text-sm text-muted-foreground">From the cover</span>
-          <strong>{scan.suggestion.title}</strong> · {scan.suggestion.artist}
-        </p>
-      )}
       {!matches.query && scan.error && <p>{scan.error.message}</p>}
-      {!matches.query && !scan.error && !scan.candidates.length && (
-        <p>No match found. Try a different title or artist.</p>
-      )}
       {mismatch && <p>Restore the original provider and billing mode to retry.</p>}
       {matches.searchResults.isError && <p role="alert">{requestMessage(matches.searchResults.error)} Your saved cover is still here.</p>}
-      <Matches matches={matches} scan={scan} busy={blocked || matches.searchResults.isFetching}
+      <Matches saved matches={matches} scan={scan} busy={blocked || matches.searchResults.isFetching}
         pendingId={queue.processing?.key === item.key ? queue.processing.pendingId : undefined}
         hostedLimit={scan.retry === "image" && (!capacity || mismatch)}
         clearNotice={() => queue.setNotice("")}
@@ -282,6 +273,7 @@ function Review({ queue, expanded, busy }: { queue: Queue; expanded: boolean; bu
       {over && <p role="status">Choose up to {capacity} new covers. The rest stay here until expiry.</p>}
       {expanded && queue.items.map(item => {
         const checked = selected.includes(item);
+        const preview = item.blob ?? item.thumbnail;
         return (
           <article key={item.key} aria-busy={queue.processing?.key === item.key}
             className="space-y-3 border-t py-3 aria-busy:border-accent">
@@ -290,7 +282,7 @@ function Review({ queue, expanded, busy }: { queue: Queue; expanded: boolean; bu
                 checked={checked} disabled={queue.running} onChange={() => setPicked(checked
                   ? selected.filter(other => other !== item).map(other => other.key)
                   : [...selected.map(other => other.key), item.key])} />}
-              {item.blob && <Thumbnail blob={item.blob} />}
+              {preview && <Thumbnail blob={preview} />}
               <div className="min-w-36 flex-1 text-sm">
                 <strong>{item.shop ? item.shop.name + " · " + item.shop.neighbourhood : "No shop"}</strong>
                 <p>{new Date(item.capturedAt).toLocaleString()}</p>

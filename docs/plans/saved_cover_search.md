@@ -15,7 +15,11 @@ Assuming Athens time, the photos were selected around 10:08 UTC and the screensh
 | Impressions of Samos | The full manual query including “with The Giorgos Pappas Trio” returned zero. The same manual search using only the title returned [one release group](https://musicbrainz.org/release-group/e93c0e33-146f-443d-a107-0d06f5992625), credited to Greg Foat & Sokratis Votskos. The full structured request returned HTTP 503. | Reproduce the structured search against a healthy service. The [artist’s listing](https://gregfoat.bandcamp.com/album/impressions-of-samos) includes the trio, so a valid cover credit can still be too specific. |
 | Someone I Love | Both structured and manual searches with Raphaël Melki returned zero. Title-only attempts encountered HTTP 503. | Check the original sleeve or label credit, then repeat title-only search when healthy. Leave catalog coverage and recognition accuracy unresolved until verified. |
 
-The screenshots show two successive states. In the current [saved-cover view](../../src/features/scanner/saved-covers.tsx), the recognition retry prompt can appear when a saved scan has no candidates. The timeout beneath it belongs to a subsequent manual search. [The client](../../src/features/scanner/submission.ts) shows that exact wording for an unexpected 408 or 504 response. A valid Deeg metadata timeout has different wording. Public API 503s demonstrate intermittent failures during testing but cannot establish what caused either phone request.
+The original screenshots show two successive states. In the current [saved-cover view](../../src/features/scanner/saved-covers.tsx), the recognition retry prompt can appear when a saved scan has no candidates. The timeout beneath it belongs to a subsequent manual search. [The client](../../src/features/scanner/submission.ts) shows that exact wording for an unexpected 408 or 504 response. A valid Deeg metadata timeout has different wording. Public API 503s demonstrate intermittent failures during testing but cannot establish what caused either phone request.
+
+## Follow-up review
+
+The later “Someone I Love” screenshots show partial word matches with different titles. Saved-cover title recovery now requires a normalized full title match. The editable search still accepts a different artist or title. A shorter search hint in the original recognition call can help with guest credits and edition text. The screenshot does not establish a corrected artist or a catalog entry. Check a clear sleeve or label before drawing a conclusion.
 
 ## Production investigation
 

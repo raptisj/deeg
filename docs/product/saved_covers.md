@@ -16,7 +16,7 @@ When exact searches return no candidates, Deeg tries a shorter artist credit whe
 | Outcome | What the listener can do |
 | --- | --- |
 | Verified | Find it in History. The batch leaves album pages closed, avoiding automatic insight requests. |
-| Uncertain | Return to Review, choose a candidate or search manually. The selected album stays highlighted during verification. A confirmation appears when the album is saved to History. |
+| Uncertain | Compare the cover with the results. Choose **Confirm album** for one match or tap the correct album in a list. Expand manual search below the cards to change the query. The selected album stays highlighted while saving. A confirmation appears when the album is saved to History. |
 | No matches | The field starts with the suggested title when available. Edit it to search for another title or artist. Use **Search** to submit or retry without using recognition allowance. Earlier results stay selectable if a new search fails. **Retry recognition** submits the photo again and may incur charges. |
 | MusicBrainz unavailable after recognition | Retry metadata using the saved result without a second recognition call. |
 | Interrupted submission | Check the scan status or resume the original attempt. Recovery reuses its identity to avoid duplicate charges. |
@@ -27,7 +27,7 @@ When exact searches return no candidates, Deeg tries a shorter artist credit whe
 
 The signed-in account has one separate **Unfinished scan** and up to 20 queued items with a combined 25 MB photo limit in this browser’s IndexedDB. A new preview can replace the unfinished one without clearing the queue. Failed saves leave the preview available. If storage is full or unavailable, use the phone camera and import later.
 
-Photos and review references expire 24 hours after selection. Retrying does not extend the deadline. The app releases photos once image retries end, clears local covers on sign-out across tabs and checks expiry on access. Browser eviction can remove items earlier. Photos never become permanent server records.
+Photos and review references expire 24 hours after selection. Retrying does not extend the deadline. The app releases the uploadable photo once image retries end. A small preview can remain on this device for comparison until confirmation, removal, sign-out or expiry. The app clears local covers on sign-out across tabs and checks expiry on access. Browser eviction can remove items earlier. Photos never become permanent server records.
 
 A gallery image uses selection time, regardless of when the original photo was taken. The first submission fixes the validated capture time. Implausible or missing times fall back to confirmation time. Only confirmed records enter History and [digs](digs.md). Server time governs billing and limits.
 

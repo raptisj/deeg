@@ -586,6 +586,25 @@ export function scanScenarios(db: NodePgDatabase) {
     expect(execute).toHaveBeenCalledTimes(1);
   });
 
+  test("saved hints only broaden empty searches and partial titles stay out of confirmation", async () => {
+    const { owner, execute, metadata, search, match } = await setup();
+    const saved = scanService(db, owner, { execute }, metadata, undefined, randomUUID(), true);
+    const searchHint = { artist: "Example", title: "Someone I Love" };
+    const full = { ...hint, title: "Someone I Love (Deluxe Edition)", searchHint };
+    execute.mockResolvedValueOnce({ data: { coverIssue: null, candidates: [full] } });
+    search.mockResolvedValueOnce([]).mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ ...match, title: "For Someone I Love" }]);
+    const { row } = await saved.start(randomUUID(), image(), deadline());
+    expect(search.mock.calls.map(([input]) => input)).toEqual([
+      { artist: hint.artist, title: full.title }, searchHint, { q: searchHint.title },
+    ]);
+    expect(view(row, true).candidates).toEqual([]);
+    expect(view(row, true).suggestion).not.toHaveProperty("searchHint");
+    await expect(saved.confirm(row.id, { musicbrainzId: match.musicbrainzId }, deadline()))
+      .rejects.toMatchObject({ code: "INVALID_CHOICE" });
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
+
   test("saved no-match results retain an unverified suggestion and retry the same revision once", async () => {
     const { owner, execute, metadata, search } = await setup();
     const saved = scanService(db, owner, { execute }, metadata, undefined, randomUUID(), true);

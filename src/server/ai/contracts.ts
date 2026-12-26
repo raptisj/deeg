@@ -7,13 +7,22 @@ import { date, text } from "../../lib/metadata.ts";
 import type { Usage } from "./errors";
 
 const label = z.string().min(1).max(200);
-export const identification = z.strictObject({
-  coverIssue: coverIssue.nullable(),
-  candidates: z.array(z.strictObject({
-    artist: label, title: label, year: z.int().min(1000).max(9999).nullable(),
-    confidence: z.enum(["low", "medium", "high"]),
-  })).max(5),
-}).refine(({ coverIssue, candidates }) => (coverIssue === null) === (candidates.length > 0));
+const searchTerm = label.trim().min(1).refine(term => !/\p{Cc}/u.test(term));
+const searchHint = z.strictObject({ artist: searchTerm, title: searchTerm }).nullable();
+const identity = z.strictObject({
+  artist: label, title: label, year: z.int().min(1000).max(9999).nullable(),
+  confidence: z.enum(["low", "medium", "high"]),
+  searchHint,
+});
+function identificationSchema<T extends z.ZodType>(candidate: T) {
+  return z.strictObject({
+    coverIssue: coverIssue.nullable(),
+    candidates: z.array(candidate).max(5),
+  }).refine(({ coverIssue, candidates }) => (coverIssue === null) === (candidates.length > 0));
+}
+// Provider responses use required nullable fields. Older attempts have no search hint.
+export const identificationResponse = identificationSchema(identity);
+export const identification = identificationSchema(identity.partial({ searchHint: true }));
 export const verifiedAlbum = z.strictObject({
   musicbrainzReleaseGroupId: z.uuid(), artist: text, title: text,
   firstReleaseDate: date.nullable(),

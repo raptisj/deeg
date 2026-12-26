@@ -6,7 +6,7 @@ import type { ImageInput } from "../ai/contracts";
 import { AIError } from "../ai/errors";
 import { identification } from "../ai/contracts";
 import { candidate, type Candidate } from "../metadata/contracts";
-import { broaderQueries, rankCoverMatches } from "../../lib/cover-search";
+import { broaderQueries, rankCoverMatches, titleMatches } from "../../lib/cover-search";
 import { confirmInput, type ScanChoice } from "../../lib/scans";
 import { failure, ScanError } from "../scanner/errors";
 import { canRetrySavedImage, scanRepository, type Attempt } from "../repositories/scans";
@@ -141,9 +141,10 @@ export function scanService(
           if ("artist" in input && row.hints.some(other =>
             same(other.artist, input.artist) && same(other.title, input.title))) continue;
           broadened = true;
-          const results = await bounded(deadline, () =>
+          const candidates = await bounded(deadline, () =>
             metadata.search(owner, input, { requestId, deadline }),
           );
+          const results = "q" in input ? titleMatches(input.q, candidates) : candidates;
           console.info(JSON.stringify({
             event: "cover_search", requestId, mode: "q" in input ? "title" : "lead",
             matchCount: results.length,

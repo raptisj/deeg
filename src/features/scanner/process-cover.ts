@@ -1,5 +1,6 @@
 import { ApiError, request } from "@/lib/api";
 import { scanView, type ScanChoice, type ScanView } from "@/lib/scans";
+import { compress } from "./compress";
 import { updateCover, type SavedCover } from "./draft";
 import { eligibility, loadOptions } from "./scan-options";
 import { writeScan, type Write } from "./submission";
@@ -78,9 +79,14 @@ export async function processCover(
     throw error;
   }
   const completed = result.status === "completed";
+  const keepPhoto = result.status === "identifying" || result.retry === "image";
+  // A small local preview is for comparison only. Never use it for an upload.
+  const thumbnail = !completed && !keepPhoto && claimed.blob && result.coverIssue !== "not_a_cover"
+    ? await compress(claimed.blob, 128, Math.min(16384, claimed.blob.size)).catch(() => undefined)
+    : claimed.thumbnail;
   await updateCover(claimed, completed ? null : {
     scan: { ...result, suggestion: result.suggestion ?? scan?.suggestion }, interrupted: false,
-    blob: result.status === "identifying" || result.retry === "image" ? claimed.blob : undefined,
+    blob: keepPhoto ? claimed.blob : undefined, thumbnail,
   });
   return { completed, pause: pauseReason(result) };
 }

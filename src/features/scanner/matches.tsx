@@ -1,7 +1,7 @@
 import { ChevronRight, LoaderCircle } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { rankCoverMatches } from "@/lib/cover-search";
+import { rankCoverMatches, titleMatches } from "@/lib/cover-search";
 import { request } from "@/lib/api";
 import { choices, type ScanView } from "@/lib/scans";
 import type { Candidate } from "@/lib/metadata";
@@ -39,7 +39,8 @@ export function useMatches(title?: string) {
   return { query, setQuery, searchResults, displayed };
 }
 
-export function Matches({ scan, matches, busy, pendingId, hostedLimit, submit, clearNotice }: {
+export function Matches({ scan, matches, busy, pendingId, hostedLimit, submit, clearNotice, saved = false }: {
+  saved?: boolean;
   scan: ScanView;
   matches: ReturnType<typeof useMatches>;
   busy: boolean;
@@ -61,10 +62,11 @@ export function Matches({ scan, matches, busy, pendingId, hostedLimit, submit, c
   const title = scan.suggestion?.title.trim();
   const displayed = matches.displayed;
   const results = displayed && scan.suggestion && displayed.query === title
-    ? rankCoverMatches(scan.suggestion, displayed.data.candidates)
+    ? rankCoverMatches(scan.suggestion, titleMatches(displayed.query, displayed.data.candidates))
     : displayed?.data.candidates ?? scan.candidates;
   const resultArtwork = displayed ? displayed.data.candidateArtwork : scan.candidateArtwork;
-  const showSuggestions = !query && results.length > 0;
+  const single = saved && results.length === 1;
+  const collapseSearch = results.length > 0 && !searchResults.isError && !searchResults.isFetching;
   const issue = scan?.coverIssue;
 
   const searchForm = (
@@ -88,18 +90,27 @@ export function Matches({ scan, matches, busy, pendingId, hostedLimit, submit, c
       {scan.retry === "metadata" && !query && (
         <Button className="block" type="button" onClick={() => submit("retry")}>Retry MusicBrainz</Button>
       )}
-      {!showSuggestions && searchForm}
-      {query && (scan.candidates.length > 0 || !title || scan.retry === "metadata") && (
+      {scan.suggestion && !results.length && (
+        <p className="wrap-anywhere">
+          <span className="block text-sm text-muted-foreground">From the cover</span>
+          <strong>{scan.suggestion.title}</strong> · {scan.suggestion.artist}
+        </p>
+      )}
+      {saved && !query && !scan.error && !results.length && (
+        <p>No match found. Try a different title or artist.</p>
+      )}
+      {!collapseSearch && searchForm}
+      {query && (scan.candidates.length > 0 || (!saved && !title) || scan.retry === "metadata") && (
         <Button variant="link" size="auto" onClick={() => setQuery("")}>
           {issue ? "Back to scan" : "Back to scan matches"}
         </Button>
       )}
       {searchResults.isError && results.length > 0 && <p>Showing earlier matches.</p>}
       {results.length ? (
-        <p>Choose the matching album to verify and save it.</p>
+        <p className="font-semibold">{single ? "Is this your record?" : "Which album is it?"}</p>
       ) : query && searchResults.isSuccess ? (
         <p>No matches. Try another artist or album.</p>
-      ) : !issue && !query && !scan.error && !scan.retry ? (
+      ) : !saved && !issue && !query && !scan.error && !scan.retry ? (
         <p>No confirmed match. Try scanning the back cover if it shows the artist, album title or tracklist. You can also search by artist or album.</p>
       ) : null}
       {results.map((item) => {
@@ -111,7 +122,7 @@ export function Matches({ scan, matches, busy, pendingId, hostedLimit, submit, c
             size="auto"
             key={item.musicbrainzId}
             aria-busy={pending}
-            className="flex w-full items-center gap-3 rounded-xl border border-foreground/30 bg-background p-3 text-left enabled:hover:border-accent enabled:hover:bg-accent/10 active:bg-accent/20 aria-busy:border-accent aria-busy:bg-accent/20 aria-busy:ring-1 aria-busy:ring-accent"
+            className="flex w-full flex-wrap items-center gap-3 rounded-xl border border-foreground/30 bg-background p-3 text-left enabled:hover:border-accent enabled:hover:bg-accent/10 active:bg-accent/20 aria-busy:border-accent aria-busy:bg-accent/20 aria-busy:ring-1 aria-busy:ring-accent"
             onClick={() => submit("confirm", item)}
           >
             <span className="grid size-12 shrink-0 place-items-center">
@@ -120,18 +131,22 @@ export function Matches({ scan, matches, busy, pendingId, hostedLimit, submit, c
             <span className="min-w-0 flex-1 wrap-anywhere">
               <strong className="block">{item.title}</strong>
               <span className="text-sm">{item.artist}{item.firstReleaseDate && " · " + item.firstReleaseDate.slice(0, 4)}</span>
-              {pending && <span className="block text-sm font-semibold">Verifying…</span>}
+              {pending && !single && <span className="block text-sm font-semibold">Saving…</span>}
             </span>
-            {pending
+            {single ? (
+              <span className="w-full rounded-full bg-primary px-4 py-3 text-center font-semibold text-primary-foreground">
+                {pending ? "Saving…" : "Confirm album"}
+              </span>
+            ) : pending
               ? <LoaderCircle aria-hidden className="size-5 shrink-0 motion-safe:animate-spin" />
               : <ChevronRight aria-hidden className="size-5 shrink-0" />}
           </Button>
         );
       })}
-      {showSuggestions && (
-        <Collapsible className="space-y-3">
+      {collapseSearch && (
+        <Collapsible key={query} className="space-y-3">
           <CollapsibleTrigger>
-            None of these? Search manually.
+            {single ? "Search for another album" : "None of these? Search manually."}
           </CollapsibleTrigger>
           <CollapsibleContent
             forceMount

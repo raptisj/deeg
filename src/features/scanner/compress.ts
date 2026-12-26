@@ -1,4 +1,4 @@
-export async function compress(file: File, edge: number, maxBytes: number) {
+export async function compress(file: Blob, edge: number, maxBytes: number) {
   const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
   const canvas = document.createElement("canvas");
   try {
