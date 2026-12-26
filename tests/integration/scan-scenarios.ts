@@ -334,7 +334,7 @@ export function scanScenarios(db: NodePgDatabase) {
       error: {
         code: "AI_UNAVAILABLE",
         message:
-          "Cover recognition with Gemini is temporarily unavailable. Try again later.",
+          "Cover recognition is temporarily unavailable. Try again later.",
       },
     });
   });

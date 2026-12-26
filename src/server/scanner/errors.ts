@@ -1,4 +1,4 @@
-import type { Provider } from "../../lib/ai-settings";
+import { scanMessage } from "../../lib/scans";
 import { AIError } from "../ai/errors";
 import { MetadataError } from "../metadata/contracts";
 
@@ -37,18 +37,7 @@ function errorCode(error: ScanError | AIError | MetadataError) {
   return error.code;
 }
 
-function scanMessage(error: ScanError | AIError | MetadataError, provider?: Provider) {
-  if (error instanceof AIError) {
-    const method = provider === "gemini" ? "Gemini" : provider === "openai" ? "OpenAI" : "your provider";
-    switch (error.code) {
-      case "UNAVAILABLE":
-        return `Cover recognition with ${method} is temporarily unavailable. Try again later.`;
-      case "TIMEOUT":
-        return `Cover recognition with ${method} timed out. Try again.`;
-      case "INVALID_RESPONSE":
-        return `We couldn’t read the recognition result from ${method}. Try again.`;
-    }
-  }
+function message(error: ScanError | AIError | MetadataError) {
   if (error instanceof MetadataError) {
     if (error.code === "UNAVAILABLE") return "MusicBrainz is temporarily unavailable. Try again later.";
     if (error.code === "TIMEOUT") return "MusicBrainz timed out. Try again.";
@@ -56,18 +45,19 @@ function scanMessage(error: ScanError | AIError | MetadataError, provider?: Prov
   return error.message;
 }
 
-export function failure(error: unknown, provider?: Provider) {
+export function failure(error: unknown) {
   const safe =
     error instanceof ScanError ||
     error instanceof AIError ||
     error instanceof MetadataError
       ? error
       : new ScanError("UNAVAILABLE");
+  const code = errorCode(safe);
   return {
     status: safe.status,
     error: {
-      code: errorCode(safe),
-      message: scanMessage(safe, provider),
+      code,
+      message: scanMessage(code, message(safe)),
       retryable: safe.retryable,
     },
   };

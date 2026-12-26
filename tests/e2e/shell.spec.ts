@@ -304,7 +304,7 @@ test.describe("verified account", () => {
     await expect(page.getByText("Updating…")).toHaveClass(/sr-only/);
     expect((await save.boundingBox())!.width).toBe(size!.width);
     saving.resolve();
-    await expect(page.getByText(/Couldn’t update provider settings/)).toBeVisible();
+    await expect(page.getByText(/Couldn’t update AI settings/)).toBeVisible();
     const toast = page.locator('[data-slot="toast"]');
     await expect(toast).toHaveText("Settings weren’t saved.");
     await expect(current).toContainText("Google Gemini · Hosted");
@@ -496,7 +496,7 @@ test.describe("verified account", () => {
       await expect(banner).toHaveCount(0);
       await expect(preview).toBeVisible();
       await retry.click();
-      await expect(page.getByText(/Gemini is temporarily unavailable/)).toBeVisible();
+      await expect(page.getByText(/Cover recognition is temporarily unavailable/)).toBeVisible();
       await expect(saved).toHaveCount(0);
       await page.reload();
       await expect(banner.getByText(/may incur charges/)).toBeVisible();
@@ -647,7 +647,7 @@ test.describe("verified account", () => {
     ).toBe(400);
     await page.getByLabel("Gallery image").setInputFiles(file);
     await expect(
-      page.getByRole("link", { name: /Choose an available provider/ }),
+      page.getByRole("link", { name: /Set up scanning/ }),
     ).toBeVisible();
     await page.getByRole("button", { name: "Discard cover" }).click();
     // Simulate settings that are no longer available on the server.
@@ -915,7 +915,7 @@ test.describe("verified account", () => {
         await expect(profileLinks.getByRole("link")).toHaveCount(2);
         await expect(profileLinks.getByRole("link").nth(0)).toHaveAccessibleName("History");
         await expect(profileLinks.getByRole("link").nth(1)).toHaveAccessibleName("Settings");
-        await expect(settings).toHaveAccessibleDescription("Manage your provider and scan settings.");
+        await expect(settings).toHaveAccessibleDescription("Manage your scan settings and billing.");
         await expect(settings).toHaveAttribute("href", "/settings");
         await history.click();
         await expect(page).toHaveURL(/\/history$/);

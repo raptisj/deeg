@@ -16,6 +16,18 @@ export const confirmInput = z.strictObject({
 export const problem = z.object({
   code: z.string(), message: z.string(), retryable: z.boolean(),
 });
+// Older server records and local drafts can contain provider names in their messages.
+export function scanMessage(code: string, fallback: string) {
+  switch (code) {
+    case "AI_UNAVAILABLE": return "Cover recognition is temporarily unavailable. Try again later.";
+    case "AI_TIMEOUT": return "Cover recognition timed out. Try again.";
+    case "AI_INVALID_RESPONSE": return "We couldn’t read the recognition result. Try again.";
+    default: return fallback;
+  }
+}
+export const scanProblem = problem.transform(error => ({
+  ...error, message: scanMessage(error.code, error.message),
+}));
 export const scanFeedback = z.discriminatedUnion("kind", [
   z.strictObject({ kind: libraryStatus }),
   z.strictObject({ kind: z.literal("sameDig"), scannedAt: z.iso.datetime() }),
@@ -40,7 +52,7 @@ export const scanView = z.object({
   verified: candidate.nullable(),
   feedback: scanFeedback.optional(),
   retry: z.enum(["image", "metadata"]).nullable(),
-  error: problem.nullable(),
+  error: scanProblem.nullable(),
 });
 export type ScanView = z.infer<typeof scanView>;
 export function unidentifiedCover(scan?: ScanView) {

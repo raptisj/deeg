@@ -29,12 +29,12 @@ function optionLabel(provider: Provider, mode: "hosted" | "byok") {
 
 const errors: Record<string, string> = {
   INVALID_KEY: "Check the key and its access to the configured model.",
-  KEY_REQUIRED: "Add a valid key for this provider first.",
+  KEY_REQUIRED: "Add a valid API key first.",
   RATE_LIMIT: "Too many attempts. Try again later.",
-  TIMEOUT: "The provider timed out. Try again later.",
+  TIMEOUT: "The request timed out. Try again later.",
   UNAUTHORIZED: "Your session expired. Please sign in again.",
 };
-const failure = "Couldn’t update provider settings. Please try again.";
+const failure = "Couldn’t update AI settings. Please try again.";
 
 type Props = {
   providers: z.infer<typeof providerStatus>[];

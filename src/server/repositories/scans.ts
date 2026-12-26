@@ -7,7 +7,7 @@ import { scans } from "../../db/schema/app";
 import { provider } from "../../lib/ai-settings";
 import {
   coverIssue,
-  problem,
+  scanProblem,
   scanChoice,
   scanView,
   type ScanChoice,
@@ -28,7 +28,7 @@ const progress = z.object({
   alternatives: z.array(candidate).max(10).optional(),
   selected: candidate.optional(),
   method: z.enum(["automatic", "suggestion", "manual"]).optional(),
-  failure: z.object({ status: z.int(), error: problem }).optional(),
+  failure: z.object({ status: z.int(), error: scanProblem }).optional(),
   deadline: z.number().optional(),
 });
 type Progress = z.input<typeof progress>;

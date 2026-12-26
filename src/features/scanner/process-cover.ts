@@ -70,7 +70,7 @@ export async function processCover(
       throw new ApiError("INVALID_IMAGE", "The original photo is unavailable. Search by artist or album.");
     const current = eligibility(await loadOptions(signal, owner));
     if (!confirmed || !sameChoice(confirmed, current.choice) || !sameChoice(confirmed, choice))
-      throw new ApiError("CHANGED", "Provider or billing changed. Check Settings before resuming.");
+      throw new ApiError("CHANGED", "Scan or billing settings changed. Check Settings before resuming.");
     if (!current.capacity && !item.interrupted)
       throw new ApiError("LIMIT", "No hosted scans available. Check your allowance before resuming.");
   }

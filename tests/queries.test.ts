@@ -74,7 +74,7 @@ test("failed offline mutations do not pause, retry or replay on reconnect", asyn
 });
 
 test("non-success scan responses retain recoverable state and reject malformed payloads", async () => {
-  const error = { code: "AI_TIMEOUT", message: "Timed out", retryable: true };
+  const error = { code: "AI_TIMEOUT", message: "Cover recognition timed out. Try again.", retryable: true };
   const failed = { id: randomUUID(), revision: randomUUID(), albumId: null, status: "failed",
     candidates: [], verified: null, retry: "image", error };
   vi.stubGlobal("fetch", vi.fn()

@@ -292,7 +292,7 @@ function Resolve({ item, queue, blocked, choice, capacity }: {
           : scan.error.message}</p>
       )}
       {!unresolved && missingPhoto && !matches.query && <p>The original photo is unavailable. Search below or take a new photo.</p>}
-      {mismatch && <p>Restore the original provider and billing mode to retry.</p>}
+      {mismatch && <p>Restore your original scan and billing settings to retry.</p>}
       {matches.searchResults.isError && <p role="alert">{requestMessage(matches.searchResults.error)} Your saved cover is still here.</p>}
       <Matches saved
         anotherSide={unresolved && queue.limits && !mismatch && capacity > 0
@@ -354,9 +354,9 @@ function Review({ queue, expanded, busy }: { queue: Queue; expanded: boolean; bu
   return (
     <div className="space-y-3">
       {options.isError && <Button variant="link" onClick={() => options.refetch()}>Refresh scan settings</Button>}
-      {options.isSuccess && !choice && <p>Check your provider and billing method in Settings before scanning.</p>}
+      {options.isSuccess && !choice && <p>Check your scan and billing settings before scanning.</p>}
       {!onlyRecovery && resume && !queue.running && <p>{count(selected.length)} left in this batch.</p>}
-      {mismatch && <p role="alert">Provider or billing changed. Restore the previous settings or choose a new selection.</p>}
+      {mismatch && <p role="alert">Scan or billing settings changed. Restore the previous settings or choose a new selection.</p>}
       {over && <p role="status">Choose up to {capacity} new covers. The rest stay here until expiry.</p>}
       {expanded && queue.items.map(item => {
         const checked = selected.includes(item);

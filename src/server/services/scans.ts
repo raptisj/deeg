@@ -68,7 +68,7 @@ export function scanService(
   }
 
   async function failed(row: Attempt, cause: unknown, stage: Stage) {
-    const problem = failure(cause, row.choice?.provider);
+    const problem = failure(cause);
     diagnostic(row, stage, problem.error.code);
     const result = await repo.move(row, "failed", {
       hints: row.hints,

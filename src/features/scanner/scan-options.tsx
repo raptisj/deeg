@@ -83,7 +83,7 @@ export function ScanOptions({ busy, retry, onScan }: Props) {
   const { choice, capacity } = eligibility(options.data);
   if (!choice) return (
     <Link className="block font-semibold underline" href="/settings">
-      Choose an available provider in Settings to scan this cover
+      Set up scanning in Settings
     </Link>
   );
 
