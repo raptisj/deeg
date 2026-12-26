@@ -13,7 +13,7 @@ Deeg keeps the release-group ID, title, artist credit and first release date. Be
 
 ## Saved-cover recovery
 
-**Search by title** submits the suggested title as free text. Rank those results by normalized title, artist overlap and year. The original catalog facts and strict automatic verification rules are unchanged.
+The editable search field defaults to the suggested title and submits free text. Rank those results by normalized title, artist overlap and year. The original catalog facts and strict automatic verification rules are unchanged.
 
 For saved covers, after every exact search succeeds with no results, try the top suggestion without an explicit guest credit (with, feat., featuring), then title text alone. Preserve joint credits joined by “and” or “&”. Stop on results or error. These calls share the existing scan deadline, throttle and account limit. Store broader candidates on the attempt and require confirmation even for a single result.
 

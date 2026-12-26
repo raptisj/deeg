@@ -113,7 +113,11 @@ test("saved covers stay local across reconnect and reload, separate from immedia
   await expect(review).toContainText("Record · Example");
   await expect(review.getByAltText("Cover thumbnail")).toBeVisible();
   const field = review.getByLabel("Search by artist or album");
-  await expect(field).toHaveValue("Example Record");
+  const search = review.getByRole("button", { name: /search/i });
+  await expect(search).toHaveCount(1);
+  await expect(search).toHaveAccessibleName("Search");
+  await expect(field).toHaveValue("Record");
+  await expect(review).toContainText("No match found. Try a different title or artist.");
   await expect(field).toHaveCSS("border-top-width", "1px");
   let searches = 0;
   await page.route("**/api/albums/search?*", route => {
@@ -126,12 +130,12 @@ test("saved covers stay local across reconnect and reload, separate from immedia
     } });
     return route.fulfill({ json: { candidates: [] } });
   });
-  await button("Search by title").click();
+  await search.click();
   await expect(field).toHaveValue("Record");
   await expect(review.getByRole("alert")).toContainText("The request timed out.");
-  await button("Retry search").click();
+  await search.click();
   await expect(review.getByRole("alert")).toContainText("Metadata request timed out.");
-  await button("Retry search").click();
+  await field.press("Enter");
   await expect(review).toContainText("No matches.");
   await expect(summary).toBeVisible();
   expect(searches).toBe(3);

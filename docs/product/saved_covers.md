@@ -17,7 +17,7 @@ When exact searches return no candidates, Deeg tries a shorter artist credit whe
 | --- | --- |
 | Verified | Find it in History. The batch leaves album pages closed, avoiding automatic insight requests. |
 | Uncertain | Return to Review, choose a candidate or search manually. The selected album stays highlighted during verification. A confirmation appears when the album is saved to History. |
-| No matches | Choose **Search by title** when a suggestion is available or edit the text. **Retry search** repeats a failed search without using recognition allowance. Earlier results stay selectable if a new search fails. **Retry recognition** submits the photo again and may incur charges. |
+| No matches | The field starts with the suggested title when available. Edit it to search for another title or artist. Use **Search** to submit or retry without using recognition allowance. Earlier results stay selectable if a new search fails. **Retry recognition** submits the photo again and may incur charges. |
 | MusicBrainz unavailable after recognition | Retry metadata using the saved result without a second recognition call. |
 | Interrupted submission | Check the scan status or resume the original attempt. Recovery reuses its identity to avoid duplicate charges. |
 | Branch unavailable before submission | Change that cover’s branch or use no shop. |

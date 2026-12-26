@@ -49,7 +49,6 @@ export function Matches({ scan, matches, busy, pendingId, hostedLimit, submit, c
   clearNotice: () => void;
 }) {
   const { query, setQuery, searchResults } = matches;
-  const primary = "inline-flex items-center justify-center gap-2";
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const term = String(new FormData(event.currentTarget).get("q")).trim();
@@ -69,35 +68,25 @@ export function Matches({ scan, matches, busy, pendingId, hostedLimit, submit, c
   const issue = scan?.coverIssue;
 
   const searchForm = (
-    <form onSubmit={search} className="flex flex-wrap gap-2">
+    <form onSubmit={search} className="flex items-center gap-2">
       <Input
         key={query}
         name="q"
-        defaultValue={query || (scan.suggestion
-          ? [scan.suggestion.artist, scan.suggestion.title].join(" ").slice(0, 200)
-          : "")}
+        defaultValue={query || title || ""}
+        enterKeyHint="search"
         required
         maxLength={200}
         aria-label="Search by artist or album"
         placeholder="Artist or album"
-        className="min-w-0 flex-auto rounded-xl border border-muted-foreground bg-card p-3"
+        className="min-w-0 flex-1 rounded-xl border border-muted-foreground bg-card p-3"
       />
-      <LoadingButton loading={searchResults.isFetching} className={primary}>Search</LoadingButton>
+      <LoadingButton type="submit" loading={searchResults.isFetching} className="shrink-0 px-4">Search</LoadingButton>
     </form>
   );
   return (
     <fieldset className="min-w-0 space-y-3" disabled={busy}>
-      {searchResults.isError && (
-        <Button className="block" type="button" onClick={() => void searchResults.refetch()}>Retry search</Button>
-      )}
       {scan.retry === "metadata" && !query && (
         <Button className="block" type="button" onClick={() => submit("retry")}>Retry MusicBrainz</Button>
-      )}
-      {title && query !== title && !showSuggestions && (
-        <Button type="button" variant={searchResults.isError || scan.retry === "metadata" ? "outline" : "default"}
-          onClick={() => { clearNotice(); setQuery(title); }}>
-          Search by title
-        </Button>
       )}
       {!showSuggestions && searchForm}
       {query && (scan.candidates.length > 0 || !title || scan.retry === "metadata") && (

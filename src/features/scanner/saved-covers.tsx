@@ -235,13 +235,14 @@ function Resolve({ item, queue, blocked, choice, capacity }: {
     <div className="space-y-3">
       {scan.suggestion && (
         <p className="wrap-anywhere">
-          <span className="block text-sm text-muted-foreground">Possible match</span>
+          <span className="block text-sm text-muted-foreground">From the cover</span>
           <strong>{scan.suggestion.title}</strong> · {scan.suggestion.artist}
         </p>
       )}
-      {!matches.query && (scan.error ? <p>{scan.error.message}</p> : scan.retry === "image" ? (
-        <p>{scan.suggestion ? "No match found. Check the artist and title or edit the search." : "Search by artist or album."}</p>
-      ) : <p>Check this match or search manually.</p>)}
+      {!matches.query && scan.error && <p>{scan.error.message}</p>}
+      {!matches.query && !scan.error && !scan.candidates.length && (
+        <p>No match found. Try a different title or artist.</p>
+      )}
       {mismatch && <p>Restore the original provider and billing mode to retry.</p>}
       {matches.searchResults.isError && <p role="alert">{requestMessage(matches.searchResults.error)} Your saved cover is still here.</p>}
       <Matches matches={matches} scan={scan} busy={blocked || matches.searchResults.isFetching}
