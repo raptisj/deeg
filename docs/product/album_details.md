@@ -2,7 +2,7 @@
 
 **Purpose.** Help a listener decide what to hear next by bringing together the verified album, a private interpretation, the places they found it and links to search for music.
 
-Open **View album** after a [scan](scanning.md) or choose a record in History, Library, a dig, a shop or Related discoveries. Repeat encounters with the same MusicBrainz release group open the same album page. Use the back arrow to resume browsing.
+Choose **Open album** after verifying a search, **View album** after a [scan](scanning.md), or a record in History, Library, a dig, a shop or Related discoveries. Repeat encounters with the same MusicBrainz release group open the same album page. Use the back arrow to resume browsing.
 
 ## What each section tells you
 
@@ -31,7 +31,7 @@ When artwork is enabled, deeg checks the Cover Art Archive after confirmation an
 | What remains in this account | Access |
 | --- | --- |
 | At least one confirmed scan, with or without a Library entry | Open the album and request missing insights. |
-| Only a Library entry | Open the album and read compatible saved insights. Choose **Scan this album again** to enable new generation. |
+| Verified search or Library entry without a photo scan | Open the album and read compatible saved insights. Choose **Scan this album** to enable new generation. |
 | Neither | The album is unavailable through the old URL. A cached interpretation or another person’s link does not grant access. |
 
 See [album API](../API.md#albums-and-insights), [artwork behavior](../METADATA.md#optional-album-artwork), [insight reuse](../AI.md#insights) and [album tests](../../tests/integration/album-scenarios.ts).

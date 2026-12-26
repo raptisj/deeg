@@ -4,7 +4,7 @@
 
 ## Save or change an album
 
-Open [album details](album_details.md) and choose **+**. Pick **Want** or **Have**. The selected status appears when you return to that album. An album can have only one status at a time. Confirming a scan alone adds it to [History](history.md).
+Open [album details](album_details.md) and choose **+**. Pick **Want** or **Have**. The selected status appears when you return to that album. An album can have only one status at a time. Confirming a scan or verifying a search adds it to [History](history.md). In Home search results, choose **Add** after verification to save the album to your Library.
 
 | Where you are | Available action |
 | --- | --- |

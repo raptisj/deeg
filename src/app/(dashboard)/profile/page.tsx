@@ -7,7 +7,7 @@ import { AccountCard } from "./account-card";
 export const metadata = { title: "Profile" };
 
 const items = [
-  { href: "/history", id: "history", title: "History", description: "View the albums you’ve scanned.", icon: History },
+  { href: "/history", id: "history", title: "History", description: "View your scans and verified searches.", icon: History },
   { href: "/settings", id: "settings", title: "Settings", description: "Manage your scan settings and billing.", icon: Settings },
 ];
 

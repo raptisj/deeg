@@ -25,7 +25,7 @@ Search results and verified albums age independently under the [configured fresh
 
 ## Limits and failure behavior
 
-- Local catalogue reads and verification requests share a separate limit of 60 requests per account per rolling minute. Verification also counts against the MusicBrainz search limit.
+- Local catalogue reads and verification requests share a separate limit of 60 requests per account per rolling minute. Home searches both sources in parallel and merges by release-group ID. Verification uses a verified local match for the submitted query when available. Otherwise it repeats the MusicBrainz search against the account limit and verifies the selected candidate.
 - Each account gets ten MusicBrainz searches per rolling minute, including cache hits. Identical concurrent searches or verifications share one request.
 - During scans, automatic searches and verification lookups retry network errors, timeouts and HTTP 429, 502, 503 or 504 up to twice. Wait 1.5 then 3 seconds outside the shared queue, within the scan deadline. The album search GET allows up to two transient retries with the same backoff, including network failures and timeouts. Its 12-second response budget includes authentication and queueing. Optional artwork gets up to 500 ms when enough time remains. Manual scan confirmation rechecks the submitted query within the scan budget.
 - `Retry-After` delays the entire queue. Delays over five seconds return a temporary failure while the cooldown continues. Retrying metadata reuses the saved suggestions or selected match without calling the AI provider.

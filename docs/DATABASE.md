@@ -21,6 +21,7 @@ Migration 0013 creates `insight_vocabulary` with one derived row per owned inter
 
 Migration 0011 adds nullable `scans.captured_at` without backfilling existing rows. The partial `scan_timeline` index orders completed rows by user, `coalesce(captured_at, scanned_at)` and scan ID. Server timestamps still record creation and confirmation.
 
+- A verified standalone search uses a completed `scans` row with `candidates.source` set to `catalogue`, a server confirmation time and a namespaced idempotency key scoped to the verification and release group. No search text is stored in this row. It grants History access without granting a photo scan for billing, AI generation, shops or digs.
 - `scans` allows repeat visits to an album. An account and idempotency key identify one submission. Each transition checks the previous status and revision so concurrent retries cannot both advance the scan.
 - `library_items` allows one entry per account and album. Status is `want` or `have`. Migration 0007 preserves existing IDs and save dates, defaults previous bookmarks to `want` and keeps a writable `bookmarks` view for the previous server during rollout. It initializes `updated_at` at migration time for existing rows. History and library cursors preserve microsecond timestamps and use record IDs to break ties.
 - `album_insights` stores one interpretation per account, album, provider, model and prompt version. Legacy rows without an owner remain inaccessible.

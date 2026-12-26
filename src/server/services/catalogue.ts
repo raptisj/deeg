@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { getDb } from "../../db";
 import { catalogueInput } from "../../lib/catalogue";
 import { AIError } from "../ai/errors";
@@ -27,14 +28,21 @@ export function catalogue(request: Request) {
     const repo = discoveryRepository(getDb(), owner);
     if (!("musicbrainzId" in data)) return repo.catalogue(data);
 
-    // Reconstruct the choice from the server search before the release-group lookup.
+    // Reconstruct the selection from trusted results. Never accept client album facts.
     try {
-      const metadata = getMetadata();
-      const results = await metadata.search(owner, { q: data.q });
-      const choice = results.find(item => item.musicbrainzId === data.musicbrainzId);
-      if (!choice) throw new AIError("INVALID_INPUT");
-      await metadata.verify(choice);
-      return repo.catalogue({ ids: [choice.musicbrainzId] });
+      const local = await repo.catalogue({ q: data.q });
+      let album = local.find(item => item.musicbrainzId === data.musicbrainzId);
+      if (!album) {
+        const metadata = getMetadata();
+        const results = await metadata.search(owner, { q: data.q });
+        const choice = results.find(item => item.musicbrainzId === data.musicbrainzId);
+        if (!choice) throw new AIError("INVALID_INPUT");
+        await metadata.verify(choice);
+        [album] = await repo.catalogue({ ids: [choice.musicbrainzId] });
+      }
+      if (!album) throw new AIError("NOT_FOUND");
+      await repo.recordSearch(album, data.verificationId ?? randomUUID());
+      return [album];
     } catch (error) {
       if (!(error instanceof MetadataError)) throw error;
       const { code, message, retryable, status } = error;

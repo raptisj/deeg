@@ -26,7 +26,7 @@ Use internal album UUIDs for `:id`. Only album and tag searches accept query par
 
 | Request | Contract |
 | --- | --- |
-| `POST /albums/catalogue` | Send `{q}` for up to 20 verified artist/title matches or `{ids}` for up to ten release-group UUIDs. Send `{q, musicbrainzId}` to recheck a MusicBrainz suggestion and verify it before storage. Returns an array of catalogue facts, album IDs and only the caller’s Library item IDs and statuses. No scan is created. |
+| `POST /albums/catalogue` | Send `{q}` for up to 20 verified artist/title matches or `{ids}` for up to ten release-group UUIDs. Send `{q, musicbrainzId, verificationId}` to verify a match and add it to History. Reuse the same verification UUID on retries. Omitting it starts a new verification. Returns an array of catalogue facts, album IDs and only the caller’s Library item IDs and statuses. No scan allowance is used. |
 | `GET /albums/search` | Supply `q` or both `artist` and `title` (1–200 characters each). Returns [MusicBrainz candidates](../src/lib/metadata.ts). |
 | `GET /albums/:id` | Read verified facts, listening links, saved insights, `libraryItemId`, `libraryStatus` and `hasScan`. |
 | `GET /albums/:id/artwork` | Returns `{artworkUrl}` for an album available through a completed scan or Library item. Null when artwork is disabled or unavailable. |
@@ -69,12 +69,12 @@ Authenticated `GET /digs` returns `{ digs, nextCursor, now }`. The [validated sh
 - `GET /shops` lists active branches with the account’s latest confirmed scan time per branch (`lastScan`, null if unused). Recent branches come first. Each row includes the country, a `contacts` object (empty until verified, with optional phone, email, website, Instagram, Facebook and Discogs fields), a stable slug, confirmed scan count (`discoveries`) and distinct currently wanted album count (`wanted`). No query parameters.
 - `GET /shops/:id/scans` takes the branch UUID and accepts `limit`, `cursor`, `total=1` and optional `status=want`. Returns the same private page shape as History. Want selects the latest scan per wanted album at this branch before pagination.
 - `GET /albums/:id/shops` groups the account’s confirmed encounters by branch, including inactive branches and a null group for unassigned scans. Each scan includes its `id`, `scannedAt` and `digScans`, the total confirmed scans across all albums in that visit. Use the scan ID as the dig detail anchor. No query parameters. Returns an empty list without matching scans.
-- `GET /scans` includes the shop label or null on each History entry. `PATCH /scans/:id` takes and returns `{shopId: UUID | null}` for an owned completed scan. Retry and confirmation cannot reassign a shop. A new scan with an unavailable shop returns 400 `INVALID_SHOP` before recognition.
+- `GET /scans` includes the shop label or null and marks standalone verified searches with `manualSearch: true`. These entries can be deleted but cannot be assigned a shop. `PATCH /scans/:id` takes and returns `{shopId: UUID | null}` for an owned completed scan. Retry and confirmation cannot reassign a shop. A new scan with an unavailable shop returns 400 `INVALID_SHOP` before recognition.
 
 - `GET /scans` and `GET /library` accept `q`, `limit` (1–100, default 20) and `cursor`. Pass `nextCursor` unchanged with the same search and filter until null. Each item includes `artworkUrl`, which is null when artwork is disabled or unavailable.
 - On the first request, send `total=1` for the total number of matching entries in the signed-in account. Cursor requests omit the count. The dashboard’s `page` URL parameter represents loaded batches of 20 and is used only by the browser.
 - `GET /library` also accepts an optional `status` of `want` or `have`. Omit it for all items. Each library item includes its status.
-- `POST /library` accepts `{albumId, status}` for a scanned album or `{albumId, musicbrainzId, status}` for a verified catalogue pair. A new entry returns 201. Repeated saves return the existing entry unchanged with 200.
+- `POST /library` accepts `{albumId, status}` for an album in History or `{albumId, musicbrainzId, status}` for a verified catalogue pair. A new entry returns 201. Repeated saves return the existing entry unchanged with 200.
 - `PATCH /library/:id` accepts `{status}` for the library entry ID. Both writes return `{id, albumId, status, savedAt, updatedAt}`.
 - `DELETE /scans/:id` and `DELETE /library/:id` take the corresponding record ID, not the album ID.
 

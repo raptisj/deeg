@@ -185,10 +185,10 @@ function Results({
   );
   const toast = useToast();
   const deletion = useMutation({
-    mutationFn: (id: string) => removeEntry(`/api/${collection}/${id}`),
-    onError: () => toast("Couldn’t delete scan.", "error"),
-    onSuccess: () => {
-      toast("Scan deleted.");
+    mutationFn: ({ id }: DiscoveryPage["items"][number]) => removeEntry(`/api/${collection}/${id}`),
+    onError: () => toast("Couldn’t delete this entry.", "error"),
+    onSuccess: (_, item) => {
+      toast(item.manualSearch ? "Search deleted." : "Scan deleted.");
       setConfirm(null);
       return invalidateLibrary(client, collection);
     },
@@ -214,7 +214,7 @@ function Results({
 
   function emptyMessage() {
     if (query) return "No matches. Try another artist or album.";
-    if (history) return "Your confirmed scans will appear here.";
+    if (history) return "Your scans and verified searches will appear here.";
     if (status === "want") return "Albums you mark as Want will appear here.";
     if (status === "have") return "Albums you mark as Have will appear here.";
     return "Add an album from its details page to save it here.";
@@ -233,12 +233,12 @@ function Results({
         />
       );
     }
-    const removing = deletion.isPending && deletion.variables === item.id;
+    const removing = deletion.isPending && deletion.variables?.id === item.id;
     if (confirm === item.id) {
       return (
         <div className="space-y-2">
           <p className="text-sm">
-            Delete this scan? Your library won’t change.
+            Delete this {item.manualSearch ? "search" : "scan"}? Your library won’t change.
           </p>
           <Button
             variant="outline"
@@ -255,7 +255,7 @@ function Results({
             size="sm"
             disabled={busy}
             className={button + " ml-2 text-red-800"}
-            onClick={() => deletion.mutate(item.id)}
+            onClick={() => deletion.mutate(item)}
           >
             Confirm delete
           </LoadingButton>
@@ -264,17 +264,17 @@ function Results({
     }
     return (
       <div className="flex flex-wrap gap-2">
-        <EditScanShop id={item.id} shop={item.shop} />
+        {!item.manualSearch && <EditScanShop id={item.id} shop={item.shop} />}
         <LoadingButton
           loading={removing}
           variant="outline"
           size="sm"
           disabled={busy}
           className={button}
-          aria-label={"Delete scan of " + item.title}
+          aria-label={(item.manualSearch ? "Delete search for " : "Delete scan of ") + item.title}
           onClick={() => setConfirm(item.id)}
         >
-          Delete scan
+          Delete {item.manualSearch ? "search" : "scan"}
         </LoadingButton>
       </div>
     );
@@ -323,7 +323,7 @@ function Results({
                     className="text-sm text-muted-foreground"
                     dateTime={item.timestamp}
                   >
-                    {history ? "Scanned" : "Saved"}{" "}
+                    {item.manualSearch ? "Verified by search" : history ? "Scanned" : "Saved"}{" "}
                     {formatLibraryTime(new Date(item.timestamp), now)}
                   </time>
                   {item.shop &&
@@ -354,7 +354,7 @@ function Results({
       )}
       {!recent && !!items?.length && total !== undefined && (
         <p className="text-sm text-muted-foreground" aria-live="polite">
-          Showing {items.length} of {total} {history ? "scans" : "albums"}
+          Showing {items.length} of {total} {history ? "entries" : "albums"}
         </p>
       )}
       {!recent && <BackToTop />}

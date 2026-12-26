@@ -4,7 +4,7 @@
 
 - Require verified email by default. Isolate [verification exceptions](deployment.md) from shared data. Require the exact application origin for writes and the signed-in email for verification requests.
 - Apply owner filters in [repository queries](../src/server/repositories/ownership.ts). PostgreSQL does not enforce account isolation. A cursor or cached insight grants no access.
-- Reading an album requires a completed scan or library entry. Generating new insights requires a completed scan. Removing both the last scan and library entry revokes access.
+- Reading an album requires a completed photo scan, verified search or library entry. Generating new insights requires a completed photo scan. Removing all History and Library entries for an album revokes access.
 
 ## Credentials and spending
 

@@ -15,6 +15,7 @@ export const discoveryItem = z.strictObject({
   id: z.uuid(), albumId: z.uuid(), title: text, artist: text,
   status: libraryStatus.optional(),
   shop: shopLabel.nullish(),
+  manualSearch: z.boolean().optional(),
   otherShops: z.int().nonnegative().optional(),
   artworkUrl,
   firstReleaseDate: date.nullable(), timestamp: z.iso.datetime(),

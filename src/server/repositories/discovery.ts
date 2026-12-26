@@ -1,5 +1,6 @@
 import "server-only";
-import { latestScanId, scanTime } from "./scan-time";
+import { randomUUID } from "node:crypto";
+import { latestScanId, manualSearch, scanTime } from "./scan-time";
 import {
   and,
   count,
@@ -27,7 +28,7 @@ import {
 import { AIError } from "../ai/errors";
 import { shopFields } from "./shops";
 import { fromVerifiedRow } from "./metadata";
-import { catalogueResults } from "../../lib/catalogue";
+import { catalogueResults, type CatalogueAlbum } from "../../lib/catalogue";
 import { ownedBy } from "./ownership";
 
 export function discoveryRepository(db: NodePgDatabase, owner: { id: string }) {
@@ -49,6 +50,18 @@ export function discoveryRepository(db: NodePgDatabase, owner: { id: string }) {
         const { id, artist, title, firstReleaseDate, musicbrainzId } = verified;
         return [{ albumId: id, artist, title, firstReleaseDate, musicbrainzId, libraryItemId, status }];
       }));
+    },
+
+    async recordSearch(album: CatalogueAlbum, verificationId: string) {
+      const { albumId, musicbrainzId, artist, title, firstReleaseDate } = album;
+      await db.insert(scans).values({
+        userId: owner.id, albumId, status: "completed", scannedAt: sql`now()`,
+        idempotencyKey: "catalogue:" + verificationId + ":" + musicbrainzId,
+        candidates: {
+          source: "catalogue", revision: randomUUID(),
+          selected: { musicbrainzId, artist, title, firstReleaseDate },
+        },
+      }).onConflictDoNothing({ target: [scans.userId, scans.idempotencyKey] });
     },
 
     async list(
@@ -106,7 +119,7 @@ export function discoveryRepository(db: NodePgDatabase, owner: { id: string }) {
                   string | null
                 >`case when ${albums.artworkStatus} = 'available' then ${albums.artworkUrl} end`
               : sql<null>`null`,
-          ...(history ? { shop: shopFields } : { status: libraryItems.status }),
+          ...(history ? { shop: shopFields, manualSearch } : { status: libraryItems.status }),
           firstReleaseDate: albums.firstReleaseDate,
           timestamp,
         })

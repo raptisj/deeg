@@ -30,7 +30,7 @@ export function HistoryViews() {
   return (
     <>
       <div role="group" aria-label="History view" className="mt-5 mb-4 isolate inline-flex gap-1 rounded-full border bg-card p-1">
-        {["Scans", "Digs"].map(label => {
+        {["All", "Digs"].map(label => {
           const selected = digs === (label === "Digs");
           return (
             <Button

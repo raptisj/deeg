@@ -1,4 +1,5 @@
 import "server-only";
+import { manualSearch } from "./scan-time";
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { ownedBy } from "./ownership";
@@ -24,11 +25,11 @@ function album(row: typeof albums.$inferSelect) {
 
 export async function confirmedAlbum(db: NodePgDatabase, owner: { id: string }, albumId: string) {
   const scope = ownedBy(owner);
-  const [record] = await db.select({ scanId: scans.id, libraryItemId: libraryItems.id, libraryStatus: libraryItems.status, row: albums }).from(albums)
+  const [record] = await db.select({ scanId: sql<string | null>`case when not ${manualSearch} then ${scans.id} end`, libraryItemId: libraryItems.id, libraryStatus: libraryItems.status, row: albums }).from(albums)
     .leftJoin(scans, and(eq(scans.albumId, albums.id), scope.scans, eq(scans.status, "completed")))
     .leftJoin(libraryItems, and(eq(libraryItems.albumId, albums.id), scope.library))
     .where(and(eq(albums.id, albumId), sql`(${scans.id} is not null or ${libraryItems.id} is not null)`))
-    .orderBy(desc(scans.scannedAt), desc(scans.id)).limit(1);
+    .orderBy(manualSearch, desc(scans.scannedAt), desc(scans.id)).limit(1);
   if (!record) return null;
   const verified = fromVerifiedRow(record.row);
   return verified && { scanId: record.scanId, libraryItemId: record.libraryItemId, libraryStatus: record.libraryStatus, album: verified };

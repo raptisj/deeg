@@ -6,7 +6,7 @@ const query = z.strictObject({ q: text.max(200) });
 export const catalogueInput = z.union([
   query,
   z.strictObject({ ids: z.array(mbid).min(1).max(10) }),
-  query.extend({ musicbrainzId: mbid }),
+  query.extend({ musicbrainzId: mbid, verificationId: z.uuid().optional() }),
 ]);
 
 export const catalogueResults = z.array(candidate.extend({

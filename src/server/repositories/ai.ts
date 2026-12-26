@@ -1,4 +1,5 @@
 import "server-only";
+import { manualSearch } from "./scan-time";
 import { and, eq, gte, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import {
@@ -143,7 +144,7 @@ export function aiRepository(db: NodePgDatabase, owner: { id: string }) {
           const [scan] = await tx
             .select({ id: scans.id })
             .from(scans)
-            .where(scope.record(scans, entry.scanId))
+            .where(and(scope.record(scans, entry.scanId), sql`not ${manualSearch}`))
             .for("key share");
           if (!scan) throw new AIError("NOT_FOUND");
         }

@@ -7,7 +7,7 @@ Open **About**, **Contact**, **Privacy** or **Terms** from the landing page foot
 ## Profile and settings
 
 - Sign in with Google or create an account with email and password. You can reset a forgotten password by email.
-- Open **Profile** from the top right to check your email address, verify it or sign out. Below your account card, choose **History** for past scans or **Settings** to manage your provider and scan settings.
+- Open **Profile** from the top right to check your email address, verify it or sign out. Below your account card, choose **History** for scans and verified searches or **Settings** to manage your provider and scan settings.
 - In **Settings**, choose a default provider for scans and album insights. Check your daily scan allowance and when it resets. If personal keys are available, you can add, replace or delete yours. Billing never switches automatically.
 
 ## Home
@@ -16,7 +16,7 @@ Open **About**, **Contact**, **Privacy** or **Terms** from the landing page foot
 - The selection lasts in this browser until you clear it, sign out or go two hours without choosing a shop or starting a cover. An unfinished cover keeps its original shop even if you switch. If that shop closes before submission, choose **Change cover shop** to select another branch or **Use no shop**.
 - In the picker and Discover, **Recent shops** shows up to three branches ordered by your latest confirmed scan at each. Other branches remain available alphabetically. Your associations are private.
 
-- Choose **Search by artist or album** below the photo buttons to find verified albums in Deeg. Choose **Search MusicBrainz for more** to look beyond those results, then **Verify** a new match. Use **Add** to choose **Want** or **Have**, or change your existing status. Searching and saving this way use no scan allowance and create no History, shop or dig entry.
+- Choose **Search by artist or album** below the photo buttons. Search once and choose **Verify** beside a match to add it to History. You can then **Open album** or choose **Add** to mark it **Want** or **Have** in your Library. Verified searches use no scan allowance and leave shops and digs unchanged.
 - Photograph a record or CD cover, or choose an image. Preview it, then choose **Scan cover** to scan with your default provider, **Discard cover**, or **Save for later**.
 - If reception drops with Home open, keep taking photos. Save up to 20 covers (25 MB) on this device. Each keeps its original shop and expires 24 hours after selection. Signing out clears them. Browser storage can also be cleared or evicted. If saving fails, keep Home open or take photos with the phone’s camera to import later. Reloading offline opens the offline page.
 - Choose **Review** to check times, remove covers or select a subset. Only the covers you select are submitted. Keep Home visible. **Pause** lets the current request finish. Reconnecting, returning to Home and restoring saved covers never start an upload. Choose **Resume** to continue a paused batch.
@@ -30,7 +30,7 @@ Open **About**, **Contact**, **Privacy** or **Terms** from the landing page foot
 - If the server response times out, Deeg checks for a saved scan. For saved covers, **Review** automatically checks interrupted attempts when online without uploading a photo. If a scan is still running, choose **Refresh status** to check again. Choose **Resume interrupted scan** to resend an interrupted upload using its original request key.
 - The saved scan shows a small album cover when artwork is enabled and available, or a record icon otherwise. If you marked the album **Have** or **Want**, the result says **You already have this album** or **On your wantlist**. Otherwise, a repeat shows when you scanned it earlier in this dig or the date and shop (if known) of the last scan in a previous dig. Open the matched album or keep scanning.
 - **Current dig** shows your latest visit, its start time and scan count. Scroll through the latest 20 covers with **Want** and **Have** badges, tap one for the album or tap the heading for the whole dig. The shop above the scanner applies to your next cover and can differ from the current dig.
-- **Recent scans** shows up to three scans outside the current dig. **View history** opens Scans. **Recent digs** shows up to three completed visits. Tap a cover mosaic to open the visit or **All** for the Digs archive.
+- **Recent scans** shows up to three scans outside the current dig. **View history** opens **All**. **Recent digs** shows up to three completed visits. Tap a cover mosaic to open the visit or **All** for the Digs archive.
 
 ## Digs
 
@@ -65,14 +65,14 @@ Open **About**, **Contact**, **Privacy** or **Terms** from the landing page foot
 
 ## History and Library
 
-- In **History**, switch between **Scans** and **Digs**. Digs lists visits across all shops, including scans without a shop. Switch back to Scans to resume your search.
-- Search Scans or Library by artist or album. Both are private and sync across your devices.
-- Choose **Load more** to see another 20 results. The count shows how many matching scans or albums are visible. **Back to top** returns to the list heading.
+- In **History**, switch between **All** and **Digs**. Choose **All** for scans and verified searches together or **Digs** for visits, including scans without a shop. Switch back to **All** to resume your search.
+- Search History or Library by artist or album. Both are private and sync across your devices.
+- Choose **Load more** to see another 20 results. The count shows how many matching entries are visible. **Back to top** returns to the list heading.
 - Refresh the list or go back from an album to resume browsing. The URL keeps the submitted search, Library filter and number of batches loaded. The scroll position stays in your browser history. A new search or filter starts at the first batch. Shared URLs include your search words and show only the recipient’s own results.
 - When artwork is enabled, both lists show available album covers. A record icon appears if a cover is unavailable or fails to load.
 - Library cards and album details show the shop from your most recent confirmed scan with a shop, plus a count of other shops for that album. Tap the shop name below the artist on the album page to jump to **Discovered at**.
 - In **History**, choose **Edit shop** to add, change or remove a shop on one scan. This leaves your active shop and Library unchanged.
-- **History** records each confirmed scan, including repeats. Deleting a scan leaves your library unchanged and does not restore your allowance.
+- **History** records each confirmed scan, including repeats. Choose **Delete search** to remove a verified search. Deleting a History entry leaves your Library unchanged and does not restore your allowance.
 - On an album, tap **+** and choose **Want** to save it for later or **Have** if you own it. When you scan the album again, its current status appears on the album page.
 - **Library** opens on **All**. Choose **Want** or **Have** to narrow the list. Search applies within the selected filter. Previous bookmarks appear under **Want**.
 - In **Want**, tap **I have this** to move an album directly to **Have**. Choose **Undo** in the notification to move it back.

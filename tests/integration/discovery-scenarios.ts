@@ -9,6 +9,8 @@ import { readAIConfig } from "../../src/server/ai/config";
 import { aiRepository } from "../../src/server/repositories/ai";
 import { discoveryRepository } from "../../src/server/repositories/discovery";
 import { metadataRepository } from "../../src/server/repositories/metadata";
+import { readDigs } from "../../src/server/repositories/digs";
+import { shopRepository } from "../../src/server/repositories/shops";
 import { albumService } from "../../src/server/services/albums";
 
 export function discoveryScenarios(db: NodePgDatabase) {
@@ -54,6 +56,36 @@ export function discoveryScenarios(db: NodePgDatabase) {
     await db.update(albums).set({ provenance: {} }).where(eq(albums.id, b.album.id));
     expect(await a.repo.catalogue({ ids: [b.album.musicbrainzId] })).toEqual([]);
     await expect(a.repo.save(b.album.id, "want", b.album.musicbrainzId)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  test("manual verification is private, replay-safe and independent of scans, digs and Library", async () => {
+    const { owner, album, repo, service, scan } = await fixture();
+    const other = await fixture();
+    const [match] = await repo.catalogue({ ids: [album.musicbrainzId] });
+    const key = randomUUID();
+    await Promise.all([repo.recordSearch(match, key), repo.recordSearch(match, key)]);
+    const history = await repo.list("scans", { limit: 20, total: "1", q: "Echo" });
+    expect(history.total).toBe(1);
+    expect(history.items[0]).toMatchObject({ manualSearch: true, albumId: album.id, shop: null });
+    const id = history.items[0].id;
+    expect((await repo.list("library", { limit: 20 })).items).toEqual([]);
+    expect((await readDigs(db, owner, { view: "home" })).digs).toEqual([]);
+    expect(await other.service.read(album.id)).toBeNull();
+    await expect(other.repo.removeScan(id)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(shopRepository(db, owner).edit(id, null)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(await service.read(album.id)).toMatchObject({ hasScan: false, libraryItemId: null });
+    await expect(service.generate(album.id, randomUUID())).rejects.toMatchObject({ code: "SCAN_REQUIRED" });
+    expect(await db.select().from(aiUsage).where(eq(aiUsage.userId, owner.id))).toHaveLength(0);
+    await repo.removeScan(id);
+    expect(await service.read(album.id)).toBeNull();
+    await scan();
+    await repo.recordSearch(match, randomUUID());
+    expect(await service.read(album.id)).toMatchObject({ hasScan: true });
+    const rows = await repo.list("scans", { limit: 20 });
+    expect(rows.items).toHaveLength(2);
+    await repo.save(album.id, "want", album.musicbrainzId);
+    await repo.removeScan(rows.items.find(item => item.manualSearch)!.id);
+    expect((await repo.list("library", { limit: 20 })).items).toHaveLength(1);
   });
 
   test("both lists only expose available artwork while enabled", async () => {

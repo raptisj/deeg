@@ -19,7 +19,7 @@ For example, covers taken at A at 10:00, B at 10:30 and A at 11:00 form three di
 
 - **Home** shows the latest visit as **Current dig** until two hours after its last confirmed cover’s capture time. Browse its latest 20 scans or open the heading. The active shop applies to the next cover and can differ from this visit.
 - **Recent scans** shows up to three scans outside the current dig. **Recent digs** shows up to three completed visits with previews of up to four covers. The last capture sets the end time.
-- **History → Digs** includes current and completed visits. Return to **Scans** to resume a search. Shop profiles and album encounters also link to a visit. Unassigned visits use the local date as their title.
+- **History → Digs** includes current and completed visits. Return to **All** to resume a search. Shop profiles and album encounters also link to a visit. Unassigned visits use the local date as their title.
 
 ## Read the counts
 

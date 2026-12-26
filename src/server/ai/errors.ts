@@ -9,7 +9,7 @@ const errors = {
   ENRICHMENT_PAUSED: [503, "New album insights are temporarily paused."],
   NOT_CONFIGURED: [409, "This scan or billing option is unavailable."],
   DUPLICATE_REQUEST: [409, "This request was already reserved."],
-  SCAN_REQUIRED: [409, "Scan this album again to generate insights."],
+  SCAN_REQUIRED: [409, "Scan this album to generate insights."],
   NOT_FOUND: [404, "Record not found."],
   RATE_LIMIT: [429, "Too many attempts. Try again later."],
   QUOTA: [429, "You’ve reached your daily hosted scan limit. It resets at midnight UTC."],

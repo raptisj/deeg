@@ -1,4 +1,5 @@
 import "server-only";
+import { manualSearch } from "./scan-time";
 import { sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { evidence } from "../similarity/connections";
@@ -9,7 +10,7 @@ export async function connectionEvidence(db: NodePgDatabase, owner: { id: string
     with membership as (
       select album_id, max(scanned_at) scanned, max(saved_at) saved from (
         select album_id, coalesce(captured_at, scanned_at) scanned_at, null::timestamptz saved_at from scans
-          where user_id = ${owner.id} and status = 'completed'
+          where user_id = ${owner.id} and status = 'completed' and not ${manualSearch}
         union all
         select album_id, null, saved_at from library_items where user_id = ${owner.id}
       ) visits group by album_id

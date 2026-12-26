@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { Dialog } from "radix-ui";
+import Link from "next/link";
 import { Search, X } from "lucide-react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, LoadingButton } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ApiError, jsonBody, request } from "@/lib/api";
@@ -19,11 +20,7 @@ function lookup(owner: string, data: object, signal?: AbortSignal) {
   return request("/api/albums/catalogue", catalogueResults, { ...options, method: "POST", headers, signal });
 }
 
-function message(error: unknown) {
-  return error instanceof ApiError ? error.message : "Couldn’t load albums. Check your connection and try again.";
-}
-
-function AlbumRow({ album, children }: { album: Candidate; children: React.ReactNode }) {
+function AlbumRow({ album, children, verified }: { album: Candidate; children: React.ReactNode; verified?: boolean }) {
   return (
     <li className="flex items-center justify-between gap-3 border-b py-3">
       <div className="min-w-0 wrap-anywhere">
@@ -31,110 +28,120 @@ function AlbumRow({ album, children }: { album: Candidate; children: React.React
         <p className="text-sm text-muted-foreground">
           {album.artist}{album.firstReleaseDate && " · " + album.firstReleaseDate.slice(0, 4)}
         </p>
+        {verified && <p className="text-sm font-medium">Added to History</p>}
       </div>
       {children}
     </li>
   );
 }
 
-function Verified({ album, owner }: { album: CatalogueAlbum; owner: string }) {
+function Verified({ album: initial, owner }: { album: CatalogueAlbum; owner: string }) {
+  const { data: album } = useQuery({
+    queryKey: ["library", "library", "verified", owner, initial.musicbrainzId],
+    initialData: initial,
+    staleTime: Infinity,
+    queryFn: async ({ signal }) => {
+      const [updated] = await lookup(owner, { ids: [initial.musicbrainzId] }, signal);
+      return updated ?? initial;
+    },
+  });
   return (
-    <AlbumRow album={album}>
-      <LibraryButton
-        view="all" title={album.title} albumId={album.albumId}
-        status={album.status} libraryItemId={album.libraryItemId}
-        catalogue={{ owner, musicbrainzId: album.musicbrainzId }}
-      />
+    <AlbumRow album={album} verified>
+      <div className="flex shrink-0 flex-col items-end gap-1">
+        <Link href={"/albums/" + album.albumId} className="text-sm underline">Open album</Link>
+        <LibraryButton
+          view="all" title={album.title} albumId={album.albumId}
+          status={album.status} libraryItemId={album.libraryItemId}
+          catalogue={{ owner, musicbrainzId: album.musicbrainzId }}
+        />
+      </div>
     </AlbumRow>
   );
 }
 
-function MoreResults({ owner, q, local }: { owner: string; q: string; local: CatalogueAlbum[] }) {
-  const more = useQuery({
+function Results({ owner, q, verificationId }: { owner: string; q: string; verificationId: string }) {
+  const client = useQueryClient();
+  const [verified, setVerified] = useState(new Map<string, CatalogueAlbum>());
+  const local = useQuery({
+    queryKey: ["catalogue", owner, q],
+    queryFn: ({ signal }) => lookup(owner, { q }, signal),
+    refetchOnWindowFocus: false,
+  });
+  const remote = useQuery({
     queryKey: ["more-albums", owner, q],
     queryFn: ({ signal }) => request("/api/albums/search?" + new URLSearchParams({ q }), choices, { signal }),
-    enabled: false,
-  });
-  const unique = new Map((more.data?.candidates ?? []).map(item => [item.musicbrainzId, item]));
-  for (const album of local) unique.delete(album.musicbrainzId);
-  const ids = [...unique.keys()];
-  const known = useQuery({
-    queryKey: ["library", "library", "catalogue-ids", owner, ids],
-    queryFn: ({ signal }) => lookup(owner, { ids }, signal),
-    enabled: ids.length > 0,
+    refetchOnWindowFocus: false,
   });
   const verify = useMutation({
-    mutationFn: (musicbrainzId: string) => lookup(owner, { q, musicbrainzId }),
-    onSuccess: () => known.refetch(),
+    mutationFn: async (musicbrainzId: string) => {
+      const [album] = await lookup(owner, { q, musicbrainzId, verificationId });
+      if (album?.musicbrainzId !== musicbrainzId) throw new Error("Missing match");
+      return album;
+    },
+    onSuccess: album => {
+      setVerified(previous => new Map(previous).set(album.musicbrainzId, album));
+      return client.invalidateQueries({ queryKey: ["library", "scans"] });
+    },
   });
-
-  if (!more.isSuccess) return (
-    <div className="space-y-2">
-      {more.error && <p role="alert">{message(more.error)}</p>}
-      <LoadingButton variant="outline" loading={more.isFetching} onClick={() => void more.refetch()}>
-        Search MusicBrainz for more
-      </LoadingButton>
-    </div>
-  );
-  if (!ids.length) return <p role="status">No additional matches on MusicBrainz.</p>;
-  if (known.error) return <Button variant="outline" onClick={() => void known.refetch()}>Retry Library check</Button>;
-  if (!known.data) return <p role="status">Checking your Library…</p>;
+  const matches = new Map<string, Candidate>();
+  for (const album of [...(local.data ?? []), ...(remote.data?.candidates ?? [])]) {
+    if (!matches.has(album.musicbrainzId)) matches.set(album.musicbrainzId, album);
+  }
+  const loading = local.isFetching || remote.isFetching;
+  const failed = local.isError || remote.isError;
   return (
-    <section>
-      <h3 className="font-semibold">More from MusicBrainz</h3>
-      <p className="text-sm text-muted-foreground">Verify a match before adding it to your Library.</p>
-      {verify.error && <p role="alert">{message(verify.error)}</p>}
+    <div className="min-h-16 overflow-y-auto overscroll-contain">
+      {loading && <p role="status">Searching…</p>}
+      {!loading && failed && (
+        <p role="alert" className="text-sm">
+          {matches.size ? "Some results couldn’t load." : "Couldn’t load albums."}{" "}
+          <Button variant="link" size="auto" onClick={() => {
+            if (local.isError) void local.refetch();
+            if (remote.isError) void remote.refetch();
+          }}>Try again</Button>
+        </p>
+      )}
+      {!loading && !failed && !matches.size && <p role="status">No matches. Try another artist or album.</p>}
       <ul>
-        {ids.map(id => {
-          const album = known.data.find(item => item.musicbrainzId === id);
+        {[...matches].map(([id, item]) => {
+          const album = verified.get(id);
           if (album) return <Verified key={id} owner={owner} album={album} />;
-          const item = unique.get(id)!;
+          const selected = verify.variables === id;
           return (
             <AlbumRow key={id} album={item}>
-              <LoadingButton variant="outline" size="sm" disabled={verify.isPending}
-                loading={verify.isPending && verify.variables === id}
-                aria-label={"Verify " + item.title + " by " + item.artist}
-                onClick={() => verify.mutate(id)}>Verify</LoadingButton>
+              <div className="text-right">
+                <LoadingButton variant="outline" size="sm" disabled={verify.isPending}
+                  loading={verify.isPending && selected}
+                  aria-label={"Verify " + item.title + " by " + item.artist}
+                  onClick={() => verify.mutate(id)}>Verify</LoadingButton>
+                {selected && verify.isError && <p role="alert" className="text-sm">
+                  {verify.error instanceof ApiError && verify.error.code === "RATE_LIMIT"
+                    ? "Too many searches. Try again in a minute." : "Couldn’t verify this album. Try again."}
+                </p>}
+              </div>
             </AlbumRow>
           );
         })}
       </ul>
-    </section>
+      {verify.isSuccess && <p role="status" className="sr-only">{verify.data.title} added to History.</p>}
+    </div>
   );
 }
 
 function SearchForm({ owner }: { owner: string }) {
-  const [q, setQuery] = useState("");
-  const local = useQuery({
-    queryKey: ["library", "library", "catalogue", owner, q],
-    queryFn: ({ signal }) => lookup(owner, { q }, signal),
-    enabled: !!q,
-  });
+  const [search, setSearch] = useState<{ q: string; verificationId: string }>();
   return (
     <>
       <form role="search" className="flex shrink-0 gap-2" onSubmit={event => {
         event.preventDefault();
-        const term = String(new FormData(event.currentTarget).get("q")).trim();
-        if (!term) return;
-        if (term === q) void local.refetch();
-        else setQuery(term);
+        const q = String(new FormData(event.currentTarget).get("q")).trim();
+        if (q) setSearch({ q, verificationId: crypto.randomUUID() });
       }}>
         <Input name="q" type="search" required maxLength={200} placeholder="Artist or album"
           aria-label="Artist or album" className="flex-1 rounded-xl border border-muted-foreground px-3" />
-        <LoadingButton loading={local.isFetching}>Search</LoadingButton>
+        <Button type="submit">Search</Button>
       </form>
-      {local.error ? <p role="alert">{message(local.error)}</p> : local.data && (
-        <div key={q} className="min-h-16 space-y-4 overflow-y-auto overscroll-contain">
-          <section>
-            <p role="status" className="text-sm text-muted-foreground wrap-anywhere">
-              {local.data.length ? "Deeg catalogue" : "No Deeg matches"} for “{q}”
-              {local.data.length === 20 && " · First 20 results"}
-            </p>
-            <ul>{local.data.map(album => <Verified key={album.musicbrainzId} owner={owner} album={album} />)}</ul>
-          </section>
-          <MoreResults owner={owner} q={q} local={local.data} />
-        </div>
-      )}
+      {search && <Results key={search.verificationId} owner={owner} {...search} />}
     </>
   );
 }
@@ -179,7 +186,7 @@ export function CatalogueSearch({ owner, online }: { owner: string; online: bool
             <div className="shrink-0">
               <Dialog.Title className="pr-10 text-xl font-bold">Search by artist or album</Dialog.Title>
               <Dialog.Description className="mt-1 text-sm text-muted-foreground group-data-compact:sr-only">
-                Save to your Library without using a scan or changing your dig.
+                Verify an album to add it to History. You can then save it to your Library.
               </Dialog.Description>
             </div>
             <SearchForm owner={owner} />

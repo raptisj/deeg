@@ -906,7 +906,7 @@ test.describe("verified account", () => {
         const history = page.getByRole("link", { name: "History", exact: true });
         await expect(history).toBeInViewport({ ratio: 1 });
         await expect(account.getByRole("link", { name: "History" })).toHaveCount(0);
-        await expect(history).toHaveAccessibleDescription("View the albums you’ve scanned.");
+        await expect(history).toHaveAccessibleDescription("View your scans and verified searches.");
         const profileLinks = page.locator('[data-slot="card"]').filter({ has: history });
         const help = page.getByRole("navigation", { name: "Help & information" });
         for (const [, title, path] of information) {

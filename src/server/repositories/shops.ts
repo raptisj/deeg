@@ -1,5 +1,5 @@
 import "server-only";
-import { latestScanId, scanTime } from "./scan-time";
+import { latestScanId, manualSearch, scanTime } from "./scan-time";
 import { and, asc, count, countDistinct, desc, eq, max, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { libraryItems, scans, shopLinks, shops } from "../../db/schema/app";
@@ -66,7 +66,7 @@ export function shopRepository(db: NodePgDatabase, owner: { id: string }) {
       await db.transaction(async tx => {
         if (shopId && !await activeShop(tx, shopId)) throw new AIError("INVALID_INPUT");
         const updated = await tx.update(scans).set({ shopId })
-          .where(and(scope.record(scans, id), eq(scans.status, "completed")));
+          .where(and(scope.record(scans, id), eq(scans.status, "completed"), sql`not ${manualSearch}`));
         if (!updated.rowCount) throw new AIError("NOT_FOUND");
       });
     },

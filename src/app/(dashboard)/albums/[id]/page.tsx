@@ -131,7 +131,7 @@ export default async function AlbumDetails({
               </h2>
               <p>
                 <Link className="underline" href="/home">
-                  Scan this album again
+                  Scan this album
                 </Link>{" "}
                 to generate insights.
               </p>
