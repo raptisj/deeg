@@ -19,7 +19,7 @@ The original screenshots show two successive states. In the current [saved-cover
 
 ## Follow-up review
 
-The later “Someone I Love” screenshots show partial word matches with different titles. Saved-cover title recovery now requires a normalized full title match. The editable search still accepts a different artist or title. A shorter search hint in the original recognition call can help with guest credits and edition text. The screenshot does not establish a corrected artist or a catalog entry. Check a clear sleeve or label before drawing a conclusion.
+The later “Someone I Love” screenshots show partial word matches with different titles. Saved-cover title recovery shows normalized full title matches first and keeps partial matches in a collapsed list. The editable search still accepts a different artist or title. A shorter search hint in the original recognition call can help with guest credits and edition text. The screenshot does not establish a corrected artist or a catalog entry. Check a clear sleeve or label before drawing a conclusion.
 
 ## Production investigation
 

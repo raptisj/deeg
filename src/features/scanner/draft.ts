@@ -20,6 +20,7 @@ export type Photo = z.infer<typeof draft>;
 const saved = draft.extend({
   capturedAt: z.int(),
   blob: jpeg.optional(),
+  earlierSuggestion: z.boolean().optional(),
   thumbnail: jpeg.refine(b => b.size <= 16384).optional(),
   scan: scanView.optional(),
   version: z.uuid(),

@@ -586,8 +586,8 @@ export function scanScenarios(db: NodePgDatabase) {
     expect(execute).toHaveBeenCalledTimes(1);
   });
 
-  test("saved hints only broaden empty searches and partial titles stay out of confirmation", async () => {
-    const { owner, execute, metadata, search, match } = await setup();
+  test("partial title matches stay separate and require explicit selection and verification", async () => {
+    const { owner, execute, metadata, search, lookup, match } = await setup();
     const saved = scanService(db, owner, { execute }, metadata, undefined, randomUUID(), true);
     const searchHint = { artist: "Example", title: "Someone I Love" };
     const full = { ...hint, title: "Someone I Love (Deluxe Edition)", searchHint };
@@ -600,8 +600,14 @@ export function scanScenarios(db: NodePgDatabase) {
     ]);
     expect(view(row, true).candidates).toEqual([]);
     expect(view(row, true).suggestion).not.toHaveProperty("searchHint");
-    await expect(saved.confirm(row.id, { musicbrainzId: match.musicbrainzId }, deadline()))
+    expect(view(row, true).alternatives).toEqual([{ ...match, title: "For Someone I Love" }]);
+    expect(lookup).not.toHaveBeenCalled();
+    await expect(saved.confirm(row.id, { musicbrainzId: randomUUID() }, deadline()))
       .rejects.toMatchObject({ code: "INVALID_CHOICE" });
+    lookup.mockResolvedValueOnce({ ...match, title: "For Someone I Love" });
+    const done = await saved.confirm(row.id, { musicbrainzId: match.musicbrainzId }, deadline());
+    expect(done.status).toBe("completed");
+    expect(lookup).toHaveBeenCalledTimes(1);
     expect(execute).toHaveBeenCalledTimes(1);
   });
 

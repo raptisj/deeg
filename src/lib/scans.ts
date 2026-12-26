@@ -34,6 +34,7 @@ export const scanView = z.object({
   revision: z.uuid(),
   status: z.enum(["identifying", "verifying", "needs_confirmation", "failed", "completed"]),
   candidates: z.array(candidate),
+  alternatives: z.array(candidate).max(10).optional(),
   candidateArtwork: candidateArtworkMap.optional(),
   albumId: z.uuid().nullable(),
   verified: candidate.nullable(),

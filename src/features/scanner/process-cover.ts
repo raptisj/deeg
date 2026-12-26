@@ -1,4 +1,4 @@
-import { ApiError, request } from "@/lib/api";
+import { ApiError, jsonBody, request } from "@/lib/api";
 import { scanView, type ScanChoice, type ScanView } from "@/lib/scans";
 import { compress } from "./compress";
 import { updateCover, type SavedCover } from "./draft";
@@ -20,7 +20,7 @@ export function needsCheck(item: SavedCover) {
 }
 
 export function ready(item: SavedCover) {
-  return !item.problem && (!item.scan || needsCheck(item));
+  return !item.problem && !item.scan;
 }
 
 export function pauseReason(result: ScanView) {
@@ -37,13 +37,32 @@ export function pauseReason(result: ScanView) {
 export async function processCover(
   item: SavedCover, operation: Operation, choice: ScanChoice | undefined,
   signal: AbortSignal, stopped: () => boolean,
-) {
+): Promise<{ completed: boolean; pause?: string } | undefined> {
   const { owner, scan } = item;
   const headers = { "X-Expected-Account": owner, "X-Saved-Cover": "1" };
-  const check = !!scan && (needsCheck(item) || operation.action === "check");
-  const upload = !scan || (!check && operation.action === "retry" && scan.retry === "image");
+  // A status check never enters the upload path, even if the first response
+  // was lost before the browser learned the server scan ID.
+  if (operation.action === "check" || (scan && needsCheck(item))) {
+    if (stopped()) return;
+    try {
+      const result = scan
+        ? await request("/api/scans/" + scan.id, scanView, { headers, signal }, true)
+        : await request("/api/scans/recover", scanView, {
+            method: "POST", ...jsonBody({ target: { key: item.key } }), signal,
+            headers: { ...headers, "Content-Type": "application/json" },
+          });
+      return settle(item, result);
+    } catch (error) {
+      // Only an explicit resume can resubmit the original key after a missed upload.
+      if (!scan && error instanceof ApiError && error.code === "NOT_FOUND") return;
+      throw error;
+    }
+  }
+  const upload = !scan || (operation.action === "retry" && scan.retry === "image");
   const confirmed = item.choice ?? choice;
   if (upload) {
+    if (!item.blob || item.expires <= Date.now())
+      throw new ApiError("INVALID_IMAGE", "The original photo is unavailable. Search by artist or album.");
     const current = eligibility(await loadOptions(signal, owner));
     if (!confirmed || !sameChoice(confirmed, current.choice) || !sameChoice(confirmed, choice))
       throw new ApiError("CHANGED", "Provider or billing changed. Check Settings before resuming.");
@@ -59,11 +78,12 @@ export async function processCover(
   }
   let result: ScanView;
   try {
-    result = check
-      ? await request("/api/scans/" + scan.id, scanView, { headers, signal }, true)
-      : await writeScan({ action: operation.action === "check" ? "scan" : operation.action,
-          choice: confirmed, selected: operation.selected, signal }, owner, claimed, scan, operation.query);
+    result = await writeScan({ action: operation.action, choice: confirmed,
+      selected: operation.selected, signal }, owner, claimed, scan, operation.query);
   } catch (error) {
+    if (scan && error instanceof ApiError && error.code === "INVALID_IMAGE") {
+      await updateCover(claimed, { interrupted: item.interrupted, choice: item.choice });
+    }
     if (!scan && error instanceof ApiError) {
       const code = error.code;
       if (code === "RATE_LIMIT" || code === "UNAUTHORIZED" || code === "DISABLED")
@@ -78,14 +98,22 @@ export async function processCover(
     }
     throw error;
   }
+  return settle(claimed, result);
+}
+
+async function settle(claimed: SavedCover, result: ScanView) {
   const completed = result.status === "completed";
-  const keepPhoto = result.status === "identifying" || result.retry === "image";
+  // A metadata retry can still end in an empty search and allow another image retry.
+  const keepPhoto = result.status === "identifying" || result.status === "verifying" ||
+    result.retry === "image" || result.retry === "metadata";
   // A small local preview is for comparison only. Never use it for an upload.
   const thumbnail = !completed && !keepPhoto && claimed.blob && result.coverIssue !== "not_a_cover"
     ? await compress(claimed.blob, 128, Math.min(16384, claimed.blob.size)).catch(() => undefined)
     : claimed.thumbnail;
   await updateCover(claimed, completed ? null : {
-    scan: { ...result, suggestion: result.suggestion ?? scan?.suggestion }, interrupted: false,
+    scan: { ...result, suggestion: result.suggestion ?? claimed.scan?.suggestion },
+    earlierSuggestion: !result.suggestion && !!claimed.scan?.suggestion,
+    interrupted: false,
     blob: keepPhoto ? claimed.blob : undefined, thumbnail,
   });
   return { completed, pause: pauseReason(result) };

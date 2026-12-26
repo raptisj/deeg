@@ -34,10 +34,15 @@ function uuid(value: unknown) {
   return result.data;
 }
 
-const recovery = z.strictObject({
+const gatewayRecovery = z.strictObject({
   status: z.union([z.literal(408), z.literal(504)]),
   target: z.union([z.strictObject({ key: scanId }), z.strictObject({ id: scanId })]),
 });
+
+const recovery = z.union([
+  gatewayRecovery,
+  z.strictObject({ target: z.strictObject({ key: scanId }) }),
+]);
 
 export async function scanRoute(request: Request, action: "start" | "recover" | "read" | "confirm" | "retry", rawId?: string) {
   const requestId = randomUUID();
@@ -77,7 +82,7 @@ export async function scanRoute(request: Request, action: "start" | "recover" | 
         }
         return result;
       }
-      const artwork = result.status === "needs_confirmation" ? await candidateArtwork(db, result.candidates) : undefined;
+      const artwork = result.status === "needs_confirmation" ? await candidateArtwork(db, [...result.candidates, ...(result.alternatives ?? [])]) : undefined;
       return { ...result, candidateArtwork: artwork };
     }
     if (action === "read") return Response.json(await scanResponse(await service.read(uuid(rawId))), { headers });
@@ -88,8 +93,10 @@ export async function scanRoute(request: Request, action: "start" | "recover" | 
       const input = recovery.safeParse(await readJson(request, deadline));
       if (!input.success) throw new ScanError("INVALID_INPUT");
       // A browser-observed status is a hint, not proof of where the timeout occurred.
-      stage = "gateway";
-      log("client_reported", input.data.status);
+      if ("status" in input.data) {
+        stage = "gateway";
+        log("client_reported", input.data.status);
+      }
       stage = "recovery";
       const { target } = input.data;
       const saved = "key" in target ? await service.readByKey(target.key) : await service.read(target.id);

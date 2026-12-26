@@ -39,8 +39,9 @@ export function useMatches(title?: string) {
   return { query, setQuery, searchResults, displayed };
 }
 
-export function Matches({ scan, matches, busy, pendingId, hostedLimit, submit, clearNotice, saved = false }: {
+export function Matches({ scan, matches, busy, pendingId, hostedLimit, submit, clearNotice, saved = false, earlierSuggestion }: {
   saved?: boolean;
+  earlierSuggestion?: boolean;
   scan: ScanView;
   matches: ReturnType<typeof useMatches>;
   busy: boolean;
@@ -61,13 +62,45 @@ export function Matches({ scan, matches, busy, pendingId, hostedLimit, submit, c
 
   const title = scan.suggestion?.title.trim();
   const displayed = matches.displayed;
-  const results = displayed && scan.suggestion && displayed.query === title
-    ? rankCoverMatches(scan.suggestion, titleMatches(displayed.query, displayed.data.candidates))
-    : displayed?.data.candidates ?? scan.candidates;
+  const ranked = displayed && scan.suggestion && displayed.query === title
+    ? rankCoverMatches(scan.suggestion, displayed.data.candidates) : undefined;
+  const results = ranked && title ? titleMatches(title, ranked) : displayed?.data.candidates ?? scan.candidates;
+  const alternatives = displayed ? ranked?.filter(item => !results.includes(item)) ?? [] : scan.alternatives ?? [];
   const resultArtwork = displayed ? displayed.data.candidateArtwork : scan.candidateArtwork;
   const single = saved && results.length === 1;
   const collapseSearch = results.length > 0 && !searchResults.isError && !searchResults.isFetching;
   const issue = scan?.coverIssue;
+
+  function card(item: Candidate, confirm: boolean) {
+    const pending = item.musicbrainzId === pendingId;
+    const url = resultArtwork?.[item.musicbrainzId] ?? null;
+    return (
+      <Button
+        variant="plain"
+        size="auto"
+        key={item.musicbrainzId}
+        aria-busy={pending}
+        className="flex w-full flex-wrap items-center gap-3 rounded-xl border border-foreground/30 bg-background p-3 text-left enabled:hover:border-accent enabled:hover:bg-accent/10 active:bg-accent/20 aria-busy:border-accent aria-busy:bg-accent/20 aria-busy:ring-1 aria-busy:ring-accent"
+        onClick={() => submit("confirm", item)}
+      >
+        <span className="grid size-12 shrink-0 place-items-center">
+          <AlbumThumbnail key={url} url={url} />
+        </span>
+        <span className="min-w-0 flex-1 wrap-anywhere">
+          <strong className="block">{item.title}</strong>
+          <span className="text-sm">{item.artist}{item.firstReleaseDate && " · " + item.firstReleaseDate.slice(0, 4)}</span>
+          {pending && !confirm && <span className="block text-sm font-semibold">Saving…</span>}
+        </span>
+        {confirm ? (
+          <span className="w-full rounded-full bg-primary px-4 py-3 text-center font-semibold text-primary-foreground">
+            {pending ? "Saving…" : "Confirm album"}
+          </span>
+        ) : pending
+          ? <LoaderCircle aria-hidden className="size-5 shrink-0 motion-safe:animate-spin" />
+          : <ChevronRight aria-hidden className="size-5 shrink-0" />}
+      </Button>
+    );
+  }
 
   const searchForm = (
     <form onSubmit={search} className="flex items-center gap-2">
@@ -92,12 +125,14 @@ export function Matches({ scan, matches, busy, pendingId, hostedLimit, submit, c
       )}
       {scan.suggestion && !results.length && (
         <p className="wrap-anywhere">
-          <span className="block text-sm text-muted-foreground">From the cover</span>
+          <span className="block text-sm text-muted-foreground">
+            {earlierSuggestion ? "From an earlier scan" : "From the cover"}
+          </span>
           <strong>{scan.suggestion.title}</strong> · {scan.suggestion.artist}
         </p>
       )}
       {saved && !query && !scan.error && !results.length && (
-        <p>No match found. Try a different title or artist.</p>
+        <p>{alternatives.length ? "No exact title match." : "No match found. Try a different title or artist."}</p>
       )}
       {!collapseSearch && searchForm}
       {query && (scan.candidates.length > 0 || (!saved && !title) || scan.retry === "metadata") && (
@@ -109,40 +144,20 @@ export function Matches({ scan, matches, busy, pendingId, hostedLimit, submit, c
       {results.length ? (
         <p className="font-semibold">{single ? "Is this your record?" : "Which album is it?"}</p>
       ) : query && searchResults.isSuccess ? (
-        <p>No matches. Try another artist or album.</p>
+        <p>{alternatives.length ? "No exact title match." : "No matches. Try another artist or album."}</p>
       ) : !saved && !issue && !query && !scan.error && !scan.retry ? (
         <p>No confirmed match. Try scanning the back cover if it shows the artist, album title or tracklist. You can also search by artist or album.</p>
       ) : null}
-      {results.map((item) => {
-        const pending = item.musicbrainzId === pendingId;
-        const url = resultArtwork?.[item.musicbrainzId] ?? null;
-        return (
-          <Button
-            variant="plain"
-            size="auto"
-            key={item.musicbrainzId}
-            aria-busy={pending}
-            className="flex w-full flex-wrap items-center gap-3 rounded-xl border border-foreground/30 bg-background p-3 text-left enabled:hover:border-accent enabled:hover:bg-accent/10 active:bg-accent/20 aria-busy:border-accent aria-busy:bg-accent/20 aria-busy:ring-1 aria-busy:ring-accent"
-            onClick={() => submit("confirm", item)}
-          >
-            <span className="grid size-12 shrink-0 place-items-center">
-              <AlbumThumbnail key={url} url={url} />
-            </span>
-            <span className="min-w-0 flex-1 wrap-anywhere">
-              <strong className="block">{item.title}</strong>
-              <span className="text-sm">{item.artist}{item.firstReleaseDate && " · " + item.firstReleaseDate.slice(0, 4)}</span>
-              {pending && !single && <span className="block text-sm font-semibold">Saving…</span>}
-            </span>
-            {single ? (
-              <span className="w-full rounded-full bg-primary px-4 py-3 text-center font-semibold text-primary-foreground">
-                {pending ? "Saving…" : "Confirm album"}
-              </span>
-            ) : pending
-              ? <LoaderCircle aria-hidden className="size-5 shrink-0 motion-safe:animate-spin" />
-              : <ChevronRight aria-hidden className="size-5 shrink-0" />}
-          </Button>
-        );
-      })}
+      {results.map(item => card(item, single))}
+      {alternatives.length > 0 && (
+        <Collapsible key={"alternatives-" + query} className="space-y-3">
+          <CollapsibleTrigger>Show less likely matches ({alternatives.length})</CollapsibleTrigger>
+          <CollapsibleContent className="space-y-3">
+            <p>Only choose an album if it matches your cover.</p>
+            {alternatives.map(item => card(item, false))}
+          </CollapsibleContent>
+        </Collapsible>
+      )}
       {collapseSearch && (
         <Collapsible key={query} className="space-y-3">
           <CollapsibleTrigger>

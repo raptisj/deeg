@@ -45,7 +45,10 @@ test("saved covers stay local across reconnect and reload, separate from immedia
     expect(req.headers()["x-saved-cover"]).toBe("1");
     expect(req.postDataBuffer()?.includes('name="image"')).toBe(true);
     retries++;
-    return route.fulfill({ json: { ...unmatched, revision: randomUUID() } });
+    return route.fulfill({ status: 502, json: {
+      ...attempt, retry: "image", status: "failed", revision: randomUUID(),
+      error: { code: "AI_INVALID_RESPONSE", message: "Couldn’t read this cover.", retryable: true },
+    } });
   });
   await page.route("**/api/scans", async route => {
     const req = route.request();
@@ -138,13 +141,48 @@ test("saved covers stay local across reconnect and reload, separate from immedia
   await search.click();
   await expect(review.getByRole("alert")).toContainText("Metadata request timed out.");
   await field.press("Enter");
-  await expect(review).toContainText("No matches.");
+  await expect(review).toContainText("No exact title match.");
+  await expect(review.getByText("Another Record")).toBeHidden();
+  await review.getByRole("button", { name: /Show less likely matches/ }).click();
+  await expect(review.getByText("Another Record")).toBeVisible();
   await expect(summary).toBeVisible();
   expect(searches).toBe(3);
   expect(retries).toBe(0);
   await review.getByRole("button", { name: /Retry recognition/ }).click();
   await expect(review.getByRole("button", { name: /Retry recognition/ })).toBeEnabled();
   await expect.poll(() => retries).toBe(1);
+  await expect(review.getByText("From an earlier scan")).toBeVisible();
+  expect(keys).toHaveLength(4);
+  // Legacy entries may have a preview but no uploadable photo after a failed retry.
+  await page.evaluate(() => new Promise<void>((resolve, reject) => {
+    const open = indexedDB.open("deeg-scanner");
+    open.onsuccess = () => {
+      const tx = open.result.transaction("saved", "readwrite");
+      const store = tx.objectStore("saved");
+      const read = store.getAll();
+      read.onsuccess = () => {
+        const [item] = read.result;
+        store.put({ ...item, interrupted: true, thumbnail: item.blob, blob: undefined });
+      };
+      tx.oncomplete = () => { open.result.close(); resolve(); };
+      tx.onabort = () => reject(tx.error);
+    };
+  }));
+  let checks = 0;
+  await page.route("**/api/scans/" + attempt.id, route => {
+    expect(route.request().method()).toBe("GET");
+    expect(route.request().postDataBuffer()).toBeNull();
+    checks++;
+    return route.fulfill({ json: unmatched });
+  });
+  await page.reload();
+  await button("Review").click();
+  await expect(review.getByText(/original photo is unavailable/)).toBeVisible();
+  await expect(review.getByAltText("Cover thumbnail")).toBeVisible();
+  await expect(review.getByRole("button", { name: /Retry recognition|Check scan status|Scan all|Clear selection/ })).toHaveCount(0);
+  await expect(field).toBeEnabled();
+  expect(checks).toBe(1);
+  expect(retries).toBe(1);
   expect(keys).toHaveLength(4);
   const other = await context.newPage();
   await other.goto("/home");
@@ -303,10 +341,19 @@ test("saved scans recheck billing before upload and reuse server metadata after 
       error: { code: "METADATA_TIMEOUT", message: "Lookup timed out.", retryable: true },
     } });
   });
+  const imageRevision = randomUUID();
   await page.route("**/api/scans/" + id + "/retry", route => {
     retries++;
-    expect(route.request().headers()["idempotency-key"]).toBe(revision);
-    expect(route.request().postDataBuffer()).toBeNull();
+    if (retries === 1) {
+      expect(route.request().headers()["idempotency-key"]).toBe(revision);
+      expect(route.request().postDataBuffer()).toBeNull();
+      return route.fulfill({ json: {
+        ...attempt, retry: "image", error: null, status: "needs_confirmation", revision: imageRevision,
+        suggestion: { artist: "Example", title: "Record" }, alternatives: [album],
+      } });
+    }
+    expect(route.request().headers()["idempotency-key"]).toBe(imageRevision);
+    expect(route.request().postDataBuffer()?.includes('name="image"')).toBe(true);
     return route.fulfill({ json: {
       ...attempt, retry: null, error: null, status: "needs_confirmation",
       suggestion: { artist: "Jan Garbarek with guests", title: "Madar" }, candidates: [album],
@@ -352,6 +399,11 @@ test("saved scans recheck billing before upload and reuse server metadata after 
   await expect(page.getByAltText("Cover thumbnail")).toBeVisible();
   await page.getByRole("button", { name: "Retry MusicBrainz" }).click();
   const review = page.getByRole("region", { name: "Saved covers" });
+  await expect(review.getByText("No exact title match.")).toBeVisible();
+  await expect(review.getByRole("button", { name: /Show less likely matches/ })).toBeVisible();
+  await expect(review.getByText("Madar", { exact: true })).toBeHidden();
+  expect(retries).toBe(1);
+  await review.getByRole("button", { name: /Retry recognition/ }).click();
   await expect(review.getByText("Is this your record?")).toBeVisible();
   await expect(review.getByRole("button", { name: /Confirm album/ })).toBeVisible();
   await expect(review.getByAltText("Cover thumbnail")).toBeVisible();
@@ -386,7 +438,7 @@ test("saved scans recheck billing before upload and reuse server metadata after 
   await expect(page.getByText("Saving album…")).toBeHidden();
   await expect(page.getByText(/1 identified/)).toBeVisible();
   expect(uploads).toBe(1);
-  await expect.poll(() => retries).toBe(1);
+  await expect.poll(() => retries).toBe(2);
 });
 
 async function immediateFixture(page: Page) {

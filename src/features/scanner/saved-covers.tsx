@@ -135,7 +135,7 @@ export function useSavedCovers(owner: string) {
     const ordered = selection.toSorted((a, b) => Number(needsCheck(b)) - Number(needsCheck(a)));
     function progress(item: SavedCover, index: number) {
       const label = operation?.selected ? "Saving album…"
-        : needsCheck(item) ? "Checking scan status…"
+        : operation?.action === "check" ? "Checking scan status…"
         : item.scan?.retry === "metadata" ? "Checking MusicBrainz…"
         : ordered.length > 1 ? `Scanning cover ${index + 1} of ${ordered.length}…` : "Scanning cover…";
       setProcessing({ key: item.key, label, pendingId: operation?.selected?.musicbrainzId });
@@ -223,22 +223,26 @@ function Resolve({ item, queue, blocked, choice, capacity }: {
   );
   if (item.problem || scan?.coverIssue === "not_a_cover")
     return <p>Choose a different photo of an album cover.</p>;
+  if (needsCheck(item) && queue.processing?.key === item.key) return null;
   if (needsCheck(item)) return (
     <Button size="sm" disabled={blocked}
-      onClick={() => queue.start([item], choice, { action: "check" })}>
-      {scan ? "Check scan status" : "Resume interrupted scan"}
+      onClick={() => queue.start([item], choice, { action: scan ? "check" : "scan" })}>
+      {scan ? "Refresh status" : "Resume interrupted scan"}
     </Button>
   );
   if (!scan) return null;
-  const mismatch = scan.retry === "image" && !sameChoice(choice, item.choice);
+  const missingPhoto = scan.retry === "image" && !item.blob;
+  const mismatch = scan.retry === "image" && !missingPhoto && !sameChoice(choice, item.choice);
   return (
     <div className="space-y-3">
       {!matches.query && scan.error && <p>{scan.error.message}</p>}
+      {missingPhoto && !matches.query && <p>The original photo is unavailable. Search below or take a new photo.</p>}
       {mismatch && <p>Restore the original provider and billing mode to retry.</p>}
       {matches.searchResults.isError && <p role="alert">{requestMessage(matches.searchResults.error)} Your saved cover is still here.</p>}
-      <Matches saved matches={matches} scan={scan} busy={blocked || matches.searchResults.isFetching}
+      <Matches saved earlierSuggestion={item.earlierSuggestion ?? (scan.status === "failed" && scan.retry === "image")}
+        matches={matches} scan={scan} busy={blocked || matches.searchResults.isFetching}
         pendingId={queue.processing?.key === item.key ? queue.processing.pendingId : undefined}
-        hostedLimit={scan.retry === "image" && (!capacity || mismatch)}
+        hostedLimit={scan.retry === "image" && (missingPhoto || !capacity || mismatch)}
         clearNotice={() => queue.setNotice("")}
         submit={(action, selected) => queue.start([item], choice, {
           action, selected, query: matches.displayed?.query,
@@ -255,7 +259,30 @@ function Review({ queue, expanded, busy }: { queue: Queue; expanded: boolean; bu
   const options = useScanOptions("review");
   const { choice, capacity } = eligibility(options.data);
   const [picked, setPicked] = useState<string[]>();
+  // Check once per interruption while Review is open. A pending result or a
+  // failed check must not trigger an unbounded request loop on refresh.
+  const checkedAttempts = useRef(new Set<string>());
+  useEffect(() => {
+    const checked = checkedAttempts.current;
+    if (!expanded || !queue.online) {
+      checked.clear();
+      return;
+    }
+    if (busy || queue.running || document.hidden) return;
+    for (const item of queue.items) {
+      if (!needsCheck(item)) {
+        checked.delete(item.key);
+        continue;
+      }
+      if (!checked.has(item.key)) {
+        checked.add(item.key);
+        void queue.start([item], undefined, { action: "check" });
+        break;
+      }
+    }
+  }, [busy, expanded, queue]);
   const available = queue.items.filter(ready);
+  const onlyRecovery = available.length === 1 && needsCheck(available[0]);
   const resume = !picked && available.some(item => queue.remaining.includes(item.key));
   const selected = available.filter(item => picked ? picked.includes(item.key)
     : !resume || queue.remaining.includes(item.key));
@@ -268,7 +295,7 @@ function Review({ queue, expanded, busy }: { queue: Queue; expanded: boolean; bu
     <div className="space-y-3">
       {options.isError && <Button variant="link" onClick={() => options.refetch()}>Refresh scan settings</Button>}
       {options.isSuccess && !choice && <p>Check your provider and billing method in Settings before scanning.</p>}
-      {resume && !queue.running && <p>{count(selected.length)} left in this batch.</p>}
+      {!onlyRecovery && resume && !queue.running && <p>{count(selected.length)} left in this batch.</p>}
       {mismatch && <p role="alert">Provider or billing changed. Restore the previous settings or choose a new selection.</p>}
       {over && <p role="status">Choose up to {capacity} new covers. The rest stay here until expiry.</p>}
       {expanded && queue.items.map(item => {
@@ -278,7 +305,7 @@ function Review({ queue, expanded, busy }: { queue: Queue; expanded: boolean; bu
           <article key={item.key} aria-busy={queue.processing?.key === item.key}
             className="space-y-3 border-t py-3 aria-busy:border-accent">
             <div className="flex flex-wrap items-center gap-3">
-              {ready(item) && <input type="checkbox" className="size-5" aria-label="Select cover"
+              {!onlyRecovery && ready(item) && <input type="checkbox" className="size-5" aria-label="Select cover"
                 checked={checked} disabled={queue.running} onChange={() => setPicked(checked
                   ? selected.filter(other => other !== item).map(other => other.key)
                   : [...selected.map(other => other.key), item.key])} />}
@@ -294,7 +321,7 @@ function Review({ queue, expanded, busy }: { queue: Queue; expanded: boolean; bu
           </article>
         );
       })}
-      {!!available.length && !queue.running && (
+      {!onlyRecovery && !!available.length && !queue.running && (
         <div className="flex flex-wrap gap-3">
           <Button disabled={blocked || over || mismatch || !choice || !selected.length}
             onClick={() => {

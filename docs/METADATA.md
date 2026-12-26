@@ -13,7 +13,7 @@ Deeg keeps the release-group ID, title, artist credit and first release date. Be
 
 ## Saved-cover recovery
 
-The editable search field defaults to the suggested title and submits free text. For a saved cover’s title-only fallback or an unchanged suggested title, keep only complete title matches after normalizing punctuation, accents, case and spacing. Rank by title, artist overlap and year. Edited free text allows broader matches. The original catalog facts and strict automatic verification rules are unchanged.
+The editable search field defaults to the suggested title and submits free text. For a saved cover’s title-only fallback or an unchanged suggested title, show complete title matches first after normalizing punctuation, accents, case and spacing. Keep partial titles collapsed for explicit selection. Automatic fallback stores those candidates separately on the attempt. They cannot trigger automatic confirmation. Rank by title, artist overlap and year. Edited free text allows broader matches. The original catalog facts and strict automatic verification rules are unchanged.
 
 For saved covers, after every exact search succeeds with no results, try the first suggestion’s shorter artist and title if both occur in their respective recognized fields. Otherwise remove explicit guest credits (with, feat., featuring) when possible. Try the title alone last. Preserve joint credits joined by “and” or “&”. Stop on results or error. These calls share the existing scan deadline, throttle and account limit. Store broader candidates on the attempt and require confirmation even for a single result.
 

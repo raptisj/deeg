@@ -128,6 +128,7 @@ export function scanService(
     const found = new Map<string, Candidate>();
     const hint = row.hints[0];
     let broadened = false;
+    let alternatives: Candidate[] | undefined;
     try {
       for (const { artist, title } of row.hints) {
         const results = await bounded(deadline, () =>
@@ -145,9 +146,12 @@ export function scanService(
             metadata.search(owner, input, { requestId, deadline }),
           );
           const results = "q" in input ? titleMatches(input.q, candidates) : candidates;
+          if (results.length < candidates.length) {
+            alternatives = rankCoverMatches(hint, candidates.filter(item => !results.includes(item)));
+          }
           console.info(JSON.stringify({
             event: "cover_search", requestId, mode: "q" in input ? "title" : "lead",
-            matchCount: results.length,
+            matchCount: results.length, alternativeCount: alternatives?.length ?? 0,
           }));
           if (results.length) {
             for (const item of rankCoverMatches(hint, results)) found.set(item.musicbrainzId, item);
@@ -183,7 +187,7 @@ export function scanService(
       });
       return verify(next, deadline);
     }
-    const pending = await repo.move(row, "needs_confirmation", { matches, hints: row.hints });
+    const pending = await repo.move(row, "needs_confirmation", { matches, alternatives, hints: row.hints });
     track(owner, "Scan needs confirmation", {
       reason: matches.length ? "ambiguous" : "no_match",
     });
@@ -295,7 +299,7 @@ export function scanService(
       const query = choice.query;
       const matches = query
         ? await bounded(deadline, () => metadata.search(owner, { q: query }, { requestId, deadline }))
-        : row.matches;
+        : [...row.matches, ...(row.alternatives ?? [])];
       const selected = matches.find(
         (item) => item.musicbrainzId === choice.musicbrainzId,
       );
