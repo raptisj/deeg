@@ -948,7 +948,7 @@ test.describe("verified account", () => {
     expect(cached).toEqual(["/offline.html"]);
   });
 
-  test("catalogue search fits the visible viewport as the keyboard moves", async ({ page }) => {
+  async function checkCatalogueViewport(page: Page) {
     const results = Array.from({ length: 20 }, (_, i) => ({
       albumId: randomUUID(), musicbrainzId: randomUUID(), artist: "Test artist",
       title: "Album " + (i + 1), firstReleaseDate: null, libraryItemId: null, status: null,
@@ -1001,7 +1001,7 @@ test.describe("verified account", () => {
     await expect(field).toHaveValue("Album");
     await page.keyboard.press("Escape");
     await expect(trigger).toBeFocused();
-  });
+  }
 
   test("keyboard users can skip navigation and reach settings and sign-in", async ({
     page,
@@ -1033,6 +1033,16 @@ test.describe("verified account", () => {
     await expect(search).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(page.getByText("View history")).toBeFocused();
+    // Reuse this signed-in context without another request to the shared sign-in limiter.
+    await test.step("catalogue search fits the visible viewport as the keyboard moves", async () => {
+      const searchPage = await page.context().newPage();
+      try {
+        await searchPage.goto("/home");
+        await checkCatalogueViewport(searchPage);
+      } finally {
+        await searchPage.close();
+      }
+    });
     const buffer = await sharp({
       create: { width: 48, height: 48, channels: 3, background: "blue" },
     }).png().toBuffer();
