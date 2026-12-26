@@ -1,21 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { LoaderCircle } from "lucide-react";
+import { Camera, LoaderCircle } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api";
 import { useScanCompleted } from "@/components/dashboard-queries";
-import type { ScanChoice } from "@/lib/scans";
+import { unidentifiedCover, type ScanChoice } from "@/lib/scans";
 import { ShopPicker } from "../shops/picker";
 import { listCovers, updateCover, type SavedCover } from "./draft";
 import { Matches, useMatches } from "./matches";
 import { needsCheck, processCover, ready, sameChoice, type Operation } from "./process-cover";
 import { eligibility, useScanOptions } from "./scan-options";
+import { compress } from "./compress";
 import { requestMessage } from "./submission";
 
 const storageIssue = "Couldn’t read saved covers on this device.";
 
-export function useSavedCovers(owner: string) {
+type Limits = { edge: number; bytes: number };
+export function useSavedCovers(owner: string, limits: Limits | null) {
   const [items, setItems] = useState<SavedCover[]>([]);
   const [online, setOnline] = useState(true);
   const [returned, setReturned] = useState(false);
@@ -190,13 +192,13 @@ export function useSavedCovers(owner: string) {
     setReturned(false);
   }
 
-  return { items, online, returned, changed, pause, processing, running: !!processing, notice, setNotice, start, edit, dismiss,
+  return { items, limits, online, returned, changed, pause, processing, running: !!processing, notice, setNotice, start, edit, dismiss,
     remaining, billing, identified };
 }
 
 type Queue = ReturnType<typeof useSavedCovers>;
 
-function Thumbnail({ blob }: { blob: Blob }) {
+function Thumbnail({ blob, side = false }: { blob: Blob; side?: boolean }) {
   const attach = useCallback((image: HTMLImageElement | null) => {
     if (!image) return;
     const url = URL.createObjectURL(blob);
@@ -205,8 +207,55 @@ function Thumbnail({ blob }: { blob: Blob }) {
   }, [blob]);
   // Local object URLs never go through the image optimizer.
   // eslint-disable-next-line @next/next/no-img-element
-  return <img ref={attach} width={64} height={64} alt="Cover thumbnail"
-    className="size-16 rounded-lg bg-muted object-contain" />;
+  return <img ref={attach} width={64} height={64} alt={side ? "New photo preview" : "Cover thumbnail"}
+    className={side ? "size-32 rounded-lg bg-muted object-contain" : "size-16 rounded-lg bg-muted object-contain"} />;
+}
+
+function AnotherSide({ limits, disabled, submit }: {
+  limits: Limits;
+  disabled: boolean;
+  submit: (photo: Blob) => void;
+}) {
+  const picker = useRef<HTMLInputElement>(null);
+  const [preview, setPreview] = useState<Blob>();
+  const [preparing, setPreparing] = useState(false);
+  const [error, setError] = useState("");
+  async function prepare(file: File) {
+    setPreparing(true);
+    setError("");
+    try {
+      setPreview(await compress(file, limits.edge, limits.bytes));
+    } catch {
+      setError("Couldn’t open this photo. Try a JPEG, PNG or WebP.");
+    } finally {
+      setPreparing(false);
+    }
+  }
+  if (preview) return (
+    <div className="space-y-2">
+      <Thumbnail blob={preview} side />
+      <p className="text-sm">This uses another scan and may incur charges. It keeps the original shop and scan time.</p>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" disabled={disabled} onClick={() => submit(preview)}>Scan this photo</Button>
+        <Button type="button" variant="link" onClick={() => setPreview(undefined)}>Cancel</Button>
+      </div>
+    </div>
+  );
+  return (
+    <div className="space-y-2">
+      <input hidden ref={picker} type="file" accept="image/*" aria-label="Another side of this record"
+        onChange={event => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = "";
+          if (file) void prepare(file);
+        }} />
+      <Button type="button" className="inline-flex items-center gap-2" disabled={disabled || preparing}
+        onClick={() => picker.current?.click()}>
+        <Camera size={19} aria-hidden />{preparing ? "Preparing photo…" : "Scan another side"}
+      </Button>
+      {error && <p role="alert">{error}</p>}
+    </div>
+  );
 }
 
 function Resolve({ item, queue, blocked, choice, capacity }: {
@@ -231,15 +280,26 @@ function Resolve({ item, queue, blocked, choice, capacity }: {
     </Button>
   );
   if (!scan) return null;
+  const unresolved = unidentifiedCover(scan);
   const missingPhoto = scan.retry === "image" && !item.blob;
-  const mismatch = scan.retry === "image" && !missingPhoto && !sameChoice(choice, item.choice);
+  const mismatch = scan.retry === "image" && !sameChoice(choice, item.choice);
   return (
     <div className="space-y-3">
-      {!matches.query && scan.error && <p>{scan.error.message}</p>}
-      {missingPhoto && !matches.query && <p>The original photo is unavailable. Search below or take a new photo.</p>}
+      {!matches.query && scan.error && (
+        <p>{scan.error.code === "AI_INVALID_RESPONSE" ? "We couldn’t read the scan result. Try again."
+          : scan.error.code === "AI_TIMEOUT" ? "The scan timed out. Try again."
+          : scan.error.code === "AI_UNAVAILABLE" ? "Scanning is temporarily unavailable. Try again later."
+          : scan.error.message}</p>
+      )}
+      {!unresolved && missingPhoto && !matches.query && <p>The original photo is unavailable. Search below or take a new photo.</p>}
       {mismatch && <p>Restore the original provider and billing mode to retry.</p>}
       {matches.searchResults.isError && <p role="alert">{requestMessage(matches.searchResults.error)} Your saved cover is still here.</p>}
-      <Matches saved earlierSuggestion={item.earlierSuggestion ?? (scan.status === "failed" && scan.retry === "image")}
+      <Matches saved
+        anotherSide={unresolved && queue.limits && !mismatch && capacity > 0
+          ? <AnotherSide limits={queue.limits} disabled={blocked}
+              submit={side => queue.start([item], choice, { action: "retry", side })} />
+          : null}
+        earlierSuggestion={item.earlierSuggestion ?? (scan.status === "failed" && scan.retry === "image")}
         matches={matches} scan={scan} busy={blocked || matches.searchResults.isFetching}
         pendingId={queue.processing?.key === item.key ? queue.processing.pendingId : undefined}
         hostedLimit={scan.retry === "image" && (missingPhoto || !capacity || mismatch)}
@@ -315,9 +375,15 @@ function Review({ queue, expanded, busy }: { queue: Queue; expanded: boolean; bu
                 <p>{new Date(item.capturedAt).toLocaleString()}</p>
                 <p>Expires {new Date(item.expires).toLocaleString()}</p>
               </div>
-              <Button variant="link" size="sm" disabled={queue.running} onClick={() => queue.edit(item, null)}>Remove</Button>
+              {!unidentifiedCover(item.scan) && (
+                <Button variant="link" size="sm" disabled={queue.running} onClick={() => queue.edit(item, null)}>Remove</Button>
+              )}
             </div>
             <Resolve key={item.version} item={item} queue={queue} choice={choice} capacity={capacity} blocked={blocked} />
+            {unidentifiedCover(item.scan) && (
+              <Button variant="link" size="auto" className="py-2 text-sm text-muted-foreground"
+                disabled={queue.running} onClick={() => queue.edit(item, null)}>Remove cover</Button>
+            )}
           </article>
         );
       })}

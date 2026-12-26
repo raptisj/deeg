@@ -43,6 +43,11 @@ export const scanView = z.object({
   error: problem.nullable(),
 });
 export type ScanView = z.infer<typeof scanView>;
+export function unidentifiedCover(scan?: ScanView) {
+  return scan?.status === "needs_confirmation" && scan.retry === "image" &&
+    !scan.candidates.length && scan.coverIssue !== "not_a_cover";
+}
+
 export const choices = z.object({
   candidates: z.array(candidate),
   candidateArtwork: candidateArtworkMap.optional(),

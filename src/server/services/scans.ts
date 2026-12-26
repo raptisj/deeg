@@ -276,7 +276,15 @@ export function scanService(
         billing: choice?.expectedBillingMode ?? "unknown",
         shop: row.hasShop,
       });
-      return { created, row: await identify(row, image, deadline) };
+      const result = await identify(row, image, deadline);
+      if (requireDefault) {
+        // Count initial saved-cover outcomes once, excluding replays and retries.
+        console.info(JSON.stringify({
+          event: "saved_cover_result",
+          outcome: canRetrySavedImage(result) ? "unidentified" : result.status,
+        }));
+      }
+      return { created, row: result };
     },
     async readByKey(key: string) {
       return recover(await repo.readByKey(key));

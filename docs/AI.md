@@ -3,7 +3,7 @@
 ## Recognition
 
 - OpenAI or Gemini suggests an artist and album from the cover. Verify the match with MusicBrainz before saving. Both providers distinguish unrelated images, unclear photos and unrecognized covers. Only a plausible match can include candidates. Unrelated images require a new photo before the user can save a scan.
-- The `identify_v3` prompt asks both providers for a shorter artist/title pair on the first candidate when guest credits or edition text can be removed. Otherwise the hint is null. It uses the same recognition request. The server validates the hint and keeps it separate from verified facts. Earlier scans without hints remain readable.
+- The `identify_v4` prompt accepts text-only back covers and limits confidence when only tracks identify an album. It asks both providers for a shorter artist/title pair on the first candidate when guest credits or edition text can be removed. Otherwise the hint is null. It uses the same recognition request. The server validates the hint and keeps it separate from verified facts. Earlier scans without hints remain readable.
 - Home uses the account default for new scans. Retries keep the original provider. Album insights use the account default.
 
 ## Insights

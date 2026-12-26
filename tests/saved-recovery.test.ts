@@ -61,3 +61,35 @@ test("lost initial responses recover by key without replaying the upload or repo
   expect(updateCover).toHaveBeenCalledExactlyOnceWith(interrupted, null);
   expect(writeScan).not.toHaveBeenCalled();
 });
+
+test("another side uses the existing revision without replacing the stored cover or extending expiry", async () => {
+  const side = new Blob(["back"], { type: "image/jpeg" });
+  const claimed = { ...item, interrupted: true };
+  vi.mocked(updateCover).mockResolvedValueOnce(claimed);
+  vi.mocked(eligibility).mockReturnValue({ choice, capacity: 1 });
+  vi.mocked(writeScan).mockResolvedValueOnce({ ...scan, candidates: [], revision: randomUUID() });
+  await processCover(item, { action: "retry", side }, choice, new AbortController().signal, () => false);
+  expect(writeScan).toHaveBeenCalledTimes(1);
+  const [, owner, sent, previous] = vi.mocked(writeScan).mock.calls[0];
+  expect(owner).toBe(item.owner);
+  expect(sent?.blob).toBe(side);
+  expect(previous?.revision).toBe(item.scan?.revision);
+  for (const [, patch] of vi.mocked(updateCover).mock.calls) {
+    expect(patch?.blob).toBeUndefined();
+    expect(patch?.expires).toBeUndefined();
+    expect(patch?.capturedAt).toBeUndefined();
+  }
+});
+
+test("another side respects the original billing choice, remaining scans and expiry", async () => {
+  const side = new Blob(["back"], { type: "image/jpeg" });
+  const submit = (cover: SavedCover) =>
+    processCover(cover, { action: "retry", side }, choice, new AbortController().signal, () => false);
+  vi.mocked(eligibility).mockReturnValueOnce({ choice: { ...choice, expectedBillingMode: "hosted" }, capacity: 1 })
+    .mockReturnValueOnce({ choice, capacity: 0 });
+  await expect(submit(item)).rejects.toMatchObject({ code: "CHANGED" });
+  await expect(submit(item)).rejects.toMatchObject({ code: "LIMIT" });
+  await expect(submit({ ...item, expires: Date.now() - 1 })).rejects.toMatchObject({ code: "INVALID_IMAGE" });
+  expect(updateCover).not.toHaveBeenCalled();
+  expect(writeScan).not.toHaveBeenCalled();
+});

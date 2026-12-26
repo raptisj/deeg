@@ -611,6 +611,27 @@ export function scanScenarios(db: NodePgDatabase) {
     expect(execute).toHaveBeenCalledTimes(1);
   });
 
+  test("initial saved outcomes count an unidentified cover once across replay and retry", async () => {
+    const { owner, execute, metadata, search } = await setup();
+    const saved = scanService(db, owner, { execute }, metadata, undefined, randomUUID(), true);
+    const key = randomUUID();
+    const choice = { provider: "gemini", expectedBillingMode: "hosted" } as const;
+    const log = vi.spyOn(console, "info").mockImplementation(() => {});
+    try {
+      search.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+      const { row } = await saved.start(key, image(), deadline(), choice);
+      await saved.start(key, image(), deadline(), choice);
+      const done = await saved.retry(row.id, row.revision, deadline(), image());
+      expect(done.status).toBe("completed");
+      expect(done.id).toBe(row.id);
+      const events = log.mock.calls.map(([line]) => JSON.parse(line))
+        .filter(event => event.event === "saved_cover_result");
+      expect(events).toEqual([{ event: "saved_cover_result", outcome: "unidentified" }]);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   test("saved no-match results retain an unverified suggestion and retry the same revision once", async () => {
     const { owner, execute, metadata, search } = await setup();
     const saved = scanService(db, owner, { execute }, metadata, undefined, randomUUID(), true);

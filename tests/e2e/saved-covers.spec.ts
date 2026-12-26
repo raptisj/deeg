@@ -116,11 +116,23 @@ test("saved covers stay local across reconnect and reload, separate from immedia
   await expect(review).toContainText("Record · Example");
   await expect(review.getByAltText("Cover thumbnail")).toBeVisible();
   const field = review.getByLabel("Search by artist or album");
-  const search = review.getByRole("button", { name: /search/i });
-  await expect(search).toHaveCount(1);
-  await expect(search).toHaveAccessibleName("Search");
+  await expect(review.getByText("We couldn’t identify this record")).toBeVisible();
+  await expect(review.getByText(/Try a clearer photo/)).toBeVisible();
+  await expect(field).toBeHidden();
+  await expect(button("Remove cover")).toBeVisible();
+  await expect(review.getByRole("button", { name: /Retry original photo/ })).toHaveCount(0);
+  const otherSide = review.getByLabel("Another side of this record");
+  const chooser = page.waitForEvent("filechooser");
+  await button("Scan another side").click();
+  await (await chooser).setFiles(file);
+  await expect(review.getByAltText("New photo preview")).toBeVisible();
+  await expect(review.getByText(/may incur charges/)).toBeVisible();
+  await button("Cancel").click();
+  await expect(review.getByAltText("New photo preview")).toHaveCount(0);
+  expect(retries).toBe(0);
+  await button("Search manually").click();
+  const search = button("Search");
   await expect(field).toHaveValue("Record");
-  await expect(review).toContainText("No match found. Try a different title or artist.");
   await expect(field).toHaveCSS("border-top-width", "1px");
   let searches = 0;
   await page.route("**/api/albums/search?*", route => {
@@ -142,14 +154,18 @@ test("saved covers stay local across reconnect and reload, separate from immedia
   await expect(review.getByRole("alert")).toContainText("Metadata request timed out.");
   await field.press("Enter");
   await expect(review).toContainText("No exact title match.");
+  await expect(search).toBeDisabled();
+  await field.fill("Other");
+  await expect(search).toBeEnabled();
   await expect(review.getByText("Another Record")).toBeHidden();
   await review.getByRole("button", { name: /Show less likely matches/ }).click();
   await expect(review.getByText("Another Record")).toBeVisible();
   await expect(summary).toBeVisible();
   expect(searches).toBe(3);
   expect(retries).toBe(0);
-  await review.getByRole("button", { name: /Retry recognition/ }).click();
-  await expect(review.getByRole("button", { name: /Retry recognition/ })).toBeEnabled();
+  await otherSide.setInputFiles(file);
+  await button("Scan this photo").click();
+  await expect(review.getByRole("button", { name: /Retry original photo/ })).toBeEnabled();
   await expect.poll(() => retries).toBe(1);
   await expect(review.getByText("From an earlier scan")).toBeVisible();
   expect(keys).toHaveLength(4);
@@ -177,9 +193,10 @@ test("saved covers stay local across reconnect and reload, separate from immedia
   });
   await page.reload();
   await button("Review").click();
-  await expect(review.getByText(/original photo is unavailable/)).toBeVisible();
+  await expect(button("Scan another side")).toBeVisible();
+  await button("Search manually").click();
   await expect(review.getByAltText("Cover thumbnail")).toBeVisible();
-  await expect(review.getByRole("button", { name: /Retry recognition|Check scan status|Scan all|Clear selection/ })).toHaveCount(0);
+  await expect(review.getByRole("button", { name: /Retry original photo|Check scan status|Scan all|Clear selection/ })).toHaveCount(0);
   await expect(field).toBeEnabled();
   expect(checks).toBe(1);
   expect(retries).toBe(1);
@@ -399,11 +416,18 @@ test("saved scans recheck billing before upload and reuse server metadata after 
   await expect(page.getByAltText("Cover thumbnail")).toBeVisible();
   await page.getByRole("button", { name: "Retry MusicBrainz" }).click();
   const review = page.getByRole("region", { name: "Saved covers" });
-  await expect(review.getByText("No exact title match.")).toBeVisible();
+  await expect(review.getByText("We couldn’t identify this record")).toBeVisible();
   await expect(review.getByRole("button", { name: /Show less likely matches/ })).toBeVisible();
   await expect(review.getByText("Madar", { exact: true })).toBeHidden();
   expect(retries).toBe(1);
-  await review.getByRole("button", { name: /Retry recognition/ }).click();
+  await review.getByLabel("Another side of this record").setInputFiles({
+    name: "back.png", mimeType: "image/png", buffer: await sharp({
+      create: { width: 96, height: 48, channels: 3, background: "red" },
+    }).png().toBuffer(),
+  });
+  await expect(review.getByAltText("New photo preview")).toBeVisible();
+  expect(retries).toBe(1);
+  await review.getByRole("button", { name: "Scan this photo" }).click();
   await expect(review.getByText("Is this your record?")).toBeVisible();
   await expect(review.getByRole("button", { name: /Confirm album/ })).toBeVisible();
   await expect(review.getByAltText("Cover thumbnail")).toBeVisible();
@@ -717,7 +741,7 @@ test("session loss, throttling and failed personal keys pause without switching 
   await expect(page.getByText("Please wait a minute.")).toBeVisible();
   expect(keys).toHaveLength(1);
   await button("Resume").click();
-  await expect(page.getByRole("button", { name: /Retry recognition/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Retry original photo/ })).toBeVisible();
   await expect(page.getByText("1 cover left in this batch.")).toBeVisible();
   await expect(page.getByAltText("Cover thumbnail")).toHaveCount(2);
   expect(keys).toEqual([keys[0], keys[0]]);

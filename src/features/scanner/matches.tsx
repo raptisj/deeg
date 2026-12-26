@@ -1,9 +1,9 @@
 import { ChevronRight, LoaderCircle } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { rankCoverMatches, titleMatches } from "@/lib/cover-search";
 import { request } from "@/lib/api";
-import { choices, type ScanView } from "@/lib/scans";
+import { choices, unidentifiedCover, type ScanView } from "@/lib/scans";
 import type { Candidate } from "@/lib/metadata";
 import { Button, LoadingButton } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,8 +39,9 @@ export function useMatches(title?: string) {
   return { query, setQuery, searchResults, displayed };
 }
 
-export function Matches({ scan, matches, busy, pendingId, hostedLimit, submit, clearNotice, saved = false, earlierSuggestion }: {
+export function Matches({ scan, matches, busy, pendingId, hostedLimit, submit, clearNotice, saved = false, earlierSuggestion, anotherSide }: {
   saved?: boolean;
+  anotherSide?: ReactNode;
   earlierSuggestion?: boolean;
   scan: ScanView;
   matches: ReturnType<typeof useMatches>;
@@ -51,10 +52,14 @@ export function Matches({ scan, matches, busy, pendingId, hostedLimit, submit, c
   clearNotice: () => void;
 }) {
   const { query, setQuery, searchResults } = matches;
+  const unresolved = saved && unidentifiedCover(scan);
+  const [edited, setEdited] = useState(false);
+  const unchanged = unresolved && searchResults.isSuccess && !edited;
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const term = String(new FormData(event.currentTarget).get("q")).trim();
-    if (!term) return;
+    if (!term || (unresolved && query === term && searchResults.isSuccess)) return;
+    setEdited(false);
     clearNotice();
     if (term === query) void searchResults.refetch();
     else setQuery(term);
@@ -109,13 +114,14 @@ export function Matches({ scan, matches, busy, pendingId, hostedLimit, submit, c
         name="q"
         defaultValue={query || title || ""}
         enterKeyHint="search"
+        onChange={event => setEdited(event.currentTarget.value.trim() !== query)}
         required
         maxLength={200}
         aria-label="Search by artist or album"
         placeholder="Artist or album"
         className="min-w-0 flex-1 rounded-xl border border-muted-foreground bg-card p-3"
       />
-      <LoadingButton type="submit" loading={searchResults.isFetching} className="shrink-0 px-4">Search</LoadingButton>
+      <LoadingButton type="submit" disabled={unchanged} loading={searchResults.isFetching} className="shrink-0 px-4">Search</LoadingButton>
     </form>
   );
   return (
@@ -123,18 +129,31 @@ export function Matches({ scan, matches, busy, pendingId, hostedLimit, submit, c
       {scan.retry === "metadata" && !query && (
         <Button className="block" type="button" onClick={() => submit("retry")}>Retry MusicBrainz</Button>
       )}
+      {unresolved && !results.length && <h3 className="font-semibold">We couldn’t identify this record</h3>}
       {scan.suggestion && !results.length && (
         <p className="wrap-anywhere">
           <span className="block text-sm text-muted-foreground">
-            {earlierSuggestion ? "From an earlier scan" : "From the cover"}
+            {earlierSuggestion ? "From an earlier scan" : unresolved ? "Suggested title and artist" : "From the cover"}
           </span>
           <strong>{scan.suggestion.title}</strong> · {scan.suggestion.artist}
         </p>
       )}
-      {saved && !query && !scan.error && !results.length && (
-        <p>{alternatives.length ? "No exact title match." : "No match found. Try a different title or artist."}</p>
+      {unresolved && !results.length && (
+        <>
+          <p className="text-sm text-muted-foreground">
+            {anotherSide
+              ? "Try a clearer photo or the back cover. Look for the artist, album title or tracklist."
+              : "Check the artist or title on the back cover and try a manual search."}
+          </p>
+          {anotherSide}
+        </>
       )}
-      {!collapseSearch && searchForm}
+      {unresolved && !query && !results.length && anotherSide ? (
+        <Collapsible className="space-y-2">
+          <CollapsibleTrigger>Search manually</CollapsibleTrigger>
+          <CollapsibleContent>{searchForm}</CollapsibleContent>
+        </Collapsible>
+      ) : !collapseSearch && searchForm}
       {query && (scan.candidates.length > 0 || (!saved && !title) || scan.retry === "metadata") && (
         <Button variant="link" size="auto" onClick={() => setQuery("")}>
           {issue ? "Back to scan" : "Back to scan matches"}
@@ -171,9 +190,9 @@ export function Matches({ scan, matches, busy, pendingId, hostedLimit, submit, c
           </CollapsibleContent>
         </Collapsible>
       )}
-      {scan.retry === "image" && !hostedLimit && !results.length && (
+      {!unresolved && scan.retry === "image" && !hostedLimit && !results.length && (
         <Button type="button" variant="link" size="sm" onClick={() => submit("retry")}>
-          Retry recognition (may incur charges)
+          {saved ? "Retry original photo" : "Retry recognition"} (may incur charges)
         </Button>
       )}
     </fieldset>

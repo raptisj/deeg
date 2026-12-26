@@ -59,7 +59,7 @@ function ScanHint({ feedback }: { feedback: ScanFeedback }) {
 }
 
 export function Scanner({ owner, sleeve, children, limits }: Props) {
-  const queue = useSavedCovers(owner);
+  const queue = useSavedCovers(owner, limits);
   const [submitted, setSubmitted] = useState(false);
   const { beginCover } = useActiveShop();
   const [coverShop, setCoverShop] = useState<Photo["shop"]>(null);

@@ -1,5 +1,5 @@
 import { ApiError, jsonBody, request } from "@/lib/api";
-import { scanView, type ScanChoice, type ScanView } from "@/lib/scans";
+import { scanView, unidentifiedCover, type ScanChoice, type ScanView } from "@/lib/scans";
 import { compress } from "./compress";
 import { updateCover, type SavedCover } from "./draft";
 import { eligibility, loadOptions } from "./scan-options";
@@ -9,6 +9,7 @@ export type Operation = {
   action: Write["action"] | "check";
   selected?: Write["selected"];
   query?: string;
+  side?: Blob;
 };
 
 export function sameChoice(a?: ScanChoice, b?: ScanChoice) {
@@ -59,9 +60,13 @@ export async function processCover(
     }
   }
   const upload = !scan || (operation.action === "retry" && scan.retry === "image");
+  const side = operation.side;
+  if (side && (operation.action !== "retry" || !unidentifiedCover(scan) ||
+      side.type !== "image/jpeg" || !side.size))
+    throw new ApiError("INVALID_IMAGE", "Choose another photo.");
   const confirmed = item.choice ?? choice;
   if (upload) {
-    if (!item.blob || item.expires <= Date.now())
+    if ((!side && !item.blob) || item.expires <= Date.now())
       throw new ApiError("INVALID_IMAGE", "The original photo is unavailable. Search by artist or album.");
     const current = eligibility(await loadOptions(signal, owner));
     if (!confirmed || !sameChoice(confirmed, current.choice) || !sameChoice(confirmed, choice))
@@ -78,8 +83,10 @@ export async function processCover(
   }
   let result: ScanView;
   try {
+    // Send the other side once. Keep the saved front, capture time and expiry intact.
+    const photo = side ? { ...claimed, blob: side } : claimed;
     result = await writeScan({ action: operation.action, choice: confirmed,
-      selected: operation.selected, signal }, owner, claimed, scan, operation.query);
+      selected: operation.selected, signal }, owner, photo, scan, operation.query);
   } catch (error) {
     if (scan && error instanceof ApiError && error.code === "INVALID_IMAGE") {
       await updateCover(claimed, { interrupted: item.interrupted, choice: item.choice });

@@ -67,7 +67,7 @@ for (const name of provider.options) {
     const adapter = client();
     expect(await adapter.validateCredentials()).toBe(true);
     expect(await adapter.identifyAlbum(image)).toMatchObject({
-      data: { coverIssue: "unrecognized", candidates: [] }, provider: name, model: "fixture", promptVersion: "identify_v3",
+      data: { coverIssue: "unrecognized", candidates: [] }, provider: name, model: "fixture", promptVersion: "identify_v4",
       usage: { inputTokens: 7, outputTokens: 2 },
     });
     expect((await adapter.enrichAlbum(album, lists)).data).toEqual(insights);
@@ -81,6 +81,7 @@ for (const name of provider.options) {
     }
     const body = JSON.parse(fetch.mock.calls[1][1].body);
     expect(JSON.stringify(body).includes("AAEC")).toBe(true);
+    expect(JSON.stringify(body)).toContain("text-only back covers");
     if (isOpenAI) expect(body).toMatchObject({ store: false, text: { format: { strict: true } } });
     else expect(body.generationConfig.responseMimeType).toBe("application/json");
   });
