@@ -47,7 +47,13 @@ async function json(response: Response): Promise<unknown> {
 }
 
 const temporary = new Set([429, 502, 503, 504]);
-export type ScanTrace = { requestId: string; deadline: number };
+export type SearchMetrics = {
+  cache: "miss" | "hit" | "shared";
+  queueMs: number;
+  providerMs: number;
+  retries: number;
+};
+export type ScanTrace = { requestId: string; deadline: number; metrics?: SearchMetrics };
 type CreditTrace = {
   requestId: string;
   stage: "browse" | "release";
@@ -75,8 +81,9 @@ export function musicBrainz(userAgent: string | undefined, throttle = sharedThro
     if (!musicBrainzAgent.safeParse(userAgent).success) throw new MetadataError("UNAVAILABLE");
     url.searchParams.set("fmt", "json");
     const trace = budget && "stage" in budget ? budget : undefined;
-    const scan = trace ? undefined : budget;
-    const attempts = budget ? 3 : 2;
+    const scan = budget && !("stage" in budget) ? budget : undefined;
+    const metrics = scan?.metrics;
+    const attempts = budget && !metrics ? 3 : 2;
     for (let attempt = 1; attempt <= attempts; attempt++) {
       let status: number | undefined;
       let networkFailure = false;
@@ -84,10 +91,14 @@ export function musicBrainz(userAgent: string | undefined, throttle = sharedThro
         trace.attempt = attempt;
         trace.httpStatus = undefined;
       }
+      const queued = Date.now();
       try {
         return await throttle.run(async () => {
+          const started = Date.now();
+          if (metrics) metrics.queueMs += started - queued;
           const remaining = budget ? Math.min(5000, budget.deadline - Date.now()) : 5000;
           if (remaining <= 0) throw new MetadataError("TIMEOUT");
+          if (metrics) metrics.retries = attempt - 1;
           const signal = AbortSignal.timeout(remaining);
           try {
             const response = await fetch(url, {
@@ -104,8 +115,10 @@ export function musicBrainz(userAgent: string | undefined, throttle = sharedThro
             if (error instanceof MetadataError) throw error;
             networkFailure = status === undefined || (status >= 200 && status < 300);
             throw new MetadataError(signal.aborted ? "TIMEOUT" : "UNAVAILABLE");
+          } finally {
+            if (metrics) metrics.providerMs += Date.now() - started;
           }
-        }, !!trace);
+        }, !!trace, budget?.deadline);
       } catch (error) {
         const transient = error instanceof MetadataError && (
           (budget && error.code === "TIMEOUT") ||
@@ -118,7 +131,7 @@ export function musicBrainz(userAgent: string | undefined, throttle = sharedThro
         const retry = transient && attempt < attempts &&
           (!budget || Date.now() + delay < budget.deadline) && (!scan || delay <= 5000);
         if (scan) console.info(JSON.stringify({
-          event: "musicbrainz_scan", requestId: scan.requestId,
+          event: metrics ? "musicbrainz_manual" : "musicbrainz_scan", requestId: scan.requestId,
           stage: url.searchParams.has("query") ? "search" : "lookup",
           attempt, httpStatus: status, outcome: retry ? "retry" : "failed",
           errorCode: error instanceof MetadataError ? error.code : "UNKNOWN",

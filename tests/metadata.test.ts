@@ -223,3 +223,40 @@ test("incomplete genre data is ignored independently of verified identity", asyn
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ...raw, genres: [] })));
   expect((await client().lookup(id)).genres).toEqual([]);
 });
+
+test("manual searches retry a network failure once and honor the shared cooldown", async () => {
+  vi.useFakeTimers();
+  const fetch = vi.fn().mockRejectedValueOnce(new Error("private diagnostic"))
+    .mockResolvedValueOnce(new Response(null, { status: 503, headers: { "Retry-After": "4" } }));
+  vi.stubGlobal("fetch", fetch);
+  const api = client();
+  const metrics = { cache: "miss" as const, queueMs: 0, providerMs: 0, retries: 0 };
+  const trace = { requestId: crypto.randomUUID(), deadline: Date.now() + 12000, metrics };
+  const log = vi.spyOn(console, "info").mockImplementation(() => {});
+  try {
+    const pending = expect(api.search({ q: "private title" }, trace)).rejects.toMatchObject({ code: "UNAVAILABLE" });
+    await vi.advanceTimersByTimeAsync(1500);
+    await pending;
+    expect(metrics.retries).toBe(1);
+    await expect(api.search({ q: "private other" }, { ...trace, deadline: Date.now() + 1000 }))
+      .rejects.toMatchObject({ code: "TIMEOUT" });
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(log.mock.calls)).not.toContain("private");
+  } finally {
+    log.mockRestore();
+  }
+});
+
+test("expired queued searches do not start or consume the next request slot", async () => {
+  vi.useFakeTimers();
+  const throttle = new MusicBrainzThrottle();
+  const first = Promise.withResolvers<void>();
+  const pending = throttle.run(() => first.promise);
+  const expired = vi.fn();
+  const next = expect(throttle.run(expired, false, Date.now() + 1000)).rejects.toMatchObject({ code: "TIMEOUT" });
+  await vi.advanceTimersByTimeAsync(1500);
+  first.resolve();
+  await Promise.all([pending, next]);
+  expect(expired).not.toHaveBeenCalled();
+  await expect(throttle.run(async () => 1)).resolves.toBe(1);
+});

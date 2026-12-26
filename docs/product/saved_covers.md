@@ -11,11 +11,13 @@
 
 ## What happens to each cover?
 
+When exact searches return no candidates, Deeg tries a shorter artist credit where possible and then the title alone. It stops at the first results or error. These searches reuse the recognition result. You confirm any broader match before it enters History.
+
 | Outcome | What the listener can do |
 | --- | --- |
 | Verified | Find it in History. The batch leaves album pages closed, avoiding automatic insight requests. |
 | Uncertain | Return to Review, choose a candidate or search manually. The selected album stays highlighted during verification. A confirmation appears when the album is saved to History. |
-| No matches | Check the suggested artist and title when available, edit the search field or choose **Retry recognition** to submit the photo again. This may incur charges. |
+| No matches | Choose **Search by title** when a suggestion is available or edit the text. **Retry search** repeats a failed search without using recognition allowance. Earlier results stay selectable if a new search fails. **Retry recognition** submits the photo again and may incur charges. |
 | MusicBrainz unavailable after recognition | Retry metadata using the saved result without a second recognition call. |
 | Interrupted submission | Check the scan status or resume the original attempt. Recovery reuses its identity to avoid duplicate charges. |
 | Branch unavailable before submission | Change that cover’s branch or use no shop. |

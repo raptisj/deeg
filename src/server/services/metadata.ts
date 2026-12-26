@@ -53,17 +53,25 @@ export function metadataService(repo: Repository, provider: Pick<ReturnType<type
         : JSON.stringify(query);
       const lifetime = (results: Candidate[]) => results.length ? ttlMs : Math.min(ttlMs, emptySearchTtlMs);
 
+      const metrics = scan?.metrics;
+      if (metrics && pendingSearches.has(key)) metrics.cache = "shared";
       return singleFlight(pendingSearches, key, async () => {
         if (ttlMs <= 0) return provider.search(query, scan);
         if (structured) {
           const row = await repo.findSearch(key);
           if (row) {
             const results = candidates.safeParse(row.results).data;
-            if (results && row.fetchedAt.getTime() + lifetime(results) > Date.now()) return results;
+            if (results && row.fetchedAt.getTime() + lifetime(results) > Date.now()) {
+              if (metrics) metrics.cache = "hit";
+              return results;
+            }
           }
         } else {
           const cached = manualSearches.get(key);
-          if (cached && cached.expires > now) return cached.results;
+          if (cached && cached.expires > now) {
+            if (metrics) metrics.cache = "hit";
+            return cached.results;
+          }
         }
 
         const results = await provider.search(query, scan);

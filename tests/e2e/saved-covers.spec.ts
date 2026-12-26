@@ -115,7 +115,26 @@ test("saved covers stay local across reconnect and reload, separate from immedia
   const field = review.getByLabel("Search by artist or album");
   await expect(field).toHaveValue("Example Record");
   await expect(field).toHaveCSS("border-top-width", "1px");
-  await field.fill("Record");
+  let searches = 0;
+  await page.route("**/api/albums/search?*", route => {
+    expect(new URL(route.request().url()).searchParams.get("q")).toBe("Record");
+    expect(route.request().headers()["x-cover-search"]).toBe("title");
+    searches++;
+    if (searches === 1) return route.fulfill({ status: 504, contentType: "text/html", body: "Gateway" });
+    if (searches === 2) return route.fulfill({ status: 504, json: {
+      error: { code: "TIMEOUT", message: "Metadata request timed out.", retryable: true },
+    } });
+    return route.fulfill({ json: { candidates: [] } });
+  });
+  await button("Search by title").click();
+  await expect(field).toHaveValue("Record");
+  await expect(review.getByRole("alert")).toContainText("The request timed out.");
+  await button("Retry search").click();
+  await expect(review.getByRole("alert")).toContainText("Metadata request timed out.");
+  await button("Retry search").click();
+  await expect(review).toContainText("No matches.");
+  await expect(summary).toBeVisible();
+  expect(searches).toBe(3);
   expect(retries).toBe(0);
   await review.getByRole("button", { name: /Retry recognition/ }).click();
   await expect(review.getByRole("button", { name: /Retry recognition/ })).toBeEnabled();
@@ -289,6 +308,9 @@ test("saved scans recheck billing before upload and reuse server metadata after 
   const search = Promise.withResolvers<void>();
   const confirm = Promise.withResolvers<void>();
   await page.route("**/api/albums/search?*", async route => {
+    if (new URL(route.request().url()).searchParams.get("q") === "Another search") {
+      return route.fulfill({ status: 504, body: "Timeout" });
+    }
     await search.promise;
     return route.fulfill({ json: { candidates: [album, { ...album, musicbrainzId: randomUUID(), artist: "Other" }] } });
   });
@@ -330,6 +352,9 @@ test("saved scans recheck billing before upload and reuse server metadata after 
   const match = page.getByRole("button", { name: /Madar.*Jan Garbarek/ });
   const other = page.getByRole("button", { name: /Madar.*Other/ });
   await expect(match).toHaveCSS("border-top-width", "1px");
+  await page.getByLabel("Search by artist or album").fill("Another search");
+  await searchButton.click();
+  await expect(page.getByText("Showing earlier matches.")).toBeVisible();
   const background = await match.evaluate(el => getComputedStyle(el).backgroundColor);
   await match.click();
   await expect(match).toContainText("Verifying…");

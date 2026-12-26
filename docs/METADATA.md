@@ -11,6 +11,12 @@ Deeg keeps the release-group ID, title, artist credit and first release date. Be
 - Prefer the lookup date over the search date. Preserve partial dates and leave unknown dates empty.
 - Generate listening searches from verified artist and title text. A search link makes no claim that the album is available.
 
+## Saved-cover recovery
+
+**Search by title** submits the suggested title as free text. Rank those results by normalized title, artist overlap and year. The original catalog facts and strict automatic verification rules are unchanged.
+
+For saved covers, after every exact search succeeds with no results, try the top suggestion without an explicit guest credit (with, feat., featuring), then title text alone. Preserve joint credits joined by “and” or “&”. Stop on results or error. These calls share the existing scan deadline, throttle and account limit. Store broader candidates on the attempt and require confirmation even for a single result.
+
 ## Shared searches
 
 Structured artist and title searches reuse the ordered MusicBrainz candidates across accounts and restarts. The key hashes the pair after Unicode NFC normalization, lowercasing and whitespace normalization. Year and confidence still participate in scan matching. Manual free-text queries stay in memory only.
@@ -21,7 +27,7 @@ Search results and verified albums age independently under the [configured fresh
 
 - Local catalogue reads and verification requests share a separate limit of 60 requests per account per rolling minute. Verification also counts against the MusicBrainz search limit.
 - Each account gets ten MusicBrainz searches per rolling minute, including cache hits. Identical concurrent searches or verifications share one request.
-- During scans, automatic searches and verification lookups retry network errors, timeouts and HTTP 429, 502, 503 or 504 up to twice. Wait 1.5 then 3 seconds outside the shared queue, within the scan deadline. Manual text searches retain one retry for those HTTP statuses.
+- During scans, automatic searches and verification lookups retry network errors, timeouts and HTTP 429, 502, 503 or 504 up to twice. Wait 1.5 then 3 seconds outside the shared queue, within the scan deadline. The album search GET allows one transient retry, including network failures and timeouts. Its 12-second response budget includes authentication and queueing. Optional artwork gets up to 500 ms when enough time remains. Manual scan confirmation rechecks the submitted query within the scan budget.
 - `Retry-After` delays the entire queue. Delays over five seconds return a temporary failure while the cooldown continues. Retrying metadata reuses the saved suggestions or selected match without calling the AI provider.
 - A failed refresh preserves the stored album but cannot verify a new scan against stale data.
 

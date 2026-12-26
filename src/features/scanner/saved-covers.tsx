@@ -212,8 +212,8 @@ function Thumbnail({ blob }: { blob: Blob }) {
 function Resolve({ item, queue, blocked, choice, capacity }: {
   item: SavedCover; queue: Queue; blocked: boolean; choice?: ScanChoice; capacity: number;
 }) {
-  const matches = useMatches();
   const scan = item.scan;
+  const matches = useMatches(scan?.suggestion?.title.trim());
   if (item.problem === "INVALID_SHOP") return (
     <div>
       <p>This shop is unavailable.</p>
@@ -239,17 +239,17 @@ function Resolve({ item, queue, blocked, choice, capacity }: {
           <strong>{scan.suggestion.title}</strong> · {scan.suggestion.artist}
         </p>
       )}
-      {scan.error ? <p>{scan.error.message}</p> : scan.retry === "image" ? (
-        <p>Retry this cover or search by artist or album.</p>
-      ) : <p>Check this match or search manually.</p>}
+      {!matches.query && (scan.error ? <p>{scan.error.message}</p> : scan.retry === "image" ? (
+        <p>{scan.suggestion ? "No match found. Check the artist and title or edit the search." : "Search by artist or album."}</p>
+      ) : <p>Check this match or search manually.</p>)}
       {mismatch && <p>Restore the original provider and billing mode to retry.</p>}
-      {matches.searchResults.isError && <p role="alert">{requestMessage(matches.searchResults.error)}</p>}
+      {matches.searchResults.isError && <p role="alert">{requestMessage(matches.searchResults.error)} Your saved cover is still here.</p>}
       <Matches matches={matches} scan={scan} busy={blocked || matches.searchResults.isFetching}
         pendingId={queue.processing?.key === item.key ? queue.processing.pendingId : undefined}
         hostedLimit={scan.retry === "image" && (!capacity || mismatch)}
         clearNotice={() => queue.setNotice("")}
         submit={(action, selected) => queue.start([item], choice, {
-          action, selected, query: matches.searchResults.data ? matches.query : undefined,
+          action, selected, query: matches.displayed?.query,
         })} />
     </div>
   );

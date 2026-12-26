@@ -1,6 +1,7 @@
 import { ChevronRight, LoaderCircle } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { rankCoverMatches } from "@/lib/cover-search";
 import { request } from "@/lib/api";
 import { choices, type ScanView } from "@/lib/scans";
 import type { Candidate } from "@/lib/metadata";
@@ -13,10 +14,10 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 
-export function useMatches() {
-  const [query, setQuery] = useState("");
+export function useMatches(title?: string) {
+  const [query, changeQuery] = useState("");
   const searchResults = useQuery({
-    queryKey: ["album-search", query],
+    queryKey: ["album-search", query, !!query && query === title],
     enabled: !!query,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
@@ -24,10 +25,18 @@ export function useMatches() {
       request(
         "/api/albums/search?" + new URLSearchParams({ q: query }),
         choices,
-        { signal },
+        { signal, headers: query === title ? { "X-Cover-Search": "title" } : undefined },
       ),
   });
-  return { query, setQuery, searchResults };
+  const [previous, setPrevious] = useState<{ query: string; data: NonNullable<typeof searchResults.data> }>();
+  function setQuery(next: string) {
+    if (!next) setPrevious(undefined);
+    else if (searchResults.data?.candidates.length) setPrevious({ query, data: searchResults.data });
+    changeQuery(next);
+  }
+  const displayed = searchResults.data ? { query, data: searchResults.data }
+    : searchResults.isError ? previous : undefined;
+  return { query, setQuery, searchResults, displayed };
 }
 
 export function Matches({ scan, matches, busy, pendingId, hostedLimit, submit, clearNotice }: {
@@ -50,14 +59,19 @@ export function Matches({ scan, matches, busy, pendingId, hostedLimit, submit, c
     else setQuery(term);
   }
 
-  const results = searchResults.data?.candidates ?? scan?.candidates ?? [];
-  const resultArtwork = searchResults.data ? searchResults.data.candidateArtwork : scan?.candidateArtwork;
+  const title = scan.suggestion?.title.trim();
+  const displayed = matches.displayed;
+  const results = displayed && scan.suggestion && displayed.query === title
+    ? rankCoverMatches(scan.suggestion, displayed.data.candidates)
+    : displayed?.data.candidates ?? scan.candidates;
+  const resultArtwork = displayed ? displayed.data.candidateArtwork : scan.candidateArtwork;
   const showSuggestions = !query && results.length > 0;
   const issue = scan?.coverIssue;
 
   const searchForm = (
     <form onSubmit={search} className="flex flex-wrap gap-2">
       <Input
+        key={query}
         name="q"
         defaultValue={query || (scan.suggestion
           ? [scan.suggestion.artist, scan.suggestion.title].join(" ").slice(0, 200)
@@ -73,23 +87,25 @@ export function Matches({ scan, matches, busy, pendingId, hostedLimit, submit, c
   );
   return (
     <fieldset className="min-w-0 space-y-3" disabled={busy}>
-      {scan.retry && !hostedLimit && (
-        <Button
-          type="button"
-          className={primary}
-          onClick={() => submit("retry")}
-        >
-          {scan.retry === "metadata"
-            ? "Retry MusicBrainz"
-            : "Retry recognition (may incur charges)"}
+      {searchResults.isError && (
+        <Button className="block" type="button" onClick={() => void searchResults.refetch()}>Retry search</Button>
+      )}
+      {scan.retry === "metadata" && !query && (
+        <Button className="block" type="button" onClick={() => submit("retry")}>Retry MusicBrainz</Button>
+      )}
+      {title && query !== title && !showSuggestions && (
+        <Button type="button" variant={searchResults.isError || scan.retry === "metadata" ? "outline" : "default"}
+          onClick={() => { clearNotice(); setQuery(title); }}>
+          Search by title
         </Button>
       )}
       {!showSuggestions && searchForm}
-      {query && (
+      {query && (scan.candidates.length > 0 || !title || scan.retry === "metadata") && (
         <Button variant="link" size="auto" onClick={() => setQuery("")}>
           {issue ? "Back to scan" : "Back to scan matches"}
         </Button>
       )}
+      {searchResults.isError && results.length > 0 && <p>Showing earlier matches.</p>}
       {results.length ? (
         <p>Choose the matching album to verify and save it.</p>
       ) : query && searchResults.isSuccess ? (
@@ -135,6 +151,11 @@ export function Matches({ scan, matches, busy, pendingId, hostedLimit, submit, c
             {searchForm}
           </CollapsibleContent>
         </Collapsible>
+      )}
+      {scan.retry === "image" && !hostedLimit && !results.length && (
+        <Button type="button" variant="link" size="sm" onClick={() => submit("retry")}>
+          Retry recognition (may incur charges)
+        </Button>
       )}
     </fieldset>
   );

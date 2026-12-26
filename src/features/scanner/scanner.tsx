@@ -234,7 +234,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
 
   const mutation = useMutation({
     mutationFn: (write: Write) => writeScan(write, owner, photo.current, attempt,
-      searchResults.data ? query : undefined, () => setProgress("Checking saved scan…")),
+      matches.displayed?.query, () => setProgress("Checking saved scan…")),
   });
 
   async function submit(

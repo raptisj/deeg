@@ -548,10 +548,48 @@ export function scanScenarios(db: NodePgDatabase) {
     expect(lookup).toHaveBeenCalledTimes(1);
   });
 
+  test("broader saved results require confirmation even for a single exact-looking hit", async () => {
+    const { owner, execute, metadata, search, lookup, match } = await setup();
+    const saved = scanService(db, owner, { execute }, metadata, undefined, randomUUID(), true);
+    search.mockResolvedValueOnce([]);
+    const { row } = await saved.start(randomUUID(), image(), deadline());
+    expect(search.mock.calls.map(([input]) => input)).toEqual([
+      { artist: hint.artist, title: hint.title }, { q: hint.title },
+    ]);
+    expect(row.status).toBe("needs_confirmation");
+    expect(lookup).not.toHaveBeenCalled();
+    await expect(saved.confirm(row.id, { musicbrainzId: randomUUID() }, deadline()))
+      .rejects.toMatchObject({ code: "INVALID_CHOICE" });
+    const confirmed = await saved.confirm(row.id, { musicbrainzId: match.musicbrainzId }, deadline());
+    expect(confirmed.status).toBe("completed");
+    expect(search).toHaveBeenCalledTimes(2);
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
+
+  test("saved search stops on a failed lead credit and retries metadata without recognition", async () => {
+    const { owner, execute, metadata, search, match } = await setup();
+    const saved = scanService(db, owner, { execute }, metadata, undefined, randomUUID(), true);
+    const artist = "Greg Foat and Sokratis Votskos";
+    const title = "Impressions of Samos";
+    execute.mockResolvedValueOnce({ data: { coverIssue: null,
+      candidates: [{ ...hint, artist: artist + " with The Giorgos Pappas Trio", title }] } });
+    search.mockResolvedValueOnce([]).mockRejectedValueOnce(new MetadataError("UNAVAILABLE"));
+    const { row } = await saved.start(randomUUID(), image(), deadline());
+    expect(view(row, true).retry).toBe("metadata");
+    expect(search).toHaveBeenCalledTimes(2);
+    expect(search.mock.calls[1][0]).toEqual({ artist, title });
+    search.mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValueOnce([{ ...match, artist, title }]);
+    const retried = await saved.retry(row.id, row.revision, deadline());
+    expect(retried.status).toBe("needs_confirmation");
+    expect(search.mock.calls[4][0]).toEqual({ q: title });
+    expect(retried.matches).toMatchObject([{ artist, title }]);
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
+
   test("saved no-match results retain an unverified suggestion and retry the same revision once", async () => {
     const { owner, execute, metadata, search } = await setup();
     const saved = scanService(db, owner, { execute }, metadata, undefined, randomUUID(), true);
-    search.mockResolvedValueOnce([]);
+    search.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
     const { row } = await saved.start(randomUUID(), image(), deadline(), {
       provider: "gemini", expectedBillingMode: "hosted",
     });

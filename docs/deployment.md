@@ -12,7 +12,9 @@ doctl apps list-deployments "$DEEG_APP_ID" --format ID,Phase,Created
 doctl apps logs "$DEEG_APP_ID" web --type run --tail 100
 ```
 
-Filter runtime logs for `scan_stage` and group by `requestId`. Recognition reports the provider when known, the outcome and the number of AI suggestions. A successful `musicbrainz_search` with `matchCount` of zero means none of those suggestions returned a match. It cannot establish whether the suggestion was inaccurate or the catalog lacked the album. Failed stages include an error code. Manual text searches are excluded.
+Filter runtime logs for `scan_stage` and group by `requestId`. Recognition reports the provider when known, the outcome and the number of AI suggestions. A successful `musicbrainz_search` with `matchCount` of zero means none of those suggestions returned a match. It cannot establish whether the suggestion was inaccurate or the catalog lacked the album. Failed stages include an error code. Manual text searches have separate events.
+
+Filter for `album_search` to see manual GET completion by request ID, query mode (including the title shortcut), status, match count, cache outcome, retry count and timings in milliseconds. Failed responses omit match count. Shared work reports provider timings under the initiating request. `musicbrainz_manual` records upstream failures and retries. `cover_search` reports completed automatic fallback stages for saved covers. No query text or album facts are logged. A missing completion cannot identify the cause of an intermediary timeout.
 
 Filter for `scan_request` to see upload results, elapsed milliseconds and response status. A `gateway` event records a browser-reported unexpected 408 or 504 only if the recovery request reaches Deeg. It cannot identify which intermediary produced the response. The `recovery` event shares that request ID. The original scan has a separate request ID.
 

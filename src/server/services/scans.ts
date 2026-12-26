@@ -6,6 +6,7 @@ import type { ImageInput } from "../ai/contracts";
 import { AIError } from "../ai/errors";
 import { identification } from "../ai/contracts";
 import { candidate, type Candidate } from "../metadata/contracts";
+import { broaderQueries, rankCoverMatches } from "../../lib/cover-search";
 import { confirmInput, type ScanChoice } from "../../lib/scans";
 import { failure, ScanError } from "../scanner/errors";
 import { canRetrySavedImage, scanRepository, type Attempt } from "../repositories/scans";
@@ -125,6 +126,8 @@ export function scanService(
 
   async function search(row: Attempt, deadline: number) {
     const found = new Map<string, Candidate>();
+    const hint = row.hints[0];
+    let broadened = false;
     try {
       for (const { artist, title } of row.hints) {
         const results = await bounded(deadline, () =>
@@ -132,18 +135,37 @@ export function scanService(
         );
         for (const item of results) found.set(item.musicbrainzId, item);
       }
+      // Keep the exact path for every hint. Limit extra traffic to the top suggestion.
+      if (requireDefault && hint && !found.size) {
+        for (const input of broaderQueries(hint)) {
+          if ("artist" in input && row.hints.some(other =>
+            same(other.artist, input.artist) && same(other.title, input.title))) continue;
+          broadened = true;
+          const results = await bounded(deadline, () =>
+            metadata.search(owner, input, { requestId, deadline }),
+          );
+          console.info(JSON.stringify({
+            event: "cover_search", requestId, mode: "q" in input ? "title" : "lead",
+            matchCount: results.length,
+          }));
+          if (results.length) {
+            for (const item of rankCoverMatches(hint, results)) found.set(item.musicbrainzId, item);
+            break;
+          }
+        }
+      }
     } catch (error) {
       return failed(
-        { ...row, matches: [...found.values()] },
+        { ...row, matches: found.size ? [...found.values()] : row.matches },
         error,
         "musicbrainz_search",
       );
     }
     const matches = [...found.values()];
     diagnostic({ ...row, matches }, "musicbrainz_search");
-    const hint = row.hints[0];
     const only = matches[0];
     if (
+      !broadened &&
       row.hints.length === 1 &&
       matches.length === 1 &&
       hint.confidence === "high" &&
@@ -271,7 +293,7 @@ export function scanService(
       if (row.coverIssue === "not_a_cover") throw new ScanError("NOT_A_COVER");
       const query = choice.query;
       const matches = query
-        ? await bounded(deadline, () => metadata.search(owner, { q: query }))
+        ? await bounded(deadline, () => metadata.search(owner, { q: query }, { requestId, deadline }))
         : row.matches;
       const selected = matches.find(
         (item) => item.musicbrainzId === choice.musicbrainzId,

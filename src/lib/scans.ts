@@ -28,6 +28,7 @@ export const scanView = z.object({
   suggestion: z.object({
     artist: z.string().min(1).max(200),
     title: z.string().min(1).max(200),
+    year: z.int().min(1000).max(9999).nullable().optional(),
   }).optional(),
   recognitionProvider: provider.optional(),
   revision: z.uuid(),

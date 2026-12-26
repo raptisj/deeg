@@ -20,13 +20,15 @@ export class MusicBrainzThrottle {
     return Math.max(0, this.cooldown - Date.now());
   }
 
-  async run<T>(task: () => Promise<T>, optional = false): Promise<T> {
+  async run<T>(task: () => Promise<T>, optional = false, deadline = Infinity): Promise<T> {
     if (this.pending >= 8 || (optional && (this.pending > 0 || this.cooldown > Date.now()))) throw new MetadataError("RATE_LIMIT");
     this.pending++;
     const queued = this.tail.then(async () => {
       const delay = this.nextStart - Date.now();
+      if (Math.max(Date.now(), this.nextStart) >= deadline) throw new MetadataError("TIMEOUT");
       if (delay > 5000) throw new MetadataError("UNAVAILABLE");
       if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
+      if (Date.now() >= deadline) throw new MetadataError("TIMEOUT");
       if (optional && this.pending > 1) throw new MetadataError("RATE_LIMIT");
       this.nextStart = Date.now() + 1000;
       return task();
