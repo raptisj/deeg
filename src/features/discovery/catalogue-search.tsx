@@ -112,7 +112,7 @@ function SearchForm({ owner }: { owner: string }) {
   });
   return (
     <>
-      <form role="search" className="flex gap-2" onSubmit={event => {
+      <form role="search" className="flex shrink-0 gap-2" onSubmit={event => {
         event.preventDefault();
         const term = String(new FormData(event.currentTarget).get("q")).trim();
         if (!term) return;
@@ -124,7 +124,7 @@ function SearchForm({ owner }: { owner: string }) {
         <LoadingButton loading={local.isFetching}>Search</LoadingButton>
       </form>
       {local.error ? <p role="alert">{message(local.error)}</p> : local.data && (
-        <>
+        <div key={q} className="min-h-16 space-y-4 overflow-y-auto overscroll-contain">
           <section>
             <p role="status" className="text-sm text-muted-foreground wrap-anywhere">
               {local.data.length ? "Deeg catalogue" : "No Deeg matches"} for “{q}”
@@ -132,11 +132,32 @@ function SearchForm({ owner }: { owner: string }) {
             </p>
             <ul>{local.data.map(album => <Verified key={album.musicbrainzId} owner={owner} album={album} />)}</ul>
           </section>
-          <MoreResults key={q} owner={owner} q={q} local={local.data} />
-        </>
+          <MoreResults owner={owner} q={q} local={local.data} />
+        </div>
       )}
     </>
   );
+}
+
+// A keyboard can pan and shrink the visible area while fixed positioning
+// still uses the layout viewport. Subscribe only while this portal is mounted.
+function followViewport(dialog: HTMLDivElement | null) {
+  const viewport = window.visualViewport;
+  if (!dialog || !viewport) return;
+  const update = () => {
+    const { offsetTop, height } = viewport;
+    dialog.style.setProperty("--search-top", `${offsetTop + 16}px`);
+    dialog.style.setProperty("--search-center", `${offsetTop + height / 2}px`);
+    dialog.style.setProperty("--search-height", `${height}px`);
+    dialog.toggleAttribute("data-compact", height < 400);
+  };
+  update();
+  viewport.addEventListener("resize", update);
+  viewport.addEventListener("scroll", update);
+  return () => {
+    viewport.removeEventListener("resize", update);
+    viewport.removeEventListener("scroll", update);
+  };
 }
 
 export function CatalogueSearch({ owner, online }: { owner: string; online: boolean }) {
@@ -151,10 +172,13 @@ export function CatalogueSearch({ owner, online }: { owner: string; online: bool
         </Dialog.Trigger>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
-          <Dialog.Content className="fixed top-1/2 left-1/2 z-50 max-h-[88dvh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 space-y-4 overflow-auto rounded-2xl bg-card p-5 text-left shadow-xl">
-            <div>
+          <Dialog.Content
+            ref={followViewport}
+            className="group fixed top-[var(--search-top,1rem)] left-1/2 z-50 flex max-h-[calc(var(--search-height,100dvh)-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 flex-col gap-4 overflow-y-auto overscroll-contain rounded-2xl bg-card p-5 text-left shadow-xl data-compact:gap-2 data-compact:p-3 md:top-[var(--search-center,50%)] md:max-h-[min(88dvh,calc(var(--search-height,100dvh)-2rem))] md:-translate-y-1/2"
+          >
+            <div className="shrink-0">
               <Dialog.Title className="pr-10 text-xl font-bold">Search by artist or album</Dialog.Title>
-              <Dialog.Description className="mt-1 text-sm text-muted-foreground">
+              <Dialog.Description className="mt-1 text-sm text-muted-foreground group-data-compact:sr-only">
                 Save to your Library without using a scan or changing your dig.
               </Dialog.Description>
             </div>

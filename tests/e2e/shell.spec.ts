@@ -948,6 +948,61 @@ test.describe("verified account", () => {
     expect(cached).toEqual(["/offline.html"]);
   });
 
+  test("catalogue search fits the visible viewport as the keyboard moves", async ({ page }) => {
+    const results = Array.from({ length: 20 }, (_, i) => ({
+      albumId: randomUUID(), musicbrainzId: randomUUID(), artist: "Test artist",
+      title: "Album " + (i + 1), firstReleaseDate: null, libraryItemId: null, status: null,
+    }));
+    await page.route("**/api/albums/catalogue", route => route.fulfill({ json: results }));
+    const trigger = page.getByRole("button", { name: "Search by artist or album" });
+    await trigger.click();
+    const dialog = page.getByRole("dialog", { name: "Search by artist or album" });
+    const field = dialog.getByRole("searchbox");
+    const submit = dialog.getByRole("button", { name: "Search", exact: true });
+    await expect(field).toBeFocused();
+    const viewport = page.viewportSize()!;
+    if (viewport.width >= 768) {
+      const box = await dialog.boundingBox();
+      expect(box!.y + box!.height / 2).toBeCloseTo(viewport.height / 2, 0);
+    }
+
+    // Chrome can shrink and pan the visual viewport without a layout resize.
+    async function visibleArea(height: number, top: number, event = "resize") {
+      await page.evaluate(({ height, top, event }) => {
+        const visual = window.visualViewport!;
+        Object.defineProperties(visual, {
+          height: { configurable: true, value: height },
+          offsetTop: { configurable: true, value: top },
+        });
+        visual.dispatchEvent(new Event(event));
+      }, { height, top, event });
+      for (const element of [dialog, field, submit]) {
+        const box = await element.boundingBox();
+        expect(box!.x).toBeGreaterThanOrEqual(12);
+        expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width - 12);
+        expect(box!.y).toBeGreaterThanOrEqual(top + 12);
+        expect(box!.y + box!.height).toBeLessThanOrEqual(top + height - 12);
+      }
+    }
+
+    await visibleArea(340, 0);
+    await field.fill("Album");
+    await field.press("Enter");
+    const last = dialog.getByText("Album 20", { exact: true });
+    await expect(last).toBeAttached();
+    await visibleArea(280, 32);
+    await visibleArea(280, 84, "scroll");
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport();
+    const end = await last.boundingBox();
+    expect(end!.y + end!.height).toBeLessThanOrEqual(84 + 280 - 12);
+    await visibleArea(280, 84);
+    await visibleArea(viewport.height, 0);
+    await expect(field).toHaveValue("Album");
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+  });
+
   test("keyboard users can skip navigation and reach settings and sign-in", async ({
     page,
   }) => {
