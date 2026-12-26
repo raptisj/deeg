@@ -72,9 +72,9 @@ export function discoveryScenarios(db: NodePgDatabase) {
     expect((await readDigs(db, owner, { view: "home" })).digs).toEqual([]);
     expect(await other.service.read(album.id)).toBeNull();
     await expect(other.repo.removeScan(id)).rejects.toMatchObject({ code: "NOT_FOUND" });
-    await expect(shopRepository(db, owner).edit(id, null)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await shopRepository(db, owner).edit(id, null);
     expect(await service.read(album.id)).toMatchObject({ hasScan: false, libraryItemId: null });
-    await expect(service.generate(album.id, randomUUID())).rejects.toMatchObject({ code: "SCAN_REQUIRED" });
+    await expect(service.generate(album.id, randomUUID())).rejects.toMatchObject({ code: "NOT_CONFIGURED" });
     expect(await db.select().from(aiUsage).where(eq(aiUsage.userId, owner.id))).toHaveLength(0);
     await repo.removeScan(id);
     expect(await service.read(album.id)).toBeNull();
@@ -187,7 +187,7 @@ export function discoveryScenarios(db: NodePgDatabase) {
       hasScan: false, libraryItemId: saved.row.id, links: album.links, insights: { summary: "Quiet" },
     });
     expect((await repo.save(album.id)).created).toBe(false);
-    await expect(service.generate(album.id, randomUUID())).rejects.toMatchObject({ code: "SCAN_REQUIRED" });
+    expect(await service.generate(album.id, randomUUID())).toMatchObject({ summary: "Quiet" });
     await repo.removeLibraryItem(saved.row.id);
     expect(await service.read(album.id)).toBeNull();
     await expect(repo.save(album.id)).rejects.toMatchObject({ code: "NOT_FOUND" });

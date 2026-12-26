@@ -48,7 +48,7 @@ export function albumService(db: NodePgDatabase, owner: { id: string }, config: 
     const record = await confirmedAlbum(db, owner, id);
     if (!record) return null;
     const current = await versionForOwner();
-    return { ...record.album, libraryItemId: record.libraryItemId, libraryStatus: record.libraryStatus, hasScan: !!record.scanId,
+    return { ...record.album, libraryItemId: record.libraryItemId, libraryStatus: record.libraryStatus, hasScan: !!record.scanId && !record.manualSearch,
       profile: current ? await cache.read(record.album.id, current.version) : null };
   }
 
@@ -88,7 +88,6 @@ export function albumService(db: NodePgDatabase, owner: { id: string }, config: 
       const record = await confirmedAlbum(db, owner, id);
       if (!record) throw new AIError("NOT_FOUND");
       const { scanId, album } = record;
-      if (!scanId) throw new AIError("SCAN_REQUIRED");
       const current = await versionForOwner();
       if (!current) throw new AIError("NOT_CONFIGURED");
       const { selection, version } = current;
@@ -101,7 +100,8 @@ export function albumService(db: NodePgDatabase, owner: { id: string }, config: 
         const saved = await cache.read(album.id, version);
         if (saved) return saved.display;
         const result = await ai.execute({
-          operation: "enrich", scanId, requestId: requestId === "automatic" ? automaticRequestId(key) : requestId,
+          operation: "enrich", scanId, libraryItemId: scanId ? null : record.libraryItemId,
+          requestId: requestId === "automatic" ? automaticRequestId(key) : requestId,
           input: {
             musicbrainzReleaseGroupId: album.musicbrainzId, artist: album.artist,
             title: album.title, firstReleaseDate: album.firstReleaseDate,

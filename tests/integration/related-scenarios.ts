@@ -298,6 +298,20 @@ export function relatedScenarios(db: NodePgDatabase) {
     expect(a.factory).not.toHaveBeenCalled();
   });
 
+  test("verified searches participate in related discoveries without a Library save", async () => {
+    const { repo, service, create, scan, enrich } = await fixture();
+    const target = await create("Target");
+    await scan(target);
+    await enrich(target);
+    const title = randomUUID();
+    const prior = await create(title);
+    const [match] = await repo.catalogue({ q: title });
+    await repo.recordSearch(match, randomUUID());
+    await enrich(prior);
+    expect((await service.related(target)).items).toMatchObject([{ albumId: prior }]);
+    expect((await service.related(prior)).items).toMatchObject([{ albumId: target }]);
+  });
+
   test("combines owned scans and library items, uses latest activity and respects removal", async () => {
     const { owner, service, repo, factory, create, scan, enrich } = await fixture();
     const target = await create("Target");

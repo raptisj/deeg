@@ -290,18 +290,18 @@ function Encounter({
           timeStyle: "medium",
         })}
       </time>
-      <Link
+      {scan.digScans > 0 && <Link
         href={href}
         onNavigate={() => remember(href)}
         className="inline-flex items-center gap-1 py-2 font-semibold hover:underline"
       >
         View dig · {count(scan.digScans)} <ArrowUpRight size={16} aria-hidden />
-      </Link>
+      </Link>}
     </div>
   );
 }
 
-export function DiscoveredAt({ albumId }: { albumId: string }) {
+export function DiscoveredAt({ albumId, libraryItemId }: { albumId: string; libraryItemId: string | null }) {
   const list = useAlbumShops(albumId);
   if (list.isError)
     return (
@@ -309,7 +309,7 @@ export function DiscoveredAt({ albumId }: { albumId: string }) {
         Couldn’t load shop history. Retry
       </Button>
     );
-  if (!list.data?.length) return null;
+  if (!list.data || (!list.data.length && !libraryItemId)) return null;
   return (
     <section
       id="discovered-at"
@@ -317,6 +317,11 @@ export function DiscoveredAt({ albumId }: { albumId: string }) {
       className="pt-6 md:mt-8 md:border-t"
     >
       <h2 className="text-xl font-bold">Discovered at</h2>
+      {!list.data.length && libraryItemId && (
+        <div className="pt-3">
+          <EditScanShop id={albumId} libraryItemId={libraryItemId} label="Add shop" />
+        </div>
+      )}
       <ul className="divide-y">
         {list.data.map(({ shop, scans }) => {
           const latest = scans[0];

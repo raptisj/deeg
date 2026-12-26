@@ -6,6 +6,7 @@ import { scans, shops } from "../../src/db/schema/app";
 import { user } from "../../src/db/schema/auth";
 import { homeSections, inactivityMs, type DigQuery } from "../../src/lib/digs";
 import { digStatement, readDigs, readScanFeedback } from "../../src/server/repositories/digs";
+import { aiRepository } from "../../src/server/repositories/ai";
 import { discoveryRepository } from "../../src/server/repositories/discovery";
 import { shopRepository } from "../../src/server/repositories/shops";
 import { metadataRepository } from "../../src/server/repositories/metadata";
@@ -26,6 +27,53 @@ export function digScenarios(db: NodePgDatabase) {
     return { owner, album, scan, repo: discoveryRepository(db, owner),
       read: (query: DigQuery) => readDigs(db, owner, query) };
   }
+
+  test("only assigned searches participate in digs and clearing a shop keeps History", async () => {
+    const { owner, repo, read, album } = await fixture();
+    const [match] = await repo.catalogue({ ids: [album.musicbrainzId] });
+    await repo.recordSearch(match, randomUUID());
+    const directory = shopRepository(db, owner);
+    const [entry] = (await repo.list("scans", { limit: 1 })).items;
+    expect((await directory.forAlbum(album.id))[0].scans[0].digScans).toBe(0);
+    const branch = randomUUID();
+    await db.insert(shops).values({ id: branch, slug: branch, name: "Records",
+      address: "Road", city: "City", neighbourhood: "North", country: "GR" });
+    await directory.edit(entry.id, branch);
+    expect((await read({ view: "home" })).digs).toMatchObject([{ id: entry.id, scans: 1 }]);
+    await directory.edit(entry.id, null);
+    expect((await read({ view: "home" })).digs).toEqual([]);
+    expect((await repo.list("scans", { limit: 1 })).items).toEqual([entry]);
+  });
+
+  test("assigning a saved album preserves the original date and quota under concurrent requests", async () => {
+    const { owner, repo, album } = await fixture();
+    const other = await fixture();
+    const saved = (await repo.save(album.id, "want", album.musicbrainzId)).row;
+    const directory = shopRepository(db, owner);
+    const branch = randomUUID();
+    const ai = aiRepository(db, owner);
+    const limits = { limit: 1, reserve: 1, budget: 10000 };
+    const entry = { libraryItemId: saved.id, provider: "openai", model: "test",
+      billingMode: "hosted", operation: "enrich" } as const;
+    await expect(aiRepository(db, other.owner).reserve({ ...entry, requestId: randomUUID() }, limits))
+      .rejects.toMatchObject({ code: "NOT_FOUND" });
+    await ai.reserve({ ...entry, requestId: randomUUID() }, limits);
+    const assign = () => directory.assignSaved(album.id, saved.id, branch);
+    await expect(assign()).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await db.insert(shops).values({ id: branch, slug: branch, name: "Records",
+      address: "Road", city: "City", neighbourhood: "North", country: "GR" });
+    await expect(shopRepository(db, other.owner).assignSaved(album.id, saved.id, branch))
+      .rejects.toMatchObject({ code: "NOT_FOUND" });
+    const results = await Promise.allSettled([assign(), assign()]);
+    expect(results.filter(result => result.status === "fulfilled")).toHaveLength(1);
+    const history = await repo.list("scans", { limit: 20 });
+    expect(history.items).toMatchObject([{ albumId: album.id, shop: { id: branch } }]);
+    expect(Date.parse(history.items[0].timestamp)).toBe(saved.savedAt.getTime());
+    await ai.reserve({ ...entry, requestId: randomUUID() }, limits);
+    expect((await ai.allowance(limits)).used).toBe(1);
+    await repo.removeScan(history.items[0].id);
+    expect((await ai.allowance(limits)).used).toBe(1);
+  });
 
   test("scan feedback is private, follows capture order and prioritizes Library status", async () => {
     const { owner, album, scan, repo } = await fixture();

@@ -186,7 +186,7 @@ export function CatalogueSearch({ owner, online }: { owner: string; online: bool
             <div className="shrink-0">
               <Dialog.Title className="pr-10 text-xl font-bold">Search by artist or album</Dialog.Title>
               <Dialog.Description className="mt-1 text-sm text-muted-foreground group-data-compact:sr-only">
-                Verify an album to add it to History. You can then save it to your Library.
+                Verify to add an album to History for free. Opening it can use a daily scan or incur charges for new insights.
               </Dialog.Description>
             </div>
             <SearchForm owner={owner} />

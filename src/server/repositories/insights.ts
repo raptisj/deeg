@@ -1,7 +1,7 @@
 import "server-only";
 import { normalize } from "../../lib/vocabulary-match.mts";
 import { z } from "zod";
-import { manualSearch, scanTime } from "./scan-time";
+import { scanTime } from "./scan-time";
 import { and, desc, inArray, eq, ne, or, isNotNull, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { fromVerifiedRow } from "./metadata";
@@ -109,7 +109,7 @@ export function insightRepository(db: NodePgDatabase, owner: { id: string },
       const history = db.select({
         albumId: scans.albumId,
         latest: sql`max(${scanTime})`.as("latest_scan"),
-      }).from(scans).where(and(scope.scans, eq(scans.status, "completed"), sql`not ${manualSearch}`))
+      }).from(scans).where(and(scope.scans, eq(scans.status, "completed")))
         .groupBy(scans.albumId).as("history");
       const rows = await db.selectDistinctOn([table.albumId], {
         album: albums, insight: table, classification,

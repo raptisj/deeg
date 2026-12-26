@@ -4,7 +4,7 @@
 
 - Require verified email by default. Isolate [verification exceptions](deployment.md) from shared data. Require the exact application origin for writes and the signed-in email for verification requests.
 - Apply owner filters in [repository queries](../src/server/repositories/ownership.ts). PostgreSQL does not enforce account isolation. A cursor or cached insight grants no access.
-- Reading an album requires a completed photo scan, verified search or library entry. Generating new insights requires a completed photo scan. Removing all History and Library entries for an album revokes access.
+- Reading an album requires a completed photo scan, verified search or library entry. The same ownership and verified metadata checks govern insights. Before reserving usage, lock the owned History or Library record. Removing all History and Library entries for an album revokes access.
 
 ## Credentials and spending
 
@@ -28,4 +28,4 @@
 
 Only register public business contacts. The [operator workflow](guides/shops.md) requires human confirmation of destinations before display. Validate HTTPS URLs and platform hosts, keep research notes out of the database and use external links without referrers. The browser sends the public destination address to Google Maps when Directions is opened.
 
-The registry is shared among signed-in users. Registration is an operator command with no browser write endpoint. Shop recency, counts, Want results and album associations use only the authenticated account’s completed scans and Library status. Keep shop identifiers out of provider requests. Clearing a scan association preserves the scan. Ending an active selection leaves earlier associations intact.
+The registry is shared among signed-in users. Registration is an operator command with no browser write endpoint. Shop recency, counts, Want results and album associations use only the authenticated account’s completed scans, assigned manual discoveries and Library status. Keep shop identifiers out of provider requests. Clearing a scan association preserves the scan. Ending an active selection leaves earlier associations intact.

@@ -189,8 +189,9 @@ export function AISettings({ providers, settings, usage }: Props) {
             </LoadingButton>
           </div>
           <p className="text-sm text-muted-foreground">
-            This applies to scans and insights. You can switch providers for a
-            single cover in Home using the same billing mode.
+            This applies to scans and insights. Opening an album requests missing
+            insights automatically. New hosted insights for an unscanned album
+            use one daily scan. Personal key charges may apply.
           </p>
           {(busy || notice) && change.variables?.action === "select" && (
             <p role="status" className={busy ? "sr-only" : undefined}>{busy ? "Updating…" : notice}</p>

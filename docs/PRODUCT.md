@@ -16,7 +16,7 @@ Open **About**, **Contact**, **Privacy** or **Terms** from the landing page foot
 - The selection lasts in this browser until you clear it, sign out or go two hours without choosing a shop or starting a cover. An unfinished cover keeps its original shop even if you switch. If that shop closes before submission, choose **Change cover shop** to select another branch or **Use no shop**.
 - In the picker and Discover, **Recent shops** shows up to three branches ordered by your latest confirmed scan at each. Other branches remain available alphabetically. Your associations are private.
 
-- Choose **Search by artist or album** below the photo buttons. Search once and choose **Verify** beside a match to add it to History. You can then **Open album** or choose **Add** to mark it **Want** or **Have** in your Library. Verified searches use no scan allowance and leave shops and digs unchanged.
+- Choose **Search by artist or album** below the photo buttons. Search once and choose **Verify** beside a match to add it to History. You can then **Open album** or choose **Add** to mark it **Want** or **Have** in your Library. Search and verification are free. Use **Add shop** on the album to include a verified search in a dig.
 - Photograph a record or CD cover, or choose an image. Preview it, then choose **Scan cover** to scan with your default provider, **Discard cover**, or **Save for later**.
 - If reception drops with Home open, keep taking photos. Save up to 20 covers (25 MB) on this device. Each keeps its original shop and expires 24 hours after selection. Signing out clears them. Browser storage can also be cleared or evicted. If saving fails, keep Home open or take photos with the phone’s camera to import later. Reloading offline opens the offline page.
 - Choose **Review** to check times, remove covers or select a subset. Only the covers you select are submitted. Keep Home visible. **Pause** lets the current request finish. Reconnecting, returning to Home and restoring saved covers never start an upload. Choose **Resume** to continue a paused batch.
@@ -42,7 +42,7 @@ Open **About**, **Contact**, **Privacy** or **Terms** from the landing page foot
 ## Album details
 
 - Check the artist, title and release year when available. Search for the album on Spotify, YouTube or Bandcamp.
-- Opening a scanned album automatically requests missing sound insights from your default provider. Charges may apply. If the request fails, you can retry without losing the album.
+- Opening an album in History or Library automatically requests missing sound insights from verified album details. No photo is needed. New hosted insights for an unscanned album use one daily scan. Personal key charges may apply. If the request fails, you can retry without losing the album.
 - Edit the description and context freely. For musical tags, search a group by name or alias. Tap a result or use the arrow keys and Enter to select it. **Load more** shows more results. Typing, pasting and leaving the search field never creates a tag.
 - Each group has a counter and accepts up to five selections. Remove a tag to make room. On small screens, expand a group to see tags beyond the first three.
 - Choose **Edit** to review saved labels that differ from the displayed tags, including values outside the current vocabulary. Editing other fields preserves them. To change one of these groups, choose **Replace with up to five selections**. Check your choices before saving. **Keep saved values** cancels the replacement.
@@ -71,7 +71,7 @@ Open **About**, **Contact**, **Privacy** or **Terms** from the landing page foot
 - Refresh the list or go back from an album to resume browsing. The URL keeps the submitted search, Library filter and number of batches loaded. The scroll position stays in your browser history. A new search or filter starts at the first batch. Shared URLs include your search words and show only the recipient’s own results.
 - When artwork is enabled, both lists show available album covers. A record icon appears if a cover is unavailable or fails to load.
 - Library cards and album details show the shop from your most recent confirmed scan with a shop, plus a count of other shops for that album. Tap the shop name below the artist on the album page to jump to **Discovered at**.
-- In **History**, choose **Edit shop** to add, change or remove a shop on one scan. This leaves your active shop and Library unchanged.
+- In **History**, choose **Edit shop** to add, change or remove a shop on one scan or verified search. For a Library album without History, **Add shop** creates an entry dated to the original save. This leaves your active shop and Library unchanged.
 - **History** records each confirmed scan, including repeats. Choose **Delete search** to remove a verified search. Deleting a History entry leaves your Library unchanged and does not restore your allowance.
 - On an album, tap **+** and choose **Want** to save it for later or **Have** if you own it. When you scan the album again, its current status appears on the album page.
 - **Library** opens on **All**. Choose **Want** or **Have** to narrow the list. Search applies within the selected filter. Previous bookmarks appear under **Want**.

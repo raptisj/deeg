@@ -27,10 +27,11 @@ export function groupShops(branches: Branch[] = []) {
 
 export const albumShops = z.array(z.strictObject({
   shop: shopLabel.extend({ slug: shopSlug, active: z.boolean() }).nullable(),
-  scans: z.array(z.strictObject({ id: z.uuid(), scannedAt: z.iso.datetime(), digScans: z.int().positive() })).min(1),
+  scans: z.array(z.strictObject({ id: z.uuid(), scannedAt: z.iso.datetime(), digScans: z.int().nonnegative() })).min(1),
 }));
 
 export function branchLabel({ id, name, address, neighbourhood, city }: Shop): Shop {
   return { id, name, address, neighbourhood, city };
 }
+export const assignSavedShop = z.strictObject({ libraryItemId: z.uuid(), shopId: z.uuid() });
 export const editShop = z.strictObject({ shopId: z.uuid().nullable() });

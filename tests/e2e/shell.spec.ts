@@ -1557,7 +1557,7 @@ test.describe("verified account", () => {
       await expect(
         page.getByRole("heading", { name: "Earlier discovery" }),
       ).toBeVisible();
-      await expect(connections.locator("time")).toHaveText("Scanned just now");
+      await expect(connections.locator("time")).toHaveText("Discovered just now");
       const genre = randomUUID();
       await pool.query(
         `insert into tags (category,name,vocabulary_key,vocabulary_label,provenance,active)

@@ -5,6 +5,7 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import {
   aiCredentials,
   aiUsage,
+  libraryItems,
   scans,
   userSettings,
 } from "../../db/schema/app";
@@ -17,7 +18,7 @@ import { ownedBy } from "./ownership";
 type Entry = Pick<
   typeof aiUsage.$inferInsert,
   "provider" | "model" | "operation" | "billingMode" | "requestId" | "scanId"
->;
+> & { libraryItemId?: string | null };
 
 function utcDay(now: Date) {
   const start = new Date(now);
@@ -108,7 +109,7 @@ export function aiRepository(db: NodePgDatabase, owner: { id: string }) {
         hostedAvailable: !row.unavailable,
       };
     },
-    async reserve(entry: Entry, limits: AIConfig["hosted"]) {
+    async reserve({ libraryItemId, ...entry }: Entry, limits: AIConfig["hosted"]) {
       await db.transaction(async (tx) => {
         // Only the check and ledger insert are serialized. No provider I/O in this transaction.
         if (entry.billingMode === "hosted") {
@@ -139,22 +140,36 @@ export function aiRepository(db: NodePgDatabase, owner: { id: string }) {
             .limit(limit);
           if (recent.length >= limit) throw new AIError("RATE_LIMIT");
         }
-        if (entry.operation !== "validate") {
+        // A Library-only album has no scan FK. Lock its membership and count
+        // hosted retries against one quota slot without fabricating History.
+        if (libraryItemId) {
+          if (entry.operation !== "enrich" || entry.scanId) throw new AIError("INVALID_INPUT");
+          const [saved] = await tx.select({ albumId: libraryItems.albumId }).from(libraryItems)
+            .where(scope.record(libraryItems, libraryItemId)).for("key share");
+          if (!saved) throw new AIError("NOT_FOUND");
+          // A shop assignment may have committed between album access and reservation.
+          const [assigned] = await tx.select({ id: scans.id }).from(scans)
+            .where(and(scope.scans, eq(scans.albumId, saved.albumId), eq(scans.status, "completed"),
+              eq(scans.idempotencyKey, "library:" + libraryItemId))).for("key share");
+          if (assigned) entry.scanId = assigned.id;
+        } else if (entry.operation !== "validate") {
           if (!entry.scanId) throw new AIError("INVALID_INPUT");
           const [scan] = await tx
             .select({ id: scans.id })
             .from(scans)
-            .where(and(scope.record(scans, entry.scanId), sql`not ${manualSearch}`))
+            .where(and(scope.record(scans, entry.scanId),
+              entry.operation === "enrich" ? eq(scans.status, "completed") : sql`not ${manualSearch}`))
             .for("key share");
           if (!scan) throw new AIError("NOT_FOUND");
         }
         let reservedCost: string | null = null;
         if (entry.billingMode === "hosted") {
-          if (!limits || !entry.scanId) throw new AIError("NOT_CONFIGURED");
+          const quotaId = entry.scanId ?? libraryItemId;
+          if (!limits || !quotaId) throw new AIError("NOT_CONFIGURED");
           const [state] = await tx
             .select({
               used: usedToday,
-              sameScan: sql<boolean>`bool_or(${aiUsage.scanId} = ${entry.scanId})`,
+              sameDiscovery: sql<boolean>`bool_or(${aiUsage.userId} = ${userId} and coalesce(${aiUsage.scanId}, ${aiUsage.detachedQuotaId}) = ${quotaId})`,
               overBudget: overBudget(limits),
             })
             .from(aiUsage)
@@ -164,7 +179,7 @@ export function aiRepository(db: NodePgDatabase, owner: { id: string }) {
                 gte(aiUsage.createdAt, utcDay(now).start),
               ),
             );
-          if (!state.sameScan && state.used >= limits.limit)
+          if (!state.sameDiscovery && state.used >= limits.limit)
             throw new AIError("QUOTA");
           if (state.overBudget) throw new AIError("HOSTED_UNAVAILABLE");
           reservedCost =
@@ -176,6 +191,7 @@ export function aiRepository(db: NodePgDatabase, owner: { id: string }) {
           .insert(aiUsage)
           .values({
             ...entry,
+            detachedQuotaId: entry.billingMode === "hosted" && !entry.scanId ? libraryItemId : null,
             userId,
             status: "reserved",
             createdAt: now,

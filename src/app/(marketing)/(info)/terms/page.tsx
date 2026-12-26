@@ -28,7 +28,7 @@ export default function Terms() {
       </p>
       <p>
         If you use your own API key, your provider may charge you directly.
-        Scanning a cover and opening a scanned album that needs a new sound
+        Scanning a cover and opening an album that needs a new sound
         description can both trigger a request. If your key fails, deeg
         stops and won’t switch to hosted billing.
       </p>

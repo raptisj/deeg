@@ -14,7 +14,7 @@ export function digTimeline(owner: { id: string }) {
   return sql`
     with captures as (
       select id, shop_id, album_id, coalesce(captured_at, scanned_at) as scanned_at
-      from scans where ${scope.scans} and status = 'completed' and not ${manualSearch}
+      from scans where ${scope.scans} and status = 'completed' and (shop_id is not null or not ${manualSearch})
     ), boundaries as (
       select id, shop_id, album_id, scanned_at,
         case when shop_id is distinct from lag(shop_id) over w

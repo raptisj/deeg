@@ -20,7 +20,10 @@ import { AIError, safeError, type Usage } from "../ai/errors";
 const ids = { requestId: z.uuid(), scanId: z.uuid() };
 const operation = z.discriminatedUnion("operation", [
   z.strictObject({ ...ids, operation: z.literal("identify"), traceId: z.uuid().optional(), input: imageInput, choice: scanChoice.optional() }),
-  z.strictObject({ ...ids, operation: z.literal("enrich"), input: verifiedAlbum }),
+  z.strictObject({
+    operation: z.literal("enrich"), input: verifiedAlbum, requestId: z.uuid(),
+    scanId: z.uuid().nullable(), libraryItemId: z.uuid().nullable(),
+  }).refine(task => !!task.scanId !== !!task.libraryItemId),
 ]);
 
 function validate<T>(schema: z.ZodType<T>, input: unknown): T {
@@ -122,6 +125,7 @@ export function aiService(db: NodePgDatabase, owner: AnalyticsOwner, config: AIC
       }).from(dictionary).where(and(eq(dictionary.active, true), ne(dictionary.category, "genres")))) : null;
       return tracked({
         requestId: task.requestId, scanId: task.scanId, operation: task.operation,
+        libraryItemId: task.operation === "enrich" ? task.libraryItemId : null,
         billingMode, provider: name, model,
       }, async () => {
         // A slow reservation must not dispatch a new paid request after the scan expires.

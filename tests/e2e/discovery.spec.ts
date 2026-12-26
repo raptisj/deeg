@@ -5,7 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { testAuth } from "../test-auth";
 
 test("personal discovery rejects anonymous requests before validation", async ({ request }) => {
-  for (const [method, path] of [["GET", "digs?view=home"], ["GET", "shops"], ["GET", "shops/bad/scans"], ["GET", "albums/bad/shops"], ["PATCH", "scans/bad"], ["GET", "scans"], ["DELETE", "scans/bad"], ["GET", "library"],
+  for (const [method, path] of [["GET", "digs?view=home"], ["GET", "shops"], ["GET", "shops/bad/scans"], ["GET", "albums/bad/shops"], ["POST", "albums/bad/shops"], ["PATCH", "scans/bad"], ["GET", "scans"], ["DELETE", "scans/bad"], ["GET", "library"],
     ["POST", "analytics"], ["POST", "library"], ["PATCH", "library/bad"], ["DELETE", "library/bad"]]) {
     const response = await request.fetch("/api/" + path, { method });
     expect(response.status()).toBe(401);
@@ -13,96 +13,119 @@ test("personal discovery rejects anonymous requests before validation", async ({
   }
 });
 
-test("navigation and filters slide the active highlight unless motion is reduced", async ({ page, baseURL }) => {
-  const { pool, auth, register } = testAuth();
-  const email = randomUUID() + "@example.com";
-  const password = randomUUID();
-  try {
-    await (await register(email, password))();
-    await login(page, email, password, baseURL!, auth);
-    await page.emulateMedia({ reducedMotion: "no-preference" });
-    await expect(page.getByText("Your confirmed scans will appear here.")).toBeVisible();
-    // Inspect at selection time so slow test runners can't miss a short animation.
-    await page.evaluate(() => {
-      new MutationObserver(records => {
-        for (const { target } of records) {
-          if (!(target instanceof HTMLElement) || !target.matches('[aria-current="page"], [aria-pressed="true"]')) continue;
-          const sliding = target.getAnimations({ subtree: true }).some(({ effect }) =>
-            effect instanceof KeyframeEffect && effect.getKeyframes().some(frame => frame.transform),
-          );
-          target.dataset.sliding = String(sliding);
-        }
-      }).observe(document.body, { subtree: true, attributeFilter: ["aria-current", "aria-pressed"] });
-    });
+test.describe("navigation and manual discovery", () => {
+  // Keep the mock search responses under Playwright's control across navigations.
+  test.use({ serviceWorkers: "block" });
 
-    const library = page.getByRole("link", { name: "Library", exact: true });
-    await library.click();
-    await expect(library).toHaveAttribute("data-sliding", "true");
-    const filters = page.getByRole("group", { name: "Filter library" });
-    const want = filters.getByRole("button", { name: "Want" });
-    await want.click();
-    await expect(want).toHaveAttribute("data-sliding", "true");
-
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    const have = filters.getByRole("button", { name: "Have" });
-    await have.click();
-    await expect(have).toHaveAttribute("data-sliding", "false");
-
-    await page.getByRole("link", { name: "Profile", exact: true }).click();
-    await page.getByRole("link", { name: "History", exact: true }).click();
-    const views = page.getByRole("group", { name: "History view" });
-    const digs = views.getByRole("button", { name: "Digs" });
-    const scans = views.getByRole("button", { name: "All" });
-    await page.emulateMedia({ reducedMotion: "no-preference" });
-    await digs.click();
-    await expect(digs).toHaveAttribute("data-sliding", "true");
-    await scans.click();
-    await expect(scans).toHaveAttribute("data-sliding", "true");
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await digs.click();
-    await expect(digs).toHaveAttribute("data-sliding", "false");
-    await test.step("one search merges matches and verification enters History before an optional Library save", async () => {
-      await page.goto("/home");
-      const group = randomUUID();
-      const title = "Moon " + group.slice(0, 8);
-      const url = "https://musicbrainz.org/release-group/" + group;
-      await pool.query(`insert into albums (id,musicbrainz_release_group_id,title,artist_credit,metadata,provenance,fetched_at)
-        values ($1,$2,$3,'Artist','{}',$4,now())`, [randomUUID(), group, title, { source: "musicbrainz", entity: "release-group", url }]);
-      const match = { musicbrainzId: group, title, artist: "Artist", firstReleaseDate: null };
-      let searches = 0;
-      await page.route("**/api/albums/search?*", route => {
-        if (++searches === 1) return route.fulfill({ status: 503, json: {} });
-        return route.fulfill({ json: { candidates: [match, { ...match, musicbrainzId: randomUUID(), title: "Another" }] } });
+  test("navigation and filters slide the active highlight unless motion is reduced", async ({ page, baseURL }) => {
+    const { pool, auth, register } = testAuth();
+    const email = randomUUID() + "@example.com";
+    const password = randomUUID();
+    try {
+      await (await register(email, password))();
+      await login(page, email, password, baseURL!, auth);
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await expect(page.getByText("Your confirmed scans will appear here.")).toBeVisible();
+      // Inspect at selection time so slow test runners can't miss a short animation.
+      await page.evaluate(() => {
+        new MutationObserver(records => {
+          for (const { target } of records) {
+            if (!(target instanceof HTMLElement) || !target.matches('[aria-current="page"], [aria-pressed="true"]')) continue;
+            const sliding = target.getAnimations({ subtree: true }).some(({ effect }) =>
+              effect instanceof KeyframeEffect && effect.getKeyframes().some(frame => frame.transform),
+            );
+            target.dataset.sliding = String(sliding);
+          }
+        }).observe(document.body, { subtree: true, attributeFilter: ["aria-current", "aria-pressed"] });
       });
-      await page.getByRole("button", { name: "Search by artist or album" }).click();
-      const modal = page.getByRole("dialog", { name: "Search by artist or album" });
-      await modal.getByRole("searchbox").fill(title);
-      await modal.getByRole("button", { name: "Search", exact: true }).click();
-      const verify = modal.getByRole("button", { name: "Verify " + title + " by Artist" });
-      await expect(verify).toBeVisible();
-      await modal.getByRole("button", { name: "Try again" }).click();
-      await expect(modal.getByRole("listitem")).toHaveCount(2);
-      await expect(modal).not.toContainText(/Deeg|MusicBrainz/i);
-      expect((await (await page.request.get("/api/scans")).json()).items).toHaveLength(0);
-      await verify.click();
-      await expect(modal.getByText("Added to History", { exact: true })).toBeVisible();
-      expect((await (await page.request.get("/api/library")).json()).items).toHaveLength(0);
-      expect((await (await page.request.get("/api/scans")).json()).items).toMatchObject([{ title, manualSearch: true }]);
-      await modal.getByRole("button", { name: "Add to Library · " + title }).click();
-      await page.getByRole("button", { name: /Want Save for later/ }).click();
-      await expect(modal.getByRole("button", { name: /Want · Change library/ })).toBeVisible();
-      await modal.getByRole("button", { name: "Close search" }).click();
-      await page.getByRole("link", { name: "View history" }).click();
-      await expect(page.getByText(/Verified by search/)).toBeVisible();
-      await expect(page.getByRole("button", { name: /Edit shop/ })).toHaveCount(0);
-      await page.getByRole("button", { name: "Delete search for " + title }).click();
-      await page.getByRole("button", { name: "Confirm delete" }).click();
-      await expect(page.getByText("Search deleted.", { exact: true })).toBeVisible();
-      expect((await (await page.request.get("/api/library")).json()).items).toMatchObject([{ title, status: "want" }]);
-    });
-  } finally {
-    await pool.end();
-  }
+
+      const library = page.getByRole("link", { name: "Library", exact: true });
+      await library.click();
+      await expect(library).toHaveAttribute("data-sliding", "true");
+      const filters = page.getByRole("group", { name: "Filter library" });
+      const want = filters.getByRole("button", { name: "Want" });
+      await want.click();
+      await expect(want).toHaveAttribute("data-sliding", "true");
+
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const have = filters.getByRole("button", { name: "Have" });
+      await have.click();
+      await expect(have).toHaveAttribute("data-sliding", "false");
+
+      await page.getByRole("link", { name: "Profile", exact: true }).click();
+      await page.getByRole("link", { name: "History", exact: true }).click();
+      const views = page.getByRole("group", { name: "History view" });
+      const digs = views.getByRole("button", { name: "Digs" });
+      const scans = views.getByRole("button", { name: "All" });
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await digs.click();
+      await expect(digs).toHaveAttribute("data-sliding", "true");
+      await scans.click();
+      await expect(scans).toHaveAttribute("data-sliding", "true");
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await digs.click();
+      await expect(digs).toHaveAttribute("data-sliding", "false");
+      await test.step("one search merges matches and verification enters History before an optional Library save", async () => {
+        await page.goto("/home");
+        const group = randomUUID();
+        const title = "Moon " + group.slice(0, 8);
+        const url = "https://musicbrainz.org/release-group/" + group;
+        await pool.query(`insert into albums (id,musicbrainz_release_group_id,title,artist_credit,metadata,provenance,fetched_at)
+          values ($1,$2,$3,'Artist','{}',$4,now())`, [randomUUID(), group, title, { source: "musicbrainz", entity: "release-group", url }]);
+        const match = { musicbrainzId: group, title, artist: "Artist", firstReleaseDate: null };
+        let searches = 0;
+        await page.route("**/api/albums/search?*", route => {
+          if (++searches === 1) return route.fulfill({ status: 503, json: {} });
+          return route.fulfill({ json: { candidates: [match, { ...match, musicbrainzId: randomUUID(), title: "Another" }] } });
+        });
+        await page.getByRole("button", { name: "Search by artist or album" }).click();
+        const modal = page.getByRole("dialog", { name: "Search by artist or album" });
+        await modal.getByRole("searchbox").fill(title);
+        await modal.getByRole("button", { name: "Search", exact: true }).click();
+        const verify = modal.getByRole("button", { name: "Verify " + title + " by Artist" });
+        await expect(verify).toBeVisible();
+        await expect(modal.getByRole("alert")).toContainText("Some results couldn’t load.");
+        await modal.getByRole("button", { name: "Try again" }).click();
+        await expect.poll(() => searches).toBe(2);
+        await expect(modal.getByRole("listitem")).toHaveCount(2);
+        await expect(modal).not.toContainText(/Deeg|MusicBrainz/i);
+        expect((await (await page.request.get("/api/scans")).json()).items).toHaveLength(0);
+        await verify.click();
+        await expect(modal.getByText("Added to History", { exact: true })).toBeVisible();
+        expect((await (await page.request.get("/api/library")).json()).items).toHaveLength(0);
+        expect((await (await page.request.get("/api/scans")).json()).items).toMatchObject([{ title, manualSearch: true }]);
+        await modal.getByRole("button", { name: "Add to Library · " + title }).click();
+        await page.getByRole("button", { name: /Want Save for later/ }).click();
+        await expect(modal.getByRole("button", { name: /Want · Change library/ })).toBeVisible();
+        await modal.getByRole("button", { name: "Close search" }).click();
+        await page.getByRole("link", { name: "View history" }).click();
+        await expect(page.getByText(/Verified by search/)).toBeVisible();
+        await expect(page.getByRole("button", { name: /Edit shop/ })).toBeVisible();
+        await page.getByRole("button", { name: "Delete search for " + title }).click();
+        await page.getByRole("button", { name: "Confirm delete" }).click();
+        await expect(page.getByText("Search deleted.", { exact: true })).toBeVisible();
+        const { items } = await (await page.request.get("/api/library")).json();
+        expect(items).toMatchObject([{ title, status: "want" }]);
+        const shopId = randomUUID();
+        const name = "Records " + shopId.slice(0, 8);
+        await pool.query(`insert into shops (id,slug,name,address,neighbourhood,city,country)
+          values ($1,$2,$3,'1 Road','North','City','GR')`, [shopId, shopId, name]);
+        const generation = page.waitForRequest(req => req.method() === "POST" && req.url().endsWith("/insights"));
+        await page.goto("/albums/" + items[0].albumId);
+        expect((await generation).headers()["idempotency-key"]).toBe("automatic");
+        await page.getByRole("button", { name: "Add shop" }).click();
+        await page.getByRole("button", { name: new RegExp(name) }).click();
+        await expect(page.getByRole("link", { name: /View dig/ })).toBeVisible();
+        await page.getByRole("button", { name: "Edit shop" }).click();
+        await page.getByRole("button", { name: "Remove shop" }).click();
+        await expect(page.getByRole("button", { name: "Add shop" })).toBeVisible();
+        await expect(page.getByRole("link", { name: /View dig/ })).toHaveCount(0);
+        expect((await (await page.request.get("/api/scans")).json()).items).toMatchObject([{ title, shop: null }]);
+      });
+    } finally {
+      await pool.end();
+    }
+  });
 });
 
 test("distinct sessions sync history and library while another account stays isolated", async ({ page, browser, baseURL }) => {
@@ -188,7 +211,8 @@ test("distinct sessions sync history and library while another account stays iso
     const repeat = await second.request.post(api, { data, headers });
     expect(repeat.status()).toBe(200);
     expect(await repeat.json()).toEqual(await response.json());
-    const mark = api + "/" + (await response.json()).id;
+    const savedId = (await response.json()).id;
+    const mark = api + "/" + savedId;
     expect((await foreign.request.patch(mark, { headers, data: { status: "have" } })).status()).toBe(404);
     expect((await page.request.patch(mark, { headers, data: { status: "bad" } })).status()).toBe(400);
     await page.route("**" + mark, route => route.fulfill({ status: 503, json: {} }), { times: 1 });
@@ -255,12 +279,15 @@ test("distinct sessions sync history and library while another account stays iso
     await expect(toast).toHaveText("Scan deleted.");
     await second.reload();
     await second.getByRole("link", { name: /Night Sky/ }).click();
-    await expect(second.getByText("Scan this album")).toBeVisible();
-    const blocked = await second.request.post("/api/albums/" + albumId + "/insights", {
-      headers: { ...headers, "Idempotency-Key": randomUUID() }, data: {},
-    });
-    expect(blocked.status()).toBe(409);
-    expect((await blocked.json()).error.code).toBe("SCAN_REQUIRED");
+    await expect(second.getByText("Scan this album")).toHaveCount(0);
+    await expect(second.getByRole("button", { name: "Retry insights" })).toBeVisible();
+    await expect(second.getByRole("button", { name: "Add shop" })).toBeVisible();
+    const assignment = "/api/albums/" + albumId + "/shops";
+    const branch = { libraryItemId: savedId, shopId: randomUUID() };
+    expect((await foreign.request.post(assignment, { headers, data: branch })).status()).toBe(404);
+    expect((await second.request.post(assignment, { headers, data: { ...branch, userId: email } })).status()).toBe(400);
+    expect((await second.request.post(assignment, { headers: { origin: "https://example.invalid" }, data: branch })).status()).toBe(403);
+    expect((await (await second.request.get("/api/scans")).json()).items).toHaveLength(0);
     await second.goto("/library");
     await second.getByLabel("Artist or album").fill("sky");
     await second.getByRole("button", { name: "Search" }).click();

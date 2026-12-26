@@ -50,7 +50,7 @@ export default function Privacy() {
         deeg saves scan results and times, optional shop associations,
         library choices, AI preferences, sound descriptions and your edits.
         It uses these to group visits and show connections between albums.
-        Opening a scanned album can automatically send album details to
+        Opening an album in History or Library can automatically send album details to
         your AI provider for a missing description. Your shop choices and
         personal edits stay out of those requests.
       </p>

@@ -19,7 +19,7 @@ For example, scanning the same wanted record twice at one shop and once at anoth
 
 ## Corrections and privacy
 
-Use **Edit shop** in History or **Add shop** or **Edit shop** on the album to correct one scan. This can regroup digs and change recency. It leaves the active selection and Library status alone. Removing the last scan removes the album’s encounter history.
+Use **Edit shop** in History or **Add shop** or **Edit shop** on the album to correct one scan or verified search. Assigning a shop to a Library-only album adds it to History at its original save time. Unassigned searches stay outside digs. This can regroup digs and change recency. It leaves the active selection and Library status alone. Removing the last scan removes the album’s encounter history.
 
 The directory is shared among signed-in users. Each person sees only their own activity. Shop IDs stay out of recognition and metadata requests. Operators review each physical branch, keep its identity through renames and deactivate closed branches to preserve history. Only public business contacts belong in the registry.
 

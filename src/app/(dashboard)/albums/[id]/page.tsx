@@ -8,7 +8,7 @@ import { Suspense } from "react";
 import { AlbumCover } from "@/features/discovery/album-cover";
 import { albumArtwork } from "@/server/services/artwork";
 import Link from "next/link";
-import { ArrowLeft, ArrowUpRight, AudioLines, BadgeCheck } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, BadgeCheck } from "lucide-react";
 import { getDb } from "@/db";
 import { requireUser } from "@/server/session";
 import { albumService } from "@/server/services/albums";
@@ -76,7 +76,7 @@ export default async function AlbumDetails({
         </Link>
         <h1>Album details</h1>
         <p className="mt-4">
-          This album isn’t available. Confirm a scan to view it here.
+          This album isn’t available. Scan a cover or verify a search to view it here.
         </p>
       </>
     );
@@ -115,28 +115,13 @@ export default async function AlbumDetails({
               </>
             )}
           </p>
-          {album.hasScan && <AlbumShopSummary albumId={album.id} />}
-          {album.hasScan || album.insights ? (
-            <AlbumInsights
-              key={JSON.stringify([album.id, album.insights?.revision, album.insights?.genreSource, album.insights?.genres])}
-              source={album.provenance.url}
-              albumId={album.id}
-              initial={album.insights}
-            />
-          ) : (
-            <section className="space-y-2 border-t pt-5">
-              <h2 className="flex items-center gap-2 text-xl font-bold">
-                <AudioLines aria-hidden className="text-accent" />
-                About the sound
-              </h2>
-              <p>
-                <Link className="underline" href="/home">
-                  Scan this album
-                </Link>{" "}
-                to generate insights.
-              </p>
-            </section>
-          )}
+          <AlbumShopSummary albumId={album.id} />
+          <AlbumInsights
+            key={JSON.stringify([album.id, album.insights?.revision, album.insights?.genreSource, album.insights?.genres])}
+            source={album.provenance.url}
+            albumId={album.id}
+            initial={album.insights}
+          />
           <p className="mt-6 flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
             <BadgeCheck aria-hidden size={17} />
             Verified with
@@ -180,7 +165,7 @@ export default async function AlbumDetails({
           ))}
         </section>
       </div>
-      {album.hasScan && <DiscoveredAt albumId={album.id} />}
+      <DiscoveredAt albumId={album.id} libraryItemId={album.libraryItemId} />
       {credits && <AlbumCredits key={album.id} albumId={album.id} initial={{
         details: flags.display ? credits.details : null,
         stale: credits.stale, refresh: flags.fetch && credits.refresh,

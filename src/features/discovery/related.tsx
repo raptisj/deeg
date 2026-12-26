@@ -56,10 +56,10 @@ export function Related({
     if (!results) return <p>Checking your history and library…</p>;
     if (!results.items.length) {
       if (connections)
-        return <p>No close matches yet among your scanned or saved albums.</p>;
+        return <p>No close matches yet among your discovered or saved albums.</p>;
       return (
         <p>
-          No close matches yet among your scanned or saved albums with insights.
+          No close matches yet among your discovered or saved albums with insights.
         </p>
       );
     }
@@ -145,7 +145,7 @@ export function Related({
                 <div className="mt-auto flex items-center gap-2 text-sm text-muted-foreground">
                   <Icon aria-hidden size={16} />
                   <time dateTime={date}>
-                    {item.savedAt ? "Saved" : "Scanned"}{" "}
+                    {item.savedAt ? "Saved" : "Discovered"}{" "}
                     {formatLibraryTime(new Date(date), now, "date")}
                   </time>
                 </div>

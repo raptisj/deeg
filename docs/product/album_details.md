@@ -12,13 +12,13 @@ Choose **Open album** after verifying a search, **View album** after a [scan](sc
 | **+** or current status | Add the album to [Library](library.md), change Want or Have, or remove it. |
 | **About the sound** | Read an AI interpretation based on album metadata. Edit the text and tags privately or restore the original. These edits leave the verified artist, title and date unchanged. |
 | **Find a stream** | Search Spotify, YouTube or Bandcamp in a new tab using the verified artist and title. The listener chooses the result on that service. Availability and edition can vary. |
-| **Discovered at** | With scan history, review [shop encounters](record_shops.md), correct a scan’s shop or open the associated dig. |
+| **Discovered at** | Add a shop to a saved album or review [shop encounters](record_shops.md), correct a scan’s shop or open the associated dig. |
 | **Album credits** | When enabled and available, inspect performers and producers for a [reference edition](musicbrainz_enrichment.md). |
 | **Related discoveries** | Open up to three other albums from this account. [Shared sound tags](controlled_vocabulary.md) and optional documented musical connections explain why they appear. |
 
 ## When does opening an album cost anything?
 
-A visible album page can automatically request a missing interpretation from the default provider for a scanned album. This may incur charges. The provider receives verified metadata for this step. The description is an interpretation without audio analysis. Prefetching a page, reading a compatible saved interpretation and calculating related matches each avoid new generation.
+A visible album page can automatically request a missing interpretation from the default provider for any verified album in History or Library. This may incur charges. The provider receives verified metadata for this step. The description is an interpretation without audio analysis. Prefetching a page, reading a compatible saved interpretation and calculating related matches each avoid new generation.
 
 If generation fails, the verified album and listening searches remain usable. Check [AI settings](ai_settings.md) and choose **Retry insights** to authorize another attempt. Reopening the same failed attempt does not automatically retry it. Switching the default provider can select a different saved interpretation or require a new one.
 
@@ -31,7 +31,7 @@ When artwork is enabled, deeg checks the Cover Art Archive after confirmation an
 | What remains in this account | Access |
 | --- | --- |
 | At least one confirmed scan, with or without a Library entry | Open the album and request missing insights. |
-| Verified search or Library entry without a photo scan | Open the album and read compatible saved insights. Choose **Scan this album** to enable new generation. |
+| Verified search or Library entry without a photo scan | Open the album to read or generate insights from verified metadata. New hosted insights use one daily scan. |
 | Neither | The album is unavailable through the old URL. A cached interpretation or another person’s link does not grant access. |
 
 See [album API](../API.md#albums-and-insights), [artwork behavior](../METADATA.md#optional-album-artwork), [insight reuse](../AI.md#insights) and [album tests](../../tests/integration/album-scenarios.ts).

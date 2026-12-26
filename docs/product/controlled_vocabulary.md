@@ -4,7 +4,7 @@
 
 ## Read and edit an interpretation
 
-Opening a scanned album can request missing insights from the default provider and incur charges. The app first looks for a compatible private interpretation for the same album, provider and model. Personal edits take priority, then the current prompt, then the newest compatible version. Library-only access can read existing insights. A failed automatic attempt requires an explicit retry.
+Opening an album in History or Library can request missing insights from the default provider and incur charges. The app first looks for a compatible private interpretation for the same album, provider and model. Personal edits take priority, then the current prompt, then the newest compatible version. A photo is unnecessary for generation. A failed automatic attempt requires an explicit retry.
 
 **About the sound** has five groups with up to five current selections each. They cover genres, subgenres, moods, musical characteristics and instrumentation. Expand a group on small screens to see more than the first three.
 

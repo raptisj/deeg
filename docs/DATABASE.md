@@ -21,7 +21,7 @@ Migration 0013 creates `insight_vocabulary` with one derived row per owned inter
 
 Migration 0011 adds nullable `scans.captured_at` without backfilling existing rows. The partial `scan_timeline` index orders completed rows by user, `coalesce(captured_at, scanned_at)` and scan ID. Server timestamps still record creation and confirmation.
 
-- A verified standalone search uses a completed `scans` row with `candidates.source` set to `catalogue`, a server confirmation time and a namespaced idempotency key scoped to the verification and release group. No search text is stored in this row. It grants History access without granting a photo scan for billing, AI generation, shops or digs.
+- A verified standalone search uses a completed `scans` row with `candidates.source` set to `catalogue`, a server confirmation time and a namespaced idempotency key scoped to the verification and release group. No search text is stored in this row. It supports insight generation and becomes part of a dig only when assigned a shop. Adding a shop to a Library-only album creates one such entry at the original save time.
 - `scans` allows repeat visits to an album. An account and idempotency key identify one submission. Each transition checks the previous status and revision so concurrent retries cannot both advance the scan.
 - `library_items` allows one entry per account and album. Status is `want` or `have`. Migration 0007 preserves existing IDs and save dates, defaults previous bookmarks to `want` and keeps a writable `bookmarks` view for the previous server during rollout. It initializes `updated_at` at migration time for existing rows. History and library cursors preserve microsecond timestamps and use record IDs to break ties.
 - `album_insights` stores one interpretation per account, album, provider, model and prompt version. Legacy rows without an owner remain inaccessible.
@@ -30,7 +30,7 @@ Migration 0011 adds nullable `scans.captured_at` without backfilling existing ro
 ## Settings and usage
 
 - `user_settings` holds the account’s provider and billing choice. `ai_credentials` allows one key per account and provider.
-- Each `ai_usage` request ID is unique. A linked scan must belong to the same account. Deleting a scan detaches usage in the same transaction, preserving hosted quota through a separate ID per scan and UTC day.
+- Each `ai_usage` request ID is unique. A linked discovery must belong to the same account. Hosted generation for a Library-only album uses the owned Library item UUID as its detached quota ID. An explicit shop assignment transfers these reservations to the resulting History entry. Deleting a scan detaches usage in the same transaction, preserving hosted quota through a separate ID per scan and UTC day.
 - Usage records block account deletion until a retention or anonymization policy is implemented.
 
 ## Release-group genre evidence

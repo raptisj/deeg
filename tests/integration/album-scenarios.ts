@@ -8,6 +8,7 @@ import { readAIConfig } from "../../src/server/ai/config";
 import type { AIProvider } from "../../src/server/ai/contracts";
 import { AIError } from "../../src/server/ai/errors";
 import { metadataRepository } from "../../src/server/repositories/metadata";
+import { discoveryRepository } from "../../src/server/repositories/discovery";
 import { aiService } from "../../src/server/services/ai";
 import { albumArtwork } from "../../src/server/services/artwork";
 import { albumService } from "../../src/server/services/albums";
@@ -199,6 +200,40 @@ export function albumScenarios(db: NodePgDatabase) {
     expect(rows.find((row) => row.requestId === key)?.status).toBe("unknown");
     expect(rows.every((row) => row.billingMode === "byok")).toBe(true);
   });
+
+  for (const source of ["search", "library"] as const) {
+    test(source + " insights use verified facts, share one hosted slot and never identify a cover", async () => {
+      const { owner, album, client, ai } = await fixture();
+      const repo = discoveryRepository(db, owner);
+      if (source === "library") await repo.save(album.id, "have", album.musicbrainzId);
+      else {
+        const [match] = await repo.catalogue({ ids: [album.musicbrainzId] });
+        await repo.recordSearch(match, randomUUID());
+      }
+      const limits = { ...config, hosted: { limit: 1, reserve: 5, budget: 10000 } };
+      await ai.configure({ preferredProvider: "openai", billingMode: "hosted" });
+      const service = albumService(db, owner, limits, () => client);
+      const hosted = aiService(db, owner, limits, () => client);
+      expect((await hosted.usage()).used).toBe(0);
+      const generate = () => service.generate(album.id, "automatic");
+      await Promise.all([generate(), generate()]);
+      await generate();
+      expect(client.identifyAlbum).not.toHaveBeenCalled();
+      expect(client.enrichAlbum).toHaveBeenCalledTimes(1);
+      expect(client.enrichAlbum.mock.calls[0][0]).toEqual({
+        musicbrainzReleaseGroupId: album.musicbrainzId, artist: album.artist,
+        title: album.title, firstReleaseDate: album.firstReleaseDate,
+      });
+      expect((await hosted.usage()).used).toBe(1);
+      expect((await repo.list("scans", { limit: 20 })).items).toHaveLength(source === "search" ? 1 : 0);
+      const another = await metadataRepository(db).save({
+        title: "Another", artist: "Example", firstReleaseDate: null, musicbrainzId: randomUUID(),
+      }, new Date());
+      await repo.save(another.id, "want", another.musicbrainzId);
+      await expect(service.generate(another.id, "automatic")).rejects.toMatchObject({ code: "QUOTA" });
+      expect(client.enrichAlbum).toHaveBeenCalledTimes(1);
+    });
+  }
 
   test("hosted generation uses the same scan allowance and reserves only on a cache miss", async () => {
     const { owner, album, client, confirm, ai } = await fixture();

@@ -264,7 +264,7 @@ function Results({
     }
     return (
       <div className="flex flex-wrap gap-2">
-        {!item.manualSearch && <EditScanShop id={item.id} shop={item.shop} />}
+        <EditScanShop id={item.id} shop={item.shop} />
         <LoadingButton
           loading={removing}
           variant="outline"

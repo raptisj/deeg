@@ -8,11 +8,11 @@
 
 ## Insights
 
-- Opening a scanned album requests missing insights from verified metadata. Keep the generation source in the response metadata. Omit the provider name from the Genre heading. Never claim audio analysis or send Spotify content to AI.
+- Opening an album in History or Library requests missing insights from verified metadata. Keep the generation source in the response metadata. Omit the provider name from the Genre heading. Never claim audio analysis or send Spotify content to AI.
 - Reuse saved insights within the same account, album, selected provider and configured model. Cached results remain readable without a working key. New generation uses `enrich_v2`. Both SDKs use the same [instructions and compact lists](../src/server/ai/enrichment.mts) and a five-item schema for each of the five sections. The twelve-item reader remains for saved history.
 - The [repository](../src/server/repositories/insights.ts) considers the current prompt and explicitly reviewed compatible prompts. The compatible historical prompt is `enrich_v1`. Before changing the generator, review compatibility again. Unknown versions and ownerless rows remain inaccessible.
 - Prefer a personal version, then the current prompt, then the most recently created compatible record. Break ties by ascending record UUID. Album details, edit, restore, generation and Related discoveries use the same selection. Restore clears the selected edit and repeats selection.
-- Check for compatible saved content before reserving usage or contacting a provider. Missing or stale vocabulary data does not invalidate a saved interpretation. Malformed saved content blocks paid replacement. Library-only access cannot start generation.
+- Check for compatible saved content before reserving usage or contacting a provider. Missing or stale vocabulary data does not invalidate a saved interpretation. Malformed saved content blocks paid replacement. A verified search or Library item grants the same insight access as a confirmed photo scan.
 - Both prompts share the same automatic request identity. Reloading after a failed or uncertain attempt cannot trigger another charge. A new attempt requires **Retry insights**.
 
 When `AI_ENRICHMENT_PAUSED=true`, a compatible cache hit is still returned. A miss stops before a new enrichment reservation, including manual retries. Identification is independent.
@@ -26,7 +26,7 @@ Ask for the strongest two or three supported tags per field and permit empty arr
 ## Billing
 
 - Use the selected provider and billing mode. Stop if the personal key fails. Never switch automatically.
-- Count each hosted scan once per UTC day, including insights for that scan. Deleting history does not restore quota.
+- Count each hosted scan once per UTC day, including insights for that scan. Verification is free. For an album without a photo scan, reserve one daily slot for hosted generation against the verified search or Library item. Reuse that slot on same-day retries and reserve the cost of each new call. Deleting history does not restore quota.
 - Reserve the maximum cost of each provider call against the shared daily budget. Replace it with the estimated cost when available. Unknown costs retain the full reservation for the day. Duplicate requests and cache hits incur no additional charge.
 
 ## Similarity

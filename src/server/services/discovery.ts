@@ -2,7 +2,7 @@ import "server-only";
 import { mbid } from "../../lib/metadata";
 import { track } from "../analytics";
 import { shopRepository } from "../repositories/shops";
-import { editShop } from "../../lib/shops";
+import { assignSavedShop, editShop } from "../../lib/shops";
 import { z } from "zod";
 import { getDb } from "../../db";
 import { parseDiscoveryQuery, saveLibraryItem, savedLibraryItem, updateLibraryItem, type Collection } from "../../lib/discovery";
@@ -93,6 +93,16 @@ export function listShopScans(request: Request, rawId: string) {
     const query = parseDiscoveryQuery(new URL(request.url).searchParams);
     if (!id || !query || query.status === "have" || query.q) throw new AIError("INVALID_INPUT");
     return discoveryRepository(getDb(), owner).list("scans", query, id);
+  });
+}
+
+export function assignAlbumShop(request: Request, rawId: string) {
+  return accountRoute(request, async (owner, input) => {
+    const id = z.uuid().safeParse(rawId).data;
+    const data = assignSavedShop.safeParse(input).data;
+    if (!id || !data || new URL(request.url).search) throw new AIError("INVALID_INPUT");
+    await shopRepository(getDb(), owner).assignSaved(id, data.libraryItemId, data.shopId);
+    return { shopId: data.shopId };
   });
 }
 

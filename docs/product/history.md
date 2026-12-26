@@ -4,10 +4,10 @@
 
 ## Find a scan
 
-Open **Profile → History** or **View history** from Home. **All** lists confirmed scans and verified searches newest first. **Digs** groups photo scans into [visits](digs.md). Returning to All resumes the submitted search. Home’s recent scans exclude scans already shown in the current dig.
+Open **Profile → History** or **View history** from Home. **All** lists confirmed scans and verified searches newest first. **Digs** groups photo scans and shop-assigned searches into [visits](digs.md). Returning to All resumes the submitted search. Home’s recent scans exclude scans already shown in the current dig.
 
 - A confirmed cover appears at the time it was photographed or selected. Older entries and invalid capture times use confirmation time. A [saved cover](saved_covers.md) confirmed this evening can therefore appear among this morning’s scans.
-- From Home, search by artist or album and choose **Verify**. The album appears as **Verified by search** even if you skip adding it to your Library. **Delete search** removes just that encounter. Only photo scans have shop controls.
+- From Home, search by artist or album and choose **Verify**. The album appears as **Verified by search** even if you skip adding it to your Library. **Delete search** removes just that encounter. Choose **Edit shop** to include the discovery in a shop visit. Clearing the shop removes the search from Digs and keeps it in History.
 - Search for part of an artist name or album title, ignoring case. **Clear** returns to the full list. Search covers this account’s completed scans and verified searches. Pending, failed and unconfirmed attempts stay outside History.
 - Open a row to see [album details](album_details.md). The same album may appear many times, each with its own time and optional branch. An empty list can mean there are no confirmations yet or that the current search has no matches.
 

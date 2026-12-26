@@ -13,7 +13,7 @@ import { useActiveShop } from "./active-shop";
 type PickerProps = {
   label: string;
   current?: Shop | null;
-  mode: "session" | "history" | "cover";
+  mode: "session" | "history" | "cover" | "library";
   disabled?: boolean;
   onSelect: (shop: Shop | null) => void;
 };
@@ -126,7 +126,9 @@ export function ShopPicker(props: PickerProps) {
             <Dialog.Description className="mt-1 text-sm text-muted-foreground">
               {session
                 ? "New scans will include this shop privately until you clear your selection, switch shops or take a two-hour break."
-                : "This changes only this scan. Your active shop stays the same."}
+                : props.mode === "library"
+                  ? "This adds the album to History on its original save date. Your active shop stays the same."
+                  : "This changes only this entry. Your active shop stays the same."}
             </Dialog.Description>
           </div>
           <div className="-mx-1 grid content-start gap-4 overflow-y-auto overscroll-contain px-1 py-1">
@@ -165,29 +167,32 @@ export function ShopControl() {
   );
 }
 
-export function EditScanShop({ id, shop, label = "Edit shop" }: {
+export function EditScanShop({ id, shop, label = "Edit shop", libraryItemId }: {
   id: string;
   shop?: Shop | null;
   label?: string;
+  libraryItemId?: string;
 }) {
   const client = useQueryClient();
   const toast = useToast();
   const edit = useMutation({
     mutationFn: (next: Shop | null) =>
-      request("/api/scans/" + id, editShop, {
-        method: "PATCH",
-        ...jsonBody({ shopId: next?.id ?? null }),
+      request(libraryItemId ? "/api/albums/" + id + "/shops" : "/api/scans/" + id, editShop, {
+        method: libraryItemId ? "POST" : "PATCH",
+        ...jsonBody({ libraryItemId, shopId: next?.id ?? null }),
       }),
     onSuccess: () => {
-      toast("Scan updated.");
+      toast("Shop updated.");
       return invalidateLibrary(client, "scans");
     },
-    onError: () =>
-      toast("Couldn’t update this scan. Choose a shop again.", "error"),
+    onError: () => {
+      toast("Couldn’t update this entry. Choose a shop again.", "error");
+      if (libraryItemId) void client.invalidateQueries({ queryKey: ["shops", "album", id] });
+    },
   });
   return (
     <ShopPicker
-      mode="history"
+      mode={libraryItemId ? "library" : "history"}
       label={label}
       current={shop}
       disabled={edit.isPending}

@@ -1,8 +1,10 @@
 import "server-only";
-import { latestScanId, manualSearch, scanTime } from "./scan-time";
+import { randomUUID } from "node:crypto";
+import { fromVerifiedRow } from "./metadata";
+import { latestScanId, scanTime } from "./scan-time";
 import { and, asc, count, countDistinct, desc, eq, max, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import { libraryItems, scans, shopLinks, shops } from "../../db/schema/app";
+import { aiUsage, albums, libraryItems, scans, shopLinks, shops } from "../../db/schema/app";
 import { albumShops, shopList } from "../../lib/shops";
 import { AIError } from "../ai/errors";
 import { digTimeline } from "./digs";
@@ -49,10 +51,10 @@ export function shopRepository(db: NodePgDatabase, owner: { id: string }) {
         select id, count(*) over (partition by visit)::int as dig_scans from timeline
       ) as visits`;
       const rows = await db.select({
-        id: scans.id, scannedAt: scanTime, digScans: sql<number>`visits.dig_scans`,
+        id: scans.id, scannedAt: scanTime, digScans: sql<number>`coalesce(visits.dig_scans, 0)`,
         shop: { ...shopFields, slug: shops.slug, active: shops.active },
       }).from(scans)
-        .innerJoin(visits, sql`visits.id = ${scans.id}`)
+        .leftJoin(visits, sql`visits.id = ${scans.id}`)
         .leftJoin(shops, eq(scans.shopId, shops.id))
         .where(and(scope.scans, eq(scans.status, "completed"), eq(scans.albumId, albumId)))
         .orderBy(desc(scanTime), desc(scans.id));
@@ -62,11 +64,36 @@ export function shopRepository(db: NodePgDatabase, owner: { id: string }) {
         scans: group.map(({ id, scannedAt, digScans }) => ({ id, digScans, scannedAt: scannedAt?.toISOString() })),
       })));
     },
+    // A Library-only save becomes a dated encounter only on explicit assignment.
+    async assignSaved(albumId: string, libraryItemId: string, shopId: string) {
+      await db.transaction(async tx => {
+        const [saved] = await tx.select({ album: albums })
+          .from(libraryItems).innerJoin(albums, eq(albums.id, libraryItems.albumId))
+          .where(and(scope.record(libraryItems, libraryItemId), eq(libraryItems.albumId, albumId)))
+          .for("update", { of: libraryItems });
+        const verified = saved && fromVerifiedRow(saved.album);
+        if (!verified) throw new AIError("NOT_FOUND");
+        if (!await activeShop(tx, shopId)) throw new AIError("INVALID_INPUT");
+        const [existing] = await tx.select({ id: scans.id }).from(scans)
+          .where(and(scope.scans, eq(scans.albumId, albumId), eq(scans.status, "completed"))).limit(1);
+        if (existing) throw new AIError("HISTORY_CHANGED");
+        const { musicbrainzId, artist, title, firstReleaseDate } = verified;
+        const [created] = await tx.insert(scans).values({
+          userId: owner.id, albumId, shopId, status: "completed", scannedAt: sql`(select ${libraryItems.savedAt} from ${libraryItems} where ${scope.record(libraryItems, libraryItemId)})`,
+          idempotencyKey: "library:" + libraryItemId,
+          candidates: { source: "catalogue", revision: randomUUID(),
+            selected: { musicbrainzId, artist, title, firstReleaseDate } },
+        }).returning({ id: scans.id });
+        // Carry over the existing quota slot if insights preceded assignment.
+        await tx.update(aiUsage).set({ scanId: created.id, detachedQuotaId: null })
+          .where(and(eq(aiUsage.userId, owner.id), eq(aiUsage.detachedQuotaId, libraryItemId)));
+      });
+    },
     async edit(id: string, shopId: string | null) {
       await db.transaction(async tx => {
         if (shopId && !await activeShop(tx, shopId)) throw new AIError("INVALID_INPUT");
         const updated = await tx.update(scans).set({ shopId })
-          .where(and(scope.record(scans, id), eq(scans.status, "completed"), sql`not ${manualSearch}`));
+          .where(and(scope.record(scans, id), eq(scans.status, "completed")));
         if (!updated.rowCount) throw new AIError("NOT_FOUND");
       });
     },
