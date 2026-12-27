@@ -29,7 +29,7 @@ export function digScenarios(db: NodePgDatabase) {
   }
 
   test("only assigned searches participate in digs and clearing a shop keeps History", async () => {
-    const { owner, repo, read, album } = await fixture();
+    const { owner, repo, read, album, scan } = await fixture();
     const [match] = await repo.catalogue({ ids: [album.musicbrainzId] });
     await repo.recordSearch(match, randomUUID());
     const directory = shopRepository(db, owner);
@@ -39,7 +39,12 @@ export function digScenarios(db: NodePgDatabase) {
     await db.insert(shops).values({ id: branch, slug: branch, name: "Records",
       address: "Road", city: "City", neighbourhood: "North", country: "GR" });
     await directory.edit(entry.id, branch);
-    expect((await read({ view: "home" })).digs).toMatchObject([{ id: entry.id, scans: 1 }]);
+    expect((await read({ view: "home" })).digs).toMatchObject([{ id: entry.id, scans: 1, searches: 1, items: [{ manualSearch: true }] }]);
+    const covers = await Promise.all([1, 2, 3, 4].map(i => scan(Date.parse(entry.timestamp) + i * 1000, branch)));
+    const [visit] = (await read({ view: "archive", limit: 1 })).digs;
+    expect(visit).toMatchObject({ scans: 5, searches: 1 });
+    expect(visit.items.map(item => item.id)).toEqual(covers.reverse());
+    for (const id of covers) await repo.removeScan(id);
     await directory.edit(entry.id, null);
     expect((await read({ view: "home" })).digs).toEqual([]);
     expect((await repo.list("scans", { limit: 1 })).items).toEqual([entry]);

@@ -13,10 +13,10 @@ export function digTimeline(owner: { id: string }) {
   const scope = ownedBy(owner);
   return sql`
     with captures as (
-      select id, shop_id, album_id, coalesce(captured_at, scanned_at) as scanned_at
+      select id, shop_id, album_id, ${manualSearch} as manual_search, coalesce(captured_at, scanned_at) as scanned_at
       from scans where ${scope.scans} and status = 'completed' and (shop_id is not null or not ${manualSearch})
     ), boundaries as (
-      select id, shop_id, album_id, scanned_at,
+      select id, shop_id, album_id, manual_search, scanned_at,
         case when shop_id is distinct from lag(shop_id) over w
           or scanned_at - lag(scanned_at) over w >= ${inactivityMs} * interval '1 millisecond'
           then 1 else 0 end as boundary,
@@ -76,7 +76,8 @@ export function digStatement(owner: { id: string }, query: DigQuery) {
       select visit, shop_id, min(pos) as first_pos, min(scanned_at) as started, max(scanned_at) as ended,
         visit = (select max(visit) from timeline)
           and max(scanned_at) + ${inactivityMs} * interval '1 millisecond' > statement_timestamp() as current_visit,
-        count(*)::int as scans, count(distinct album_id)::int as albums,
+        count(*)::int as scans, count(*) filter (where manual_search)::int as searches,
+        count(distinct album_id)::int as albums,
         count(distinct album_id) filter (where library_status = 'want')::int as wanted,
         count(distinct album_id) filter (where library_status = 'have')::int as have,
         count(*) filter (where visible)::int as matches
@@ -93,7 +94,7 @@ export function digStatement(owner: { id: string }, query: DigQuery) {
     select g.*, first_scan.id as anchor, statement_timestamp() as now,
       case when b.id is not null then json_build_object('name', b.name, 'slug', b.slug, 'active', b.active, 'neighbourhood', b.neighbourhood) end as shop,
       case when r.id is not null then jsonb_build_object(
-        'id', r.id, 'albumId', r.album_id, 'title', a.title, 'artist', a.artist_credit,
+        'id', r.id, 'manualSearch', r.manual_search, 'albumId', r.album_id, 'title', a.title, 'artist', a.artist_credit,
         'firstReleaseDate', a.first_release_date,
         'artworkUrl', case when ${process.env.COVER_ART_ENABLED === "true"} and a.artwork_status = 'available' then a.artwork_url end,
         'timestamp', to_char(r.scanned_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
@@ -110,7 +111,7 @@ export function digStatement(owner: { id: string }, query: DigQuery) {
 export async function readDigs(db: NodePgDatabase, owner: { id: string }, query: DigQuery) {
   const { rows } = await db.execute<{
     anchor: string; started: string; ended: string; current_visit: boolean; now: string;
-    shop: unknown; scans: number; albums: number; wanted: number; have: number; matches: number; item: { id: string } | null;
+    shop: unknown; scans: number; searches: number; albums: number; wanted: number; have: number; matches: number; item: { id: string } | null;
   }>(digStatement(owner, query));
   const groups = Array.from(Map.groupBy(rows, row => row.anchor).values());
   const detail = query.view === "detail";
@@ -130,7 +131,7 @@ export async function readDigs(db: NodePgDatabase, owner: { id: string }, query:
     return {
       id: row.anchor, shop: row.shop, start: new Date(row.started).toISOString(), end: new Date(row.ended).toISOString(),
       expiresAt: row.current_visit ? new Date(Date.parse(row.ended) + inactivityMs).toISOString() : null,
-      scans: row.scans, albums: row.albums, wanted: row.wanted, have: row.have, matches: row.matches,
+      scans: row.scans, searches: row.searches, albums: row.albums, wanted: row.wanted, have: row.have, matches: row.matches,
       items: group.map(r => r.item).filter(Boolean),
     };
   });

@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { LayoutGrid, List } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useSlidingHighlight } from "@/components/ui/sliding-highlight";
+import { digCount } from "@/lib/digs";
 import { libraryStatus, type LibraryStatus } from "@/lib/discovery";
 import { ApiError } from "@/lib/api";
 import { AlbumThumbnail } from "../discovery/album-thumbnail";
@@ -51,7 +52,7 @@ function Visit({ anchor, status, compact }: { anchor: string; status?: LibrarySt
         <p className="text-muted-foreground">
           {dig.shop && day(dig.start) + " · "}{range(dig)}
         </p>
-        <p className="font-semibold">{count(dig.scans)} · {count(dig.albums, "album")} · {dig.wanted} Want · {dig.have} Have</p>
+        <p className="font-semibold">{digCount(dig)} · {count(dig.albums, "album")} · {dig.wanted} Want · {dig.have} Have</p>
       </header>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div role="group" aria-label="Filter dig" className="isolate flex gap-1 rounded-full border bg-card p-1">

@@ -1,5 +1,11 @@
 import { expect, test } from "vitest";
-import { homeSections, parseDigQuery, type Dig } from "../src/lib/digs";
+import { digCount, homeSections, parseDigQuery, type Dig } from "../src/lib/digs";
+
+test("dig summaries separate manual searches from cover scans", () => {
+  expect(digCount({ scans: 1, searches: 1 })).toBe("1 manual search");
+  expect(digCount({ scans: 2, searches: 0 })).toBe("2 scans");
+  expect(digCount({ scans: 3, searches: 2 })).toBe("1 scan · 2 manual searches");
+});
 
 test("rejects ambiguous or cross-view filters and invalid dig cursors", () => {
   for (const raw of ["view=home&userId=x", "view=archive&cursor=x", "view=shop",

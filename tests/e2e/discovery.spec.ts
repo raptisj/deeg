@@ -905,9 +905,9 @@ test("Home refreshes at the server deadline and keeps scanning available after a
       if (reads > 2) return route.fulfill({ status: 503 });
       return route.fulfill({ json: {
         now: now.toISOString(), nextCursor: null, digs: [{
-          id, start: now.toISOString(), end: now.toISOString(), scans: 1, albums: 1, matches: 1, wanted: 0, have: 0,
+          id, start: now.toISOString(), end: now.toISOString(), scans: 1, searches: 1, albums: 1, matches: 1, wanted: 0, have: 0,
           expiresAt: reads === 1 ? new Date(now.getTime() + 1500).toISOString() : null, shop: null,
-          items: [{ id, albumId: id, title: "Test", artist: "Example", timestamp: now.toISOString(),
+          items: [{ id, albumId: id, manualSearch: true, title: "Test", artist: "Example", timestamp: now.toISOString(),
             firstReleaseDate: null, artworkUrl: null }],
         }],
       } });
@@ -915,6 +915,8 @@ test("Home refreshes at the server deadline and keeps scanning available after a
     await login(page, email, password, baseURL!, auth);
     await expect(page.getByText("Current dig")).toBeVisible();
     await expect(page.getByText("Recent digs")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Recent digs" })).toContainText("1 manual search");
+    await expect(page.getByText(/Verified by search/)).toBeVisible();
     await expect(page.getByText("Current dig")).toHaveCount(0);
     await page.reload();
     await expect(page.getByText("Couldn’t load digs. Retry")).toBeVisible();

@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import { homeSections } from "@/lib/digs";
+import { digCount, homeSections } from "@/lib/digs";
 import { AlbumThumbnail } from "../discovery/album-thumbnail";
 import { formatLibraryTime, useLibraryClock } from "../discovery/library-time";
 import { useAlbumOrigin } from "../discovery/list-navigation";
-import { count, day, More, time } from "./previews";
+import { day, More, time } from "./previews";
 import { LibraryBadge } from "./library-badge";
 import { useDigs } from "./use-digs";
 
@@ -30,8 +30,8 @@ export function HomeDigs() {
                 {current.shop && current.shop.name + " · "}Since {time(current.start)}
               </p>
             </div>
-            <span className="flex shrink-0 items-center gap-1 text-sm font-semibold">
-              {count(current.scans)} <ArrowUpRight size={16} aria-hidden />
+            <span className="flex max-w-[55%] items-center gap-1 text-right text-sm font-semibold">
+              {digCount(current)} <ArrowUpRight size={16} aria-hidden />
             </span>
           </Link>
           <div className="mt-4 flex gap-3 overflow-x-auto pb-2">
@@ -45,7 +45,7 @@ export function HomeDigs() {
                 <strong className="mt-2 block truncate text-sm">{item.title}</strong>
                 <span className="block truncate text-xs">{item.artist}</span>
                 <time dateTime={item.timestamp} className="text-xs text-muted-foreground">
-                  Scanned {formatLibraryTime(new Date(item.timestamp), now)}
+                  {item.manualSearch ? "Verified by search" : "Scanned"} {formatLibraryTime(new Date(item.timestamp), now)}
                 </time>
               </Link>
             ))}
@@ -57,7 +57,7 @@ export function HomeDigs() {
         </section>
       )}
       <div className={heading}>
-        {(!current || scans.length > 0) && <h2 className="text-xl font-bold">Recent scans</h2>}
+        {(!current || scans.length > 0) && <h2 className="text-xl font-bold">{scans.some(item => item.manualSearch) ? "Recent discoveries" : "Recent scans"}</h2>}
         <Link href="/history" className={link + " ml-auto"}>View history <ArrowUpRight aria-hidden size={16} /></Link>
       </div>
       {list.isPending && <p role="status">Loading scans…</p>}
@@ -74,7 +74,7 @@ export function HomeDigs() {
                   <h3 className="text-lg font-bold group-hover:underline">{item.title}</h3>
                   <p>{item.artist}{item.firstReleaseDate && " · " + item.firstReleaseDate.slice(0, 4)}</p>
                   <time className="text-sm text-muted-foreground" dateTime={item.timestamp}>
-                    Scanned {formatLibraryTime(new Date(item.timestamp), now)}
+                    {item.manualSearch ? "Verified by search" : "Scanned"} {formatLibraryTime(new Date(item.timestamp), now)}
                   </time>
                   {item.branch && <p className="text-sm font-medium">{item.branch.name} · {item.branch.neighbourhood}</p>}
                 </div>
@@ -101,7 +101,7 @@ export function HomeDigs() {
                   <div className="min-w-0 wrap-anywhere">
                     <strong className="group-hover:underline">{dig.shop?.name ?? day(dig.start)}</strong>
                     <p className="text-sm text-muted-foreground">
-                      {dig.shop ? day(dig.start) : time(dig.start)} · {count(dig.scans)}
+                      {dig.shop ? day(dig.start) : time(dig.start)} · {digCount(dig)}
                     </p>
                   </div>
                 </Link>

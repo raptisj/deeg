@@ -27,7 +27,7 @@ const dig = z.strictObject({
   shop: z.strictObject({ name: z.string(), neighbourhood: z.string(), slug: shopSlug, active: z.boolean() }).nullable(),
   start: z.iso.datetime(), end: z.iso.datetime(),
   expiresAt: z.iso.datetime().nullable(),
-  scans: z.int().positive(), albums: z.int().positive(),
+  scans: z.int().positive(), searches: z.int().nonnegative(), albums: z.int().positive(),
   wanted: z.int().nonnegative(), have: z.int().nonnegative(), matches: z.int().nonnegative(),
   items: z.array(discoveryItem).max(20),
 });
@@ -36,6 +36,15 @@ export const digPage = z.strictObject({
 });
 export type Dig = z.infer<typeof dig>;
 export type DigPage = z.infer<typeof digPage>;
+
+export function digCount({ scans, searches }: Pick<Dig, "scans" | "searches">) {
+  // The API's scans total includes all entries, even those outside the preview.
+  const covers = scans - searches;
+  return [
+    covers > 0 && (covers === 1 ? "1 scan" : covers + " scans"),
+    searches > 0 && (searches === 1 ? "1 manual search" : searches + " manual searches"),
+  ].filter(Boolean).join(" · ");
+}
 
 export function homeSections(digs: Dig[]) {
   const current = digs[0]?.expiresAt ? digs[0] : undefined;

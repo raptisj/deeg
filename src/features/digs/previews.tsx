@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { Dig } from "@/lib/digs";
+import { digCount, type Dig } from "@/lib/digs";
 import { AlbumThumbnail } from "../discovery/album-thumbnail";
 import { BackToTop, useAlbumOrigin } from "../discovery/list-navigation";
 import { useDigs } from "./use-digs";
@@ -67,7 +67,7 @@ export function Archive({ shop, want }: { shop?: { id: string; name: string }; w
                         {!shop && dig.shop && dig.shop.name + " · "}{range(dig)}
                       </strong>
                       <span className="text-sm text-muted-foreground">
-                        {count(dig.scans)}
+                        {digCount(dig)}
                         {want ? " · " + dig.matches + " matching Want" : dig.wanted > 0 && " · " + dig.wanted + " Want"}
                       </span>
                     </div>
