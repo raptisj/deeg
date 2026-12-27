@@ -14,6 +14,7 @@ Open **About**, **Contact**, **Privacy** or **Terms** from the landing page foot
 
 - Optionally tap **Choose shop**, then a branch. **Digging at** shows your active shop. Tap it to switch, or choose **Clear**. Scanning without a shop works as usual.
 - The selection lasts in this browser until you clear it, sign out or go two hours without choosing a shop or starting a cover. An unfinished cover keeps its original shop even if you switch. If that shop closes before submission, choose **Change cover shop** to select another branch or **Use no shop**.
+- In Discover and the shop picker, choose a city when several are available, or select **All cities**. This browser remembers your city. Search by shop name, street, neighbourhood or city. Filtering leaves your active shop unchanged.
 - In the picker and Discover, **Recent shops** shows up to three branches ordered by your latest confirmed scan at each. Other branches remain available alphabetically. Your associations are private.
 
 - Choose **Search by artist or album** below the photo buttons. Search once and choose **Verify** beside a match to add it to History. You can then **Open album** or choose **Add** to mark it **Want** or **Have** in your Library. Search and verification are free. Use **Add shop** on the album to include a verified search in a dig.

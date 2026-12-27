@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { jsonBody, request } from "@/lib/api";
 import { invalidateLibrary } from "@/lib/queries";
-import { branchLabel, editShop, groupShops, shopList, type Shop } from "@/lib/shops";
+import { branchLabel, editShop, shopList, type Shop } from "@/lib/shops";
+import { useShopFilters } from "./filters";
 import { useActiveShop } from "./active-shop";
 
 type PickerProps = {
@@ -24,7 +25,7 @@ function Choices({ current, onSelect, mode }: PickerProps) {
     gcTime: 2 * 60 * 60 * 1000, // Keep previously loaded choices available during a shop visit.
     queryFn: ({ signal }) => request("/api/shops", shopList, { signal }),
   });
-  const { recent, others } = groupShops(list.data);
+  const { controls, recent, others } = useShopFilters(list.data);
   const groups = [
     { title: "Recent shops", items: recent },
     { title: recent.length ? "Other shops" : "Record shops", items: others },
@@ -40,11 +41,12 @@ function Choices({ current, onSelect, mode }: PickerProps) {
       {!list.data?.length && list.isSuccess && (
         <p>No shops listed yet. You can scan without a shop.</p>
       )}
+      {controls}
       {groups.map(({ title, items }) =>
         items.length ? (
           <section key={title}>
             <h3 className="mb-1 text-sm font-semibold text-muted-foreground">
-              {title}
+              {title} · {items.length}
             </h3>
             {items.map(({ lastScan, ...shop }) => (
               <Dialog.Close key={shop.id} asChild>
@@ -118,7 +120,13 @@ export function ShopPicker(props: PickerProps) {
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
-        <Dialog.Content className="fixed inset-x-0 bottom-0 z-50 grid max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)_auto] gap-4 overflow-hidden rounded-t-2xl bg-card p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-xl motion-safe:animate-[library-slide-up_240ms_ease-out] md:inset-auto md:top-1/2 md:left-1/2 md:w-md md:-translate-1/2 md:rounded-2xl md:motion-safe:animate-[library-dialog-in_180ms_ease-out]">
+        <Dialog.Content
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus();
+          }}
+          tabIndex={-1}
+          className="fixed inset-x-0 bottom-0 z-50 grid max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)_auto] gap-4 overflow-hidden rounded-t-2xl bg-card p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-xl motion-safe:animate-[library-slide-up_240ms_ease-out] md:inset-auto md:top-1/2 md:left-1/2 md:w-md md:-translate-1/2 md:rounded-2xl md:motion-safe:animate-[library-dialog-in_180ms_ease-out]">
           <div>
             <Dialog.Title className="text-xl font-bold">
               {session ? "Where are you digging?" : props.label}

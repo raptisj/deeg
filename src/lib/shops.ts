@@ -25,6 +25,23 @@ export function groupShops(branches: Branch[] = []) {
   return { recent, others };
 }
 
+function searchText(value: string) {
+  return value.normalize("NFD").replace(/\p{M}/gu, "").toUpperCase();
+}
+
+export function filterShops(branches: Branch[], preferredCity: string, search: string) {
+  const cities = [...new Set(branches.map(branch => branch.city))].sort((a, b) => a.localeCompare(b));
+  const city = cities.length > 1 && cities.includes(preferredCity) ? preferredCity : "";
+  const terms = searchText(search.trim()).split(/\s+/).filter(Boolean);
+  const matches = branches.filter(branch => {
+    if (city && branch.city !== city) return false;
+    if (!terms.length) return true;
+    const text = searchText([branch.name, branch.neighbourhood, branch.address, branch.city].join(" "));
+    return terms.every(term => text.includes(term));
+  });
+  return { cities, city, ...groupShops(matches) };
+}
+
 export const albumShops = z.array(z.strictObject({
   shop: shopLabel.extend({ slug: shopSlug, active: z.boolean() }).nullable(),
   scans: z.array(z.strictObject({ id: z.uuid(), scannedAt: z.iso.datetime(), digScans: z.int().nonnegative() })).min(1),

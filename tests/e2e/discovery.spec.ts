@@ -489,6 +489,51 @@ test("History and Library restore loaded batches and scroll on reload and album 
   }
 });
 
+async function checkShopFilters(page: Page) {
+  const shops = ["Thessaloniki", "Athens", "Athens"].map((city, i) => ({
+    id: randomUUID(), slug: "store-" + i, name: ["North Records", "Blue Vinyl", "South Records"][i],
+    address: "Road " + i, neighbourhood: "Centre", city, country: "GR", contacts: {},
+    lastScan: i < 2 ? new Date().toISOString() : null, discoveries: i < 2 ? 1 : 0, wanted: 0,
+  }));
+  await page.route("**/api/shops", route => route.fulfill({ json: shops }));
+  await page.goto("/discover");
+  const city = page.getByRole("combobox", { name: "Filter by city" });
+  const search = page.getByRole("searchbox", { name: "Search shops" });
+  await expect(city.locator("option")).toHaveText(["All cities", "Athens", "Thessaloniki"]);
+  await city.selectOption("Athens");
+  await expect(page.getByText("North Records")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Recent shops · 1" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Other shops · 1" })).toBeVisible();
+  await search.fill("north");
+  await expect(page.getByText("No matching shops.", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "Clear search" }).click();
+  await search.fill("vinyl");
+  await expect(page.getByText("South Records")).toHaveCount(0);
+  await page.reload();
+  await expect(city).toHaveValue("Athens");
+  await expect(search).toHaveValue("");
+  await page.goto("/home");
+  await page.getByRole("button", { name: "Choose shop" }).click();
+  await expect(city).toHaveValue("Athens");
+  await expect(search).not.toBeFocused();
+  await search.fill("blue");
+  await page.getByRole("button", { name: /Blue Vinyl/ }).click();
+  const active = page.getByRole("button", { name: /Digging at Blue Vinyl/ });
+  await active.click();
+  await expect(search).toHaveValue("");
+  await city.selectOption("Thessaloniki");
+  await expect(page.getByRole("button", { name: /North Records/ })).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(active).toBeVisible();
+  await page.goto("/discover");
+  await expect(city).toHaveValue("Thessaloniki");
+  await city.selectOption("");
+  await expect(page.getByRole("button", { name: "Start digging" })).toHaveCount(3);
+  await page.unroute("**/api/shops");
+  await page.goto("/home");
+  await page.getByRole("button", { name: "Clear", exact: true }).click();
+}
+
 test("switch shops without reassigning an unfinished cover and correct History independently", async ({ page, baseURL }, info) => {
   const { pool, auth, register } = testAuth();
   const email = randomUUID() + "@example.com";
@@ -518,6 +563,7 @@ test("switch shops without reassigning an unfinished cover and correct History i
       const camera = await button("Take photo").boundingBox();
       expect(camera!.y - shop!.y - shop!.height).toBeCloseTo(24);
     }
+    await test.step("Share city filters and keep shop searches temporary", () => checkShopFilters(page));
     await checkShopControl("Choose shop");
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.route("**/api/shops", route => route.fulfill({
@@ -531,6 +577,7 @@ test("switch shops without reassigning an unfinished cover and correct History i
     const heading = page.getByRole("heading", { name: "Where are you digging?" });
     const cancel = button("Cancel");
     await expect(branch("Shop 0")).toBeInViewport();
+    await expect(page.getByRole("combobox", { name: "Filter by city" })).toHaveCount(0);
     await expect(branch("Shop 29")).not.toBeInViewport();
     const top = await heading.boundingBox();
     const bottom = await cancel.boundingBox();

@@ -11,11 +11,11 @@ import { Archive, count } from "../digs/previews";
 import {
   albumShops,
   branchLabel,
-  groupShops,
   shopList,
   type Branch,
 } from "@/lib/shops";
 import { changeView, useAlbumOrigin } from "../discovery/list-navigation";
+import { useShopFilters } from "./filters";
 import { useActiveShop } from "./active-shop";
 import { EditScanShop } from "./picker";
 import { ShopSummary } from "./shop-summary";
@@ -75,7 +75,7 @@ export function ShopDirectory({ slug }: { slug?: string }) {
     queryFn: ({ signal }) => request("/api/shops", shopList, { signal }),
   });
   const selected = list.data?.find((branch) => branch.slug === slug);
-  const { recent, others } = groupShops(list.data);
+  const { controls, recent, others } = useShopFilters(list.data);
 
   return (
     <div className="space-y-6">
@@ -120,37 +120,39 @@ export function ShopDirectory({ slug }: { slug?: string }) {
           </Link>
         </div>
       ) : (
-        [recent, others].map((group, i) =>
-          group.length ? (
-            <section key={i} className="mt-5">
-              {!!recent.length && (
+        <>
+          {controls}
+          {[recent, others].map((group, i) =>
+            group.length ? (
+              <section key={i} className="mt-5">
                 <h3 className="mb-3 font-semibold">
-                  {i ? "Other shops" : "Recent shops"}
+                  {i === 0 ? "Recent shops" : recent.length ? "Other shops" : "Shops"}
+                  <span className="font-normal text-muted-foreground"> · {group.length}</span>
                 </h3>
-              )}
-              <ul className="divide-y rounded-2xl border bg-card">
-                {group.map((branch) => (
-                  <li
-                    key={branch.id}
-                    className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6"
-                  >
-                    <Link
-                      href={"/discover/shops/" + branch.slug}
-                      className="group min-w-0 flex-[1_1_16rem] wrap-anywhere"
+                <ul className="divide-y rounded-2xl border bg-card">
+                  {group.map((branch) => (
+                    <li
+                      key={branch.id}
+                      className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6"
                     >
-                      <span className="text-lg font-bold group-hover:underline">
-                        {branch.name}{" "}
-                        <ArrowUpRight aria-hidden className="inline size-4" />
-                      </span>
-                      <Summary branch={branch} />
-                    </Link>
-                    <Start branch={branch} />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null,
-        )
+                      <Link
+                        href={"/discover/shops/" + branch.slug}
+                        className="group min-w-0 flex-[1_1_16rem] wrap-anywhere"
+                      >
+                        <span className="text-lg font-bold group-hover:underline">
+                          {branch.name}{" "}
+                          <ArrowUpRight aria-hidden className="inline size-4" />
+                        </span>
+                        <Summary branch={branch} />
+                      </Link>
+                      <Start branch={branch} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null,
+          )}
+        </>
       )}
     </div>
   );

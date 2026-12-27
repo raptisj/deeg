@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "vitest";
 import { duration, parseSelection, storeSelection } from "../src/features/shops/session";
-import { groupShops, type Branch } from "../src/lib/shops";
+import { filterShops, groupShops, type Branch } from "../src/lib/shops";
 
 test("recent shops keep the latest three branches and leave older shops available alphabetically", () => {
   const branches = ["C", "B", "D", "Z", "A"].map((name, i): Branch => ({
@@ -13,6 +13,22 @@ test("recent shops keep the latest three branches and leave older shops availabl
   expect(groupShops(branches)).toEqual({ recent: [first, second, third], others: [unvisited, older] });
   expect(groupShops([older, unvisited])).toEqual({ recent: [older], others: [unvisited] });
   expect(groupShops([unvisited])).toEqual({ recent: [], others: [unvisited] });
+});
+
+test("filter before grouping, ignore missing cities and match accents across fields", () => {
+  const branch = {
+    id: randomUUID(), slug: "demo", name: "Δίσκοι", address: "Sina 21", neighbourhood: "Centre",
+    city: "Athens", country: "GR", contacts: {}, discoveries: 1, wanted: 0,
+    lastScan: new Date().toISOString(),
+  };
+  const other = { ...branch, city: "Thessaloniki" };
+  const shops = [other, other, other, branch];
+  expect(filterShops(shops, "Athens", "  δισκοι   CENTRE 21 ")).toEqual({
+    cities: ["Athens", "Thessaloniki"], city: "Athens", recent: [branch], others: [],
+  });
+  expect(filterShops(shops, "Athens", "Thessaloniki").recent).toEqual([]);
+  expect(filterShops([branch], "Missing", " ")).toMatchObject({ city: "", recent: [branch] });
+  expect(filterShops(shops, "Missing", "Athens")).toMatchObject({ city: "", recent: [branch] });
 });
 
 test("the shop expires at two hours, is account-specific and ignores corrupt storage", () => {
