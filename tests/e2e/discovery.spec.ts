@@ -499,28 +499,53 @@ async function checkShopFilters(page: Page) {
   await page.goto("/discover");
   const city = page.getByRole("combobox", { name: "Filter by city" });
   const search = page.getByRole("searchbox", { name: "Search shops" });
+  const mobile = page.viewportSize()!.width < 768;
+  const open = page.getByRole("button", { name: "Search shops", exact: true });
+  async function startSearch() {
+    if (mobile) {
+      await expect(search).toBeHidden();
+      await open.click();
+      await expect(search).toBeFocused();
+      await expect(city).toBeHidden();
+      await expect(page.getByText("Searching in Athens")).toBeVisible();
+    } else {
+      await expect(open).toBeHidden();
+      await expect(city).toBeVisible();
+    }
+    await expect(search).toHaveValue("");
+  }
   await expect(city.locator("option")).toHaveText(["All cities", "Athens", "Thessaloniki"]);
   await city.selectOption("Athens");
   await expect(page.getByText("North Records")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Recent shops · 1" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Other shops · 1" })).toBeVisible();
+  await startSearch();
   await search.fill("north");
   await expect(page.getByText("No matching shops.", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Clear search" }).click();
   await search.fill("vinyl");
   await expect(page.getByText("South Records")).toHaveCount(0);
+  if (mobile) {
+    await page.getByRole("button", { name: "Close shop search" }).click();
+    await expect(city).toHaveValue("Athens");
+    await expect(page.getByText("South Records")).toBeVisible();
+    await startSearch();
+    await search.fill("vinyl");
+  }
   await page.reload();
   await expect(city).toHaveValue("Athens");
-  await expect(search).toHaveValue("");
+  await startSearch();
   await page.goto("/home");
   await page.getByRole("button", { name: "Choose shop" }).click();
   await expect(city).toHaveValue("Athens");
-  await expect(search).not.toBeFocused();
+  if (!mobile) await expect(search).not.toBeFocused();
+  await startSearch();
   await search.fill("blue");
   await page.getByRole("button", { name: /Blue Vinyl/ }).click();
   const active = page.getByRole("button", { name: /Digging at Blue Vinyl/ });
   await active.click();
-  await expect(search).toHaveValue("");
+  if (mobile) await expect(open).toBeVisible();
+  else await expect(search).toHaveValue("");
   await city.selectOption("Thessaloniki");
   await expect(page.getByRole("button", { name: /North Records/ })).toBeVisible();
   await page.getByRole("button", { name: "Cancel" }).click();

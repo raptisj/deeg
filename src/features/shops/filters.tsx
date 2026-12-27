@@ -1,7 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { Search } from "lucide-react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { filterShops, type Branch } from "@/lib/shops";
@@ -21,6 +24,21 @@ export function useShopFilters(branches: Branch[] = []) {
   const [search, setSearch] = useState("");
   const { cities, city, recent, others } = filterShops(branches, preferredCity, search);
 
+  const input = useRef<HTMLInputElement>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const showSearch = cities.length < 2 || searchOpen || search.length > 0;
+
+  function toggleSearch() {
+    if (showSearch) {
+      setSearch("");
+      setSearchOpen(false);
+    } else {
+      // Focus during the tap so mobile browsers open the keyboard.
+      flushSync(() => setSearchOpen(true));
+      input.current?.focus();
+    }
+  }
+
   function chooseCity(value: string) {
     setPreferredCity(value);
     try {
@@ -37,7 +55,10 @@ export function useShopFilters(branches: Branch[] = []) {
         {cities.length > 1 && (
           <NativeSelect
             aria-label="Filter by city"
-            className="h-11 w-[45%] max-w-48 min-w-0 rounded-xl px-2 py-0"
+            className={cn(
+              "h-11 min-w-0 rounded-xl px-2 py-0 md:w-[45%] md:max-w-48",
+              showSearch && "max-md:hidden",
+            )}
             value={city}
             onChange={(event) => chooseCity(event.target.value)}
           >
@@ -47,9 +68,13 @@ export function useShopFilters(branches: Branch[] = []) {
             ))}
           </NativeSelect>
         )}
-        <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border bg-card px-3 focus-within:ring-2">
+        <label className={cn(
+          "flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border bg-card px-3 focus-within:ring-2",
+          !showSearch && "max-md:hidden",
+        )}>
           <Search size={16} aria-hidden className="shrink-0 text-muted-foreground" />
           <Input
+            ref={input}
             type="search"
             aria-label="Search shops"
             placeholder="Search shops"
@@ -59,7 +84,24 @@ export function useShopFilters(branches: Branch[] = []) {
             onChange={(event) => setSearch(event.target.value)}
           />
         </label>
+        {cities.length > 1 && (
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            className="shrink-0 rounded-xl bg-card md:hidden"
+            aria-label={showSearch ? "Close shop search" : "Search shops"}
+            onClick={toggleSearch}
+          >
+            {showSearch ? <X size={19} aria-hidden /> : <Search size={19} aria-hidden />}
+          </Button>
+        )}
       </div>
+      {showSearch && city && (
+        <p className="mt-2 text-sm text-muted-foreground wrap-anywhere md:hidden">
+          Searching in {city}
+        </p>
+      )}
       {!recent.length && !others.length && (
         <p role="status" className="mt-4 text-sm">
           No matching shops.{" "}
