@@ -502,6 +502,9 @@ async function checkShopFilters(page: Page) {
   const mobile = page.viewportSize()!.width < 768;
   const open = page.getByRole("button", { name: "Search shops", exact: true });
   async function startSearch() {
+    await city.focus();
+    await expect(city).toHaveCSS("outline-style", "none");
+    await expect(city).toHaveCSS("box-shadow", /rgb\(32, 33, 31\) 0px 0px 0px 2px/);
     if (mobile) {
       await expect(search).toBeHidden();
       await open.click();

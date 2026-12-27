@@ -56,7 +56,7 @@ export function useShopFilters(branches: Branch[] = []) {
           <NativeSelect
             aria-label="Filter by city"
             className={cn(
-              "h-11 min-w-0 rounded-xl px-2 py-0 md:w-[45%] md:max-w-48",
+              "h-11 min-w-0 rounded-xl px-2 py-0 focus:outline-hidden focus:ring-2 md:w-[45%] md:max-w-48",
               showSearch && "max-md:hidden",
             )}
             value={city}
