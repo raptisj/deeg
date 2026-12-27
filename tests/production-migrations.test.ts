@@ -193,7 +193,9 @@ test("production psql never falls back when Keychain access fails", async () => 
   expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain("fixture-secret");
 });
 
-test.each(["y", "register another", "register test-shop-skg"])("production shop confirmation requires the exact slug (%s)", async answer => {
+test.each([
+  ["y", true], [" Y ", true], ["n", false], ["", false], ["register test-shop-skg", false],
+] as const)("production shop confirmation accepts only y or Y (%s)", async (answer, confirmed) => {
   const { runRegistration } = await import("../scripts/register-shop.mjs");
   const release = vi.fn();
   const query = vi.fn().mockResolvedValueOnce({ rows: [{ db: "deeg", role: "deeg_migrator" }] })
@@ -204,7 +206,8 @@ test.each(["y", "register another", "register test-shop-skg"])("production shop 
     mocks.answer.mockResolvedValueOnce(value);
   }
   await runRegistration(["--production"]);
-  expect(query.mock.calls.some(([sql]) => sql.startsWith("INSERT INTO public.shops"))).toBe(answer === "register test-shop-skg");
+  expect(mocks.answer).toHaveBeenLastCalledWith("Confirm this change in PRODUCTION? [y/N] ");
+  expect(query.mock.calls.some(([sql]) => sql.startsWith("INSERT INTO public.shops"))).toBe(confirmed);
   expect(release).toHaveBeenCalledOnce();
 });
 

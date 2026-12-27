@@ -286,10 +286,9 @@ export async function manageShops(client: pg.PoolClient, prompt: Prompt,
   if (!changes.length) return console.log("No changes.");
   for (const change of changes) {
     preview(change);
-    const expected = change.action + " " + change.slug;
     const answer = await prompt.question(production
-      ? `Type "${expected}" to confirm in PRODUCTION: ` : "Confirm this change? [y/N] ");
-    if (production ? answer !== expected : answer.trim().toLowerCase() !== "y") {
+      ? "Confirm this change in PRODUCTION? [y/N] " : "Confirm this change? [y/N] ");
+    if (answer.trim().toLowerCase() !== "y") {
       return console.log("Cancelled. No changes saved.");
     }
   }
