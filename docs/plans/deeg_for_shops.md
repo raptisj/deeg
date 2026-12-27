@@ -1,5 +1,7 @@
 # deeg for Shops MVP
 
+**Revised sequence.** The [discovery pilot](shop_inventory_discovery.md) proposes testing imported stock first. This document retains the inventory and checkout design for shops that need those tools.
+
 **Proposed pilot** for one owner at one physical branch. Every confirmed inventory addition gets a digital tag. Printing is optional. The owner can run intake and checkout with an existing phone, an internet connection and a pen.
 
 Review the [v0 field trial](PARTNERSHIPS_V0.md) before deciding whether to start a [retailer pilot](PARTNERSHIPS.md). This proposal is separate from the private discovery MVP. A [directory listing](../product/record_shops.md) grants no business access and makes no claim about stock.
