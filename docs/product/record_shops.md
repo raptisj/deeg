@@ -10,7 +10,7 @@ The selection is local to the browser. Choosing a shop or starting a cover renew
 
 ## Return to a branch
 
-- **Recent shops** lists up to three branches by the latest confirmed scan at each. Other branches appear alphabetically. Discover shows the last scan, scan count and distinct albums currently marked Want.
+- **Recent shops** lists up to three branches by the latest dig at each. Other branches appear alphabetically. Discover shows the last dig, discovery count and distinct albums currently marked Want.
 - **Directions** opens Google Maps with the branch address. Reviewed website, social, Discogs, phone and email links appear when available.
 - **Your discoveries here** groups scans into [digs](digs.md). Open a heading for the entire visit or a cover for the album. **All** includes repeat scans. **Want** places each wanted album once, under its latest scan at this branch. Moving it to Have removes it from this filter and preserves the visits.
 - Library cards and album details show the latest associated branch and a count of others. **Discovered at** lists the branches and latest dates. Expand repeat encounters or use **View dig** for the whole visit. A dig’s count includes other albums.

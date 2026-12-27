@@ -61,7 +61,7 @@ function Summary({
           {branch.discoveries === 1 ? "discovery" : "discoveries"} ·{" "}
           {branch.wanted} wanted
           <span className={`block ${secondary}`}>
-            Last scan {date(branch.lastScan)}
+            Last dig · {date(branch.lastScan)}
           </span>
         </p>
       )}
@@ -219,7 +219,7 @@ function ShopDetail({ branch }: { branch: Branch }) {
           Your discoveries here
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Your private scan history. Availability may have changed.
+          Your private discovery history. Availability may have changed.
         </p>
         <div
           role="group"

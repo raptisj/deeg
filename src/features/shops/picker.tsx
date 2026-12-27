@@ -64,7 +64,7 @@ function Choices({ current, onSelect, mode }: PickerProps) {
                     </span>
                     {lastScan && (
                       <span className="text-sm">
-                        Last scan {new Date(lastScan).toLocaleDateString()}
+                        Last dig · {new Date(lastScan).toLocaleDateString(undefined, { dateStyle: "medium" })}
                       </span>
                     )}
                   </span>

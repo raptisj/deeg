@@ -663,7 +663,7 @@ test("switch shops without reassigning an unfinished cover and correct History i
     await expect(page.getByText(first + " · West")).toBeVisible();
     await page.goto("/home");
     await button("Digging at " + second).click();
-    await expect(branch(first)).toContainText("Last scan");
+    await expect(branch(first)).toContainText("Last dig ·");
     await page.keyboard.press("Escape");
     await button("Clear").click();
     await page.reload();
@@ -714,11 +714,13 @@ test("Discover opens a branch, restores Want from an album and starts a shop ses
     await expect(profile).toBeVisible();
     const row = page.getByRole("listitem").filter({ hasText: name });
     await expect(row).toContainText("2 discoveries · 1 wanted");
+    await expect(row).toContainText("Last dig ·");
     await row.getByRole("link").click();
     const scans = page.getByRole("link", { name: /Night Sky/ });
     await expect(scans).toHaveCount(2);
     await expect(page.getByText("1 Road · North, City")).toHaveCSS("color", "rgb(255, 254, 250)");
-    await expect(page.getByText(/^Last scan /)).toHaveCSS("color", "rgb(255, 254, 250)");
+    await expect(page.getByText(/^Your private discovery history\./)).toBeVisible();
+    await expect(page.getByText(/^Last dig · /)).toHaveCSS("color", "rgb(255, 254, 250)");
     const desktop = page.viewportSize()!.width >= 768;
     await expect(logo).toBeVisible({ visible: desktop });
     await expect(profile).toBeVisible({ visible: desktop });

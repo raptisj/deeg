@@ -15,7 +15,7 @@ Open **About**, **Contact**, **Privacy** or **Terms** from the landing page foot
 - Optionally tap **Choose shop**, then a branch. **Digging at** shows your active shop. Tap it to switch, or choose **Clear**. Scanning without a shop works as usual.
 - The selection lasts in this browser until you clear it, sign out or go two hours without choosing a shop or starting a cover. An unfinished cover keeps its original shop even if you switch. If that shop closes before submission, choose **Change cover shop** to select another branch or **Use no shop**.
 - In Discover and the shop picker, choose a city when several are available, or select **All cities**. This browser remembers your city. Search by shop name, street, neighbourhood or city. On mobile, tap the magnifying glass beside the city to search. Close search to clear the text and return to the city selector. Filtering leaves your active shop unchanged.
-- In the picker and Discover, **Recent shops** shows up to three branches ordered by your latest confirmed scan at each. Other branches remain available alphabetically. Your associations are private.
+- In the picker and Discover, **Recent shops** shows up to three branches ordered by your latest dig at each. Other branches remain available alphabetically. Your associations are private.
 
 - Choose **Search by artist or album** below the photo buttons. Search once and choose **Verify** beside a match to add it to History. You can then **Open album** or choose **Add** to mark it **Want** or **Have** in your Library. Search and verification are free. Use **Add shop** on the album to include a verified search in a dig.
 - Photograph a record or CD cover, or choose an image. Preview it, then choose **Scan cover** to scan with your default provider, **Discard cover**, or **Save for later**.
@@ -58,7 +58,7 @@ Open **About**, **Contact**, **Privacy** or **Terms** from the landing page foot
 
 - On a shop page, choose **Directions** to open Google Maps. Verified websites, Instagram, Facebook, Discogs seller profiles, phone and email appear when available.
 
-- Open **Discover** to browse record shops. Recent shops show your last scan, confirmed scan count and number of different albums currently on your Want list. If the directory is empty, you can still scan on Home.
+- Open **Discover** to browse record shops. Recent shops show your last dig, discovery count and number of different albums currently on your Want list. If the directory is empty, you can still scan on Home.
 - Tap **Start digging** on a row or shop page to select that branch and return to Home. Opening a shop by name leaves your selection alone.
 - **Your discoveries here** groups visits by their local start date. Tap a visit heading for the whole dig or a preview cover for an album. **All** includes repeat scans. **Want** shows each currently wanted album once under its latest scan at this branch. Tap an album to open it and use the back arrow to return to the same view.
 - On album details, **Discovered at** lists each shop and the latest scan date there. Choose **View dig** to revisit the whole visit, including scans without a shop. The count beside the link includes every scan in that dig. For repeat scans, expand **encounters** to see a link for each date and time.
