@@ -37,7 +37,7 @@ export function HomeDigs() {
           </Link>
           <div className="mt-4 flex gap-3 overflow-x-auto pb-2">
             {current.items.map(item => (
-              <Link key={item.id} className="w-28 shrink-0 hover:underline"
+              <Link key={item.id} className="w-34 shrink-0 hover:underline"
                 href={"/albums/" + item.albumId} onNavigate={() => remember("/albums/" + item.albumId)}>
                 <div className="flex h-12 items-center">
                   <AlbumThumbnail key={item.artworkUrl} url={item.artworkUrl} />
