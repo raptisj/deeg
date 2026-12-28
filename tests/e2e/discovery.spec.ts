@@ -888,13 +888,26 @@ test("digs preserve visits, layout, loaded records and origins on mobile and des
       from "user", generate_series(0,21) n where email=$3`, [album, branch, email]);
     await pool.query(`insert into library_items (user_id,album_id,status)
       select id,$1,'have' from "user" where email=$2`, [album, email]);
+    const artwork = "https://coverartarchive.org/release-group/" + group + "/front-500";
+    const image = await sharp({ create: { width: 250, height: 250, channels: 3, background: "blue" } }).png().toBuffer();
+    await page.route(artwork, route => route.fulfill({ contentType: "image/png", body: image }));
+    await page.route("**/api/digs?view=home", async route => {
+      const response = await route.fetch();
+      const json = await response.json();
+      json.digs[0].items[0].artworkUrl = artwork;
+      await route.fulfill({ response, json });
+    }, { times: 1 });
     await login(page, email, password, baseURL!, auth);
     const current = page.getByRole("region", { name: "Current dig" });
     const recent = page.getByRole("region", { name: "Recent digs" });
     await expect(current).toContainText("22 scans");
     const currentBadges = current.getByText("Have", { exact: true });
     await expect(currentBadges).toHaveCount(20);
-    const cover = await current.getByRole("link", { name: /Daylight/ }).first().locator("img, svg").first().boundingBox();
+    const column = current.getByRole("link", { name: /Daylight/ }).first();
+    await expect(column.locator("img")).toBeVisible();
+    const cover = await column.locator("img").boundingBox();
+    expect(cover!.width).toBe((await column.boundingBox())!.width);
+    expect(cover!.height).toBe(cover!.width);
     const badge = await currentBadges.first().boundingBox();
     expect(badge!.y).toBeGreaterThan(cover!.y + cover!.height);
     expect(badge!.x).toBe(cover!.x);

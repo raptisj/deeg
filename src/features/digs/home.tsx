@@ -39,7 +39,7 @@ export function HomeDigs() {
             {current.items.map(item => (
               <Link key={item.id} className="w-34 shrink-0 hover:underline"
                 href={"/albums/" + item.albumId} onNavigate={() => remember("/albums/" + item.albumId)}>
-                <div className="flex h-12 items-center">
+                <div className="grid aspect-square w-full place-items-center overflow-hidden rounded-xl bg-background [&>img]:size-full [&>svg]:size-1/2">
                   <AlbumThumbnail key={item.artworkUrl} url={item.artworkUrl} />
                 </div>
                 {showBadges && (
