@@ -494,6 +494,43 @@ async function immediateFixture(page: Page) {
   return { file, button, choose, uploads, attempt, candidate };
 }
 
+test("immediate confirmation survives repeated MusicBrainz timeouts and reload without uploading again", async ({ page }) => {
+  const { button, choose, attempt, candidate, uploads } = await immediateFixture(page);
+  const failure = {
+    ...attempt, status: "failed", retry: "metadata", revision: randomUUID(),
+    error: { code: "METADATA_TIMEOUT", message: "Timed out", retryable: true },
+  };
+  const nextRevision = randomUUID();
+  const retries: string[] = [];
+  await page.route("**/api/albums/*/artwork", route => route.fulfill({ json: { artworkUrl: null } }));
+  await page.route("**/api/scans/" + attempt.id + "/confirm", route => route.fulfill({ json: failure }));
+  await page.route("**/api/scans/" + attempt.id + "/retry", route => {
+    expect(route.request().postDataBuffer()).toBeNull();
+    retries.push(route.request().headers()["idempotency-key"]);
+    return route.fulfill({ json: retries.length === 1
+      ? { ...failure, revision: nextRevision }
+      : { ...attempt, status: "completed", albumId: randomUUID(), verified: candidate } });
+  });
+  await page.reload();
+  await choose();
+  await button("Scan cover").click();
+  await page.getByRole("button", { name: /Record.*Example/ }).click();
+  await button("Retry MusicBrainz").click();
+  await expect(page.getByText(/The album lookup timed out/)).toBeVisible();
+  await page.reload();
+  const banner = page.getByRole("region", { name: "Unfinished scan" });
+  await expect(banner).toBeVisible();
+  await expect(banner.getByRole("img")).toHaveCount(0);
+  expect(retries).toEqual([failure.revision]);
+  await banner.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByText("Scan saved", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(button("Take photo")).toBeEnabled();
+  await expect(banner).toHaveCount(0);
+  expect(retries).toEqual([failure.revision, nextRevision]);
+  expect(uploads).toHaveLength(1);
+});
+
 test("a second tab replacing the pending slot cannot discard the first tab's immediate scan", async ({ page, context }) => {
   const { file, button, choose, uploads } = await immediateFixture(page);
   await page.reload();

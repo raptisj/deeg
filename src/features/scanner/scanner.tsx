@@ -90,7 +90,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
   const [savedUntil, setSavedUntil] = useState<number | null>(null);
   const maxBytes = limits?.bytes;
   const [photoUrl, setPreview] = useState("");
-  const preview = restored ? "" : photoUrl;
+  const preview = restored || scan?.retry === "metadata" || scan?.status === "verifying" ? "" : photoUrl;
   useEffect(() => {
     if (!photoUrl) return;
     const release = () => URL.revokeObjectURL(photoUrl);
@@ -108,7 +108,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
         if (!active || !stored || controller.current || photo.current) return;
         photo.current = stored;
         setCoverShop(stored.shop);
-        setPreview(URL.createObjectURL(stored.blob));
+        if (stored.blob) setPreview(URL.createObjectURL(stored.blob));
         setSavedUntil(stored.expires);
         setScan(stored.scan ?? null);
         setSubmitted(!!stored.choice || !!stored.scan);
@@ -142,7 +142,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
 
   useEffect(() => {
     const current = photo.current;
-    if (!photoUrl || !current) return;
+    if (!current) return;
     function expire() {
       if (!current || photo.current?.key !== current.key || Date.now() < current.expires) return;
       controller.current?.abort();
@@ -162,7 +162,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", expire);
     };
-  }, [photoUrl, setQuery]);
+  }, [photoUrl, savedUntil, setQuery]);
 
   function releasePhoto(moved = false) {
     setRestored(null);
@@ -285,8 +285,14 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
         const keepPhoto =
           result.status === "identifying" ||
           (result.retry === "image" && !isHostedLimit(result.error?.code));
-        if (!keepPhoto) releasePhoto();
-        else if (photo.current) await remember({ ...photo.current, scan: result });
+        const keepLookup = result.retry === "metadata" || result.status === "verifying" ||
+          (result.status === "needs_confirmation" && result.candidates.length > 0);
+        if (!keepPhoto && !keepLookup) releasePhoto();
+        else if (photo.current) {
+          const blob = keepPhoto || result.retry === "metadata" ? photo.current.blob : undefined;
+          if (!blob) setPreview("");
+          await remember({ ...photo.current, blob, scan: result });
+        }
       },
     );
   }
@@ -303,6 +309,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
     const code = scan.error.code;
     if (!["METADATA_UNAVAILABLE", "METADATA_TIMEOUT", "TIMEOUT"].includes(code)) return scan.error.message;
     const issue = code === "METADATA_UNAVAILABLE" ? "MusicBrainz is temporarily unavailable." : "The album lookup timed out.";
+    if (!savedUntil) return `${issue} Keep this page open to retry without scanning again.`;
     return `${issue} Your suggested matches are saved. You can retry without scanning again.`;
   }
   const waiting =
@@ -515,14 +522,14 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
       {restored && (
         <Card role="region" aria-label="Unfinished scan" className="mb-6 py-4">
           <CardContent className="flex flex-wrap items-center gap-4 px-4 sm:px-6">
-            <Image
+            {photoUrl && <Image
               unoptimized
               src={photoUrl}
               alt="Saved cover"
               width={64}
               height={64}
               className="size-16 rounded-lg bg-muted object-contain"
-            />
+            />}
             <div className="min-w-36 flex-1">
               <h2 className="text-base font-bold">Unfinished scan</h2>
               <p className="text-sm font-semibold">{attribution}</p>
@@ -538,8 +545,8 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
                   {saveButton}
                 </>
               ) : (
-                <Button onClick={() => submit(attempt?.status === "identifying" ? "check" : attempt ? "retry" : "scan")}>
-                  {attempt?.status === "identifying" ? "Check scan status" : "Try again"}
+                <Button onClick={() => submit(attempt && !attempt.retry ? "check" : attempt ? "retry" : "scan")}>
+                  {attempt && !attempt.retry ? "Check scan status" : "Try again"}
                 </Button>
               )}
               <Button variant="link" disabled={progress === "Saving cover…"} onClick={reset}>Discard</Button>

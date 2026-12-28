@@ -4,25 +4,28 @@ import { scanChoice, scanView } from "@/lib/scans";
 
 export const lifetime = 24 * 60 * 60 * 1000;
 const jpeg = z.instanceof(Blob).refine(b => b.type === "image/jpeg" && b.size > 0);
-const draft = z.object({
+const base = z.object({
   shop: shopLabel.nullish(),
   owner: z.string().min(1),
   key: z.uuid(),
-  blob: jpeg,
+  blob: jpeg.optional(),
   expires: z.int(),
   capturedAt: z.int().optional(), // Version 1 drafts have only expires.
   choice: scanChoice.optional(),
-  scan: scanView.refine(s => s.status === "identifying" ||
-    (s.status === "failed" && s.retry === "image")).optional(),
+  scan: scanView.optional(),
+});
+// A pending album lookup can resume by scan ID without an uploadable photo.
+const draft = base.refine(({ scan, blob }) => {
+  if (!scan || scan.status === "identifying") return !!blob;
+  if (scan.status === "failed") return scan.retry === "metadata" || (scan.retry === "image" && !!blob);
+  return scan.status === "verifying" || scan.status === "needs_confirmation";
 });
 export type Photo = z.infer<typeof draft>;
 
-const saved = draft.extend({
+const saved = base.extend({
   capturedAt: z.int(),
-  blob: jpeg.optional(),
   earlierSuggestion: z.boolean().optional(),
   thumbnail: jpeg.refine(b => b.size <= 16384).optional(),
-  scan: scanView.optional(),
   version: z.uuid(),
   interrupted: z.boolean(),
   problem: z.enum(["INVALID_SHOP", "INVALID_IMAGE", "TOO_LARGE"]).optional(),
@@ -94,7 +97,7 @@ function change(update: (current?: Photo) => Photo | undefined) {
 }
 
 export function restorePhoto(owner: string, maxBytes: number) {
-  return change(current => current?.owner === owner && current.blob.size <= maxBytes
+  return change(current => current?.owner === owner && (!current.blob || current.blob.size <= maxBytes)
     ? current : undefined);
 }
 
@@ -155,9 +158,10 @@ export function movePhoto(photo: Photo, memoryOnly: boolean) {
       // The initial write may have failed (e.g. a blocked upgrade). A later
       // explicit save can use the live preview without deleting a newer draft.
       const current = same ? pending : memoryOnly ? photo : undefined;
-      if (!current || current.scan || current.choice || !valid(current)) return done("changed");
+      if (!current?.blob || current.scan || current.choice || !valid(current)) return done("changed");
+      const size = current.blob.size;
       visit(tx, items => {
-        const bytes = items.reduce((sum, item) => sum + (item.blob?.size ?? 0) + (item.thumbnail?.size ?? 0), current.blob.size);
+        const bytes = items.reduce((sum, item) => sum + (item.blob?.size ?? 0) + (item.thumbnail?.size ?? 0), size);
         if (items.length >= 20 || bytes > 25_000_000) return done("full");
         tx.objectStore(queue).add(saved.parse({
           ...current, capturedAt: current.capturedAt ?? current.expires - lifetime,
