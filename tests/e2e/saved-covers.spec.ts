@@ -410,11 +410,11 @@ test("saved scans recheck billing before upload and reuse server metadata after 
   await page.reload();
   await page.getByRole("button", { name: "Review" }).click();
   await page.getByRole("button", { name: "Scan all 1 cover" }).click();
-  await expect(page.getByText("Lookup timed out.")).toBeVisible();
+  await expect(page.getByText(/Couldn’t look up the album/)).toBeVisible();
   await page.reload();
   await page.getByRole("button", { name: "Review" }).click();
   await expect(page.getByAltText("Cover thumbnail")).toBeVisible();
-  await page.getByRole("button", { name: "Retry MusicBrainz" }).click();
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
   const review = page.getByRole("region", { name: "Saved covers" });
   await expect(review.getByText("We couldn’t identify this record")).toBeVisible();
   await expect(review.getByRole("button", { name: /Show less likely matches/ })).toBeVisible();
@@ -456,7 +456,7 @@ test("saved scans recheck billing before upload and reuse server metadata after 
   await expect(match).toHaveCSS("background-color", background);
   await expect(other).toHaveAttribute("aria-busy", "false");
   await expect(other).toBeDisabled();
-  await expect(page.getByText("Saving album…")).toBeVisible();
+  await expect(page.getByText("Saving album…")).toHaveCount(0);
   confirm.resolve();
   await expect(page.locator('[data-slot="toast"]')).toHaveText("Album saved to History.");
   await expect(page.getByText("Saving album…")).toBeHidden();
@@ -497,16 +497,18 @@ async function immediateFixture(page: Page) {
 test("immediate confirmation survives repeated MusicBrainz timeouts and reload without uploading again", async ({ page }) => {
   const { button, choose, attempt, candidate, uploads } = await immediateFixture(page);
   const failure = {
-    ...attempt, status: "failed", retry: "metadata", revision: randomUUID(),
+    ...attempt, retryCandidateId: candidate.musicbrainzId, status: "failed", retry: "metadata", revision: randomUUID(),
     error: { code: "METADATA_TIMEOUT", message: "Timed out", retryable: true },
   };
   const nextRevision = randomUUID();
   const retries: string[] = [];
+  const retryResponse = Promise.withResolvers<void>();
   await page.route("**/api/albums/*/artwork", route => route.fulfill({ json: { artworkUrl: null } }));
   await page.route("**/api/scans/" + attempt.id + "/confirm", route => route.fulfill({ json: failure }));
-  await page.route("**/api/scans/" + attempt.id + "/retry", route => {
+  await page.route("**/api/scans/" + attempt.id + "/retry", async route => {
     expect(route.request().postDataBuffer()).toBeNull();
     retries.push(route.request().headers()["idempotency-key"]);
+    await retryResponse.promise;
     return route.fulfill({ json: retries.length === 1
       ? { ...failure, revision: nextRevision }
       : { ...attempt, status: "completed", albumId: randomUUID(), verified: candidate } });
@@ -514,9 +516,21 @@ test("immediate confirmation survives repeated MusicBrainz timeouts and reload w
   await page.reload();
   await choose();
   await button("Scan cover").click();
-  await page.getByRole("button", { name: /Record.*Example/ }).click();
-  await button("Retry MusicBrainz").click();
-  await expect(page.getByText(/The album lookup timed out/)).toBeVisible();
+  const card = page.getByRole("button", { name: /Record.*Example/ });
+  await card.click();
+  const error = page.getByText("Couldn’t verify this album. Your match is saved.");
+  await expect(error).toBeVisible();
+  await expect(card).toContainText("Tap to retry");
+  await expect(page.getByRole("button", { name: /^(Retry MusicBrainz|Try again)$/ })).toHaveCount(0);
+  const bounds = await card.boundingBox();
+  await card.click();
+  await expect(card).toContainText("Saving…");
+  await expect(card).toHaveAttribute("aria-busy", "true");
+  await expect(error).toBeHidden();
+  await expect(page.getByText(/Checking (MusicBrainz|album)…/)).toHaveCount(0);
+  expect(await card.boundingBox()).toEqual(bounds);
+  retryResponse.resolve();
+  await expect(error).toBeVisible();
   await page.reload();
   const banner = page.getByRole("region", { name: "Unfinished scan" });
   await expect(banner).toBeVisible();

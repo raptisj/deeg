@@ -848,8 +848,9 @@ test("a gateway timeout recovers saved recognition and retries only MusicBrainz"
     const recovered = page.waitForResponse(response => response.url().endsWith(endpoint));
     await page.getByRole("button", { name: "Scan cover" }).click();
     expect((await recovered).status()).toBe(200);
-    await expect(page.getByText("MusicBrainz is temporarily unavailable. Your suggested matches are saved. You can retry without scanning again.", { exact: true })).toBeVisible();
+    await expect(page.getByText("Couldn’t look up the album. You can retry without scanning again.", { exact: true })).toBeVisible();
     await expect(page.getByAltText("Selected cover")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
     await page.reload();
     const banner = page.getByRole("region", { name: "Unfinished scan" });
     await expect(banner).toBeVisible();

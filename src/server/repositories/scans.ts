@@ -66,6 +66,7 @@ export function view(row: Attempt, saved = false) {
     recognitionProvider: row.recognitionProvider,
     coverIssue: row.coverIssue,
     candidates: row.matches,
+    retryCandidateId: row.status === "failed" ? row.selected?.musicbrainzId : undefined,
     alternatives: saved ? row.alternatives : undefined,
     verified: row.albumId ? row.selected : null,
     error: row.failure?.error ?? null,

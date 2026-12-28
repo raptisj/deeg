@@ -52,9 +52,17 @@ export const scanView = z.object({
   verified: candidate.nullable(),
   feedback: scanFeedback.optional(),
   retry: z.enum(["image", "metadata"]).nullable(),
+  retryCandidateId: mbid.optional(),
   error: scanProblem.nullable(),
 });
 export type ScanView = z.infer<typeof scanView>;
+export function retryCandidate(scan: ScanView) {
+  if (scan.retry !== "metadata") return;
+  // Older drafts lack the selected ID. Only infer it for a single match.
+  return scan.candidates.find(item => item.musicbrainzId === scan.retryCandidateId)
+    ?? (scan.candidates.length === 1 ? scan.candidates[0] : undefined);
+}
+
 export function unidentifiedCover(scan?: ScanView) {
   return scan?.status === "needs_confirmation" && scan.retry === "image" &&
     !scan.candidates.length && scan.coverIssue !== "not_a_cover";

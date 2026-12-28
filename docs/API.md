@@ -12,7 +12,7 @@ Responses include `X-Request-Id`. Errors return `{error: {code, message, retryab
 | `POST /scans/recover` | After an unexpected HTTP 408 or 504, send `{status: 504, target: {key}}` with the original scan UUID idempotency key, or `target: {id}` for a known scan ID. To check an interrupted initial upload without reporting a gateway timeout, send only `{target: {key}}`. Returns the signed-in account’s current scan state, including recoverable failures, or 404. Requires the application origin and counts toward the scan request limit. No image or provider call. |
 | `GET /scans/:id` | Read the attempt’s status, revision, candidates, album ID and retry instructions. |
 | `POST /scans/:id/confirm` | Send `{musicbrainzId}` for a suggested match. Include `query` for a manual search result. |
-| `POST /scans/:id/retry` | Set `Idempotency-Key` to the scan’s current `revision` when `retry` is available. Send multipart `image` for an image retry or no body for metadata. |
+| `POST /scans/:id/retry` | Set `Idempotency-Key` to the scan’s current `revision` when `retry` is available. Send multipart `image` for an image retry or no body for metadata. When verification fails, the optional `retryCandidateId` identifies the match that will be retried. |
 
 Completed scan responses can include one optional `feedback` object. Its `kind` is the current Library status (`have` or `want`) if saved. Otherwise the latest earlier scan of the same album in the account’s capture timeline supplies `sameDig` with UTC `scannedAt`, or `previousDig` with UTC `scannedAt` and nullable shop name `shop`. Missing feedback leaves the completed result unchanged.
 

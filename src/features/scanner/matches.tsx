@@ -1,9 +1,9 @@
-import { ChevronRight, LoaderCircle } from "lucide-react";
+import { ChevronRight, LoaderCircle, RefreshCw } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { rankCoverMatches, titleMatches } from "@/lib/cover-search";
 import { request } from "@/lib/api";
-import { choices, unidentifiedCover, type ScanView } from "@/lib/scans";
+import { choices, retryCandidate, unidentifiedCover, type ScanView } from "@/lib/scans";
 import type { Candidate } from "@/lib/metadata";
 import { Button, LoadingButton } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,7 +39,7 @@ export function useMatches(title?: string) {
   return { query, setQuery, searchResults, displayed };
 }
 
-export function Matches({ scan, matches, busy, pendingId, hostedLimit, submit, clearNotice, saved = false, earlierSuggestion, anotherSide }: {
+export function Matches({ scan, matches, busy, pendingId, recoverable, hostedLimit, submit, clearNotice, saved = false, earlierSuggestion, anotherSide }: {
   saved?: boolean;
   anotherSide?: ReactNode;
   earlierSuggestion?: boolean;
@@ -47,6 +47,7 @@ export function Matches({ scan, matches, busy, pendingId, hostedLimit, submit, c
   matches: ReturnType<typeof useMatches>;
   busy: boolean;
   pendingId?: string;
+  recoverable?: boolean;
   hostedLimit: boolean;
   submit: (action: "retry" | "confirm", selected?: Candidate) => void;
   clearNotice: () => void;
@@ -75,9 +76,19 @@ export function Matches({ scan, matches, busy, pendingId, hostedLimit, submit, c
   const single = results.length === 1;
   const collapseSearch = results.length > 0 && !searchResults.isError && !searchResults.isFetching;
   const issue = scan?.coverIssue;
+  const lookupFailed = scan.retry === "metadata" && !query;
+  const retryId = lookupFailed ? retryCandidate(scan)?.musicbrainzId : undefined;
+  const retryMessage = saved || recoverable
+    ? "Couldn’t verify this album. Your match is saved."
+    : "Couldn’t verify this album. Keep this page open to retry.";
 
   function card(item: Candidate, confirm: boolean) {
     const pending = item.musicbrainzId === pendingId;
+    const retry = item.musicbrainzId === retryId;
+    const actionIcon = pending
+      ? <LoaderCircle aria-hidden className="size-5 shrink-0 motion-safe:animate-spin" />
+      : retry && <RefreshCw aria-hidden className="size-5 shrink-0" />;
+    const actionLabel = pending ? "Saving…" : retry ? "Tap to retry" : "Confirm album";
     const url = resultArtwork?.[item.musicbrainzId] ?? null;
     return (
       <Button
@@ -86,7 +97,7 @@ export function Matches({ scan, matches, busy, pendingId, hostedLimit, submit, c
         key={item.musicbrainzId}
         aria-busy={pending}
         className="flex w-full flex-wrap items-center gap-3 rounded-xl border border-foreground/30 bg-background p-3 text-left enabled:hover:border-foreground enabled:active:border-foreground aria-busy:border-foreground aria-busy:ring-1 aria-busy:ring-foreground"
-        onClick={() => submit("confirm", item)}
+        onClick={() => submit(retry ? "retry" : "confirm", item)}
       >
         <span className="grid size-12 shrink-0 place-items-center">
           <AlbumThumbnail key={url} url={url} />
@@ -94,15 +105,16 @@ export function Matches({ scan, matches, busy, pendingId, hostedLimit, submit, c
         <span className="min-w-0 flex-1 wrap-anywhere">
           <strong className="block">{item.title}</strong>
           <span className="text-sm">{item.artist}{item.firstReleaseDate && " · " + item.firstReleaseDate.slice(0, 4)}</span>
-          {pending && !confirm && <span className="block text-sm font-semibold">Saving…</span>}
+          {!confirm && (pending || retry) && (
+            <span aria-live="polite" className="block text-sm font-semibold">{actionLabel}</span>
+          )}
         </span>
         {confirm ? (
-          <span className="w-full rounded-full bg-primary px-4 py-3 text-center font-semibold text-primary-foreground">
-            {pending ? "Saving…" : "Confirm album"}
+          <span className="flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-3 font-semibold text-primary-foreground">
+            {actionIcon}
+            <span aria-live="polite">{actionLabel}</span>
           </span>
-        ) : pending
-          ? <LoaderCircle aria-hidden className="size-5 shrink-0 motion-safe:animate-spin" />
-          : <ChevronRight aria-hidden className="size-5 shrink-0" />}
+        ) : actionIcon || <ChevronRight aria-hidden className="size-5 shrink-0" />}
       </Button>
     );
   }
@@ -126,8 +138,11 @@ export function Matches({ scan, matches, busy, pendingId, hostedLimit, submit, c
   );
   return (
     <fieldset className="min-w-0 space-y-3" disabled={busy}>
-      {scan.retry === "metadata" && !query && (
-        <Button className="block" type="button" onClick={() => submit("retry")}>Retry MusicBrainz</Button>
+      {lookupFailed && !results.length && !busy && (
+        <>
+          <p role="status">Couldn’t look up the album. You can retry without scanning again.</p>
+          <Button className="block" type="button" onClick={() => submit("retry")}>Try again</Button>
+        </>
       )}
       {unresolved && !results.length && <h3 className="font-semibold">We couldn’t identify this record</h3>}
       {scan.suggestion && !results.length && (
@@ -168,6 +183,9 @@ export function Matches({ scan, matches, busy, pendingId, hostedLimit, submit, c
         <p>No confirmed match. Try scanning the back cover if it shows the artist, album title or tracklist. You can also search by artist or album.</p>
       ) : null}
       {results.map(item => card(item, saved && single))}
+      {lookupFailed && results.length > 0 && (
+        <p role="status" className={pendingId ? "invisible text-sm" : "text-sm"}>{retryMessage}</p>
+      )}
       {alternatives.length > 0 && (
         <Collapsible key={"alternatives-" + query} className="space-y-3">
           <CollapsibleTrigger>Show less likely matches ({alternatives.length})</CollapsibleTrigger>

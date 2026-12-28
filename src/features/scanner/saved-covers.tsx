@@ -138,7 +138,7 @@ export function useSavedCovers(owner: string, limits: Limits | null) {
     function progress(item: SavedCover, index: number) {
       const label = operation?.selected ? "Saving album…"
         : operation?.action === "check" ? "Checking scan status…"
-        : item.scan?.retry === "metadata" ? "Checking MusicBrainz…"
+        : item.scan?.retry === "metadata" ? "Checking album…"
         : ordered.length > 1 ? `Scanning cover ${index + 1} of ${ordered.length}…` : "Scanning cover…";
       setProcessing({ key: item.key, label, pendingId: operation?.selected?.musicbrainzId });
     }
@@ -285,7 +285,7 @@ function Resolve({ item, queue, blocked, choice, capacity }: {
   const mismatch = scan.retry === "image" && !sameChoice(choice, item.choice);
   return (
     <div className="space-y-3">
-      {!matches.query && scan.error && (
+      {!matches.query && scan.retry !== "metadata" && scan.error && (
         <p>{scan.error.code === "AI_INVALID_RESPONSE" ? "We couldn’t read the scan result. Try again."
           : scan.error.code === "AI_TIMEOUT" ? "The scan timed out. Try again."
           : scan.error.code === "AI_UNAVAILABLE" ? "Scanning is temporarily unavailable. Try again later."
@@ -424,7 +424,7 @@ export function SavedCovers({ queue, busy }: { queue: Queue; busy: boolean }) {
       {expanded && (queue.running || queue.identified > 0 || queue.notice || n !== left) && (
         <p role="status">{queue.identified} identified · {n - left} {n - left === 1 ? "needs" : "need"} attention · {left} remaining</p>
       )}
-      {queue.processing && (
+      {queue.processing && !(expanded && queue.processing.pendingId) && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p role="status" className="flex items-center gap-2 text-sm font-semibold">
             <LoaderCircle aria-hidden className="size-5 motion-safe:animate-spin" />

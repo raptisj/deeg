@@ -762,6 +762,7 @@ export function scanScenarios(db: NodePgDatabase) {
     const result = await service.retry(row.id, row.revision, deadline());
     expect(view(result)).toMatchObject({
       retry: "metadata",
+      retryCandidateId: result.matches[0].musicbrainzId,
       error: { code: "METADATA_UNAVAILABLE" },
     });
     const done = await service.retry(row.id, result.revision, deadline());

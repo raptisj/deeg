@@ -24,7 +24,7 @@ import { CatalogueSearch } from "../discovery/catalogue-search";
 import { PhotoPicker, ScanOptions } from "./scan-options";
 import { Matches, useMatches } from "./matches";
 import { writeScan, requestMessage, type Write } from "./submission";
-import { scanView, type ScanChoice, type ScanFeedback, type ScanView } from "@/lib/scans";
+import { retryCandidate, scanView, type ScanChoice, type ScanFeedback, type ScanView } from "@/lib/scans";
 import type { Candidate } from "@/lib/metadata";
 import { SavedCovers, useSavedCovers } from "./saved-covers";
 import { isQueued, movePhoto, clearPhoto, lifetime, restorePhoto, savePhoto, type Photo } from "./draft";
@@ -80,7 +80,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
       request(`/api/albums/${artworkAlbumId}/artwork`, albumArtworkResponse, { signal }),
   });
   const artworkUrl = artwork.data?.artworkUrl ?? null;
-  const [progress, setProgress] = useState("");
+  const [progress, setProgress] = useState<string | { pendingId: string }>("");
   const [notice, setNotice] = useState("");
   const toast = useToast();
   const client = useQueryClient();
@@ -193,7 +193,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
   }
 
   async function run(
-    label: string,
+    label: typeof progress,
     operation: (signal: AbortSignal) => Promise<void>,
   ) {
     controller.current?.abort();
@@ -234,7 +234,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
 
   const mutation = useMutation({
     mutationFn: (write: Write) => writeScan(write, owner, photo.current, attempt,
-      matches.displayed?.query, () => setProgress("Checking saved scan…")),
+      matches.displayed?.query, () => { if (!write.selected) setProgress("Checking saved scan…"); }),
   });
 
   async function submit(
@@ -242,12 +242,12 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
     selected?: Candidate,
     choice?: ScanChoice,
   ) {
+    if (action === "retry" && attempt) selected ??= retryCandidate(attempt);
     queue.pause("Paused for your individual scan.");
     setSubmitted(true);
     setRestored(null);
     await run(
-      action === "confirm" || (action === "retry" && attempt?.retry === "metadata")
-        ? "Checking MusicBrainz…" : "Checking cover…",
+      selected ? { pendingId: selected.musicbrainzId } : action === "retry" && attempt?.retry === "metadata" ? "Checking album…" : "Checking cover…",
       async (signal) => {
         const current = photo.current;
         if (current && current.expires <= Date.now()) {
@@ -304,14 +304,8 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
     return "";
   }
 
-  function scanErrorMessage() {
-    if (scan?.retry !== "metadata" || !scan.error) return scan?.error?.message;
-    const code = scan.error.code;
-    if (!["METADATA_UNAVAILABLE", "METADATA_TIMEOUT", "TIMEOUT"].includes(code)) return scan.error.message;
-    const issue = code === "METADATA_UNAVAILABLE" ? "MusicBrainz is temporarily unavailable." : "The album lookup timed out.";
-    if (!savedUntil) return `${issue} Keep this page open to retry without scanning again.`;
-    return `${issue} Your suggested matches are saved. You can retry without scanning again.`;
-  }
+  const pendingId = typeof progress === "object" ? progress.pendingId : undefined;
+  const scanError = scan?.retry === "metadata" ? undefined : scan?.error?.message;
   const waiting =
     scan?.status === "identifying" || scan?.status === "verifying";
   const issue = scan?.coverIssue;
@@ -448,8 +442,8 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
       )}
       <p role="status" aria-live="polite">
         {searchResults.isFetching
-          ? "Searching MusicBrainz…"
-          : progress || notice || searchErrorMessage() || scanErrorMessage()}
+          ? "Searching albums…"
+          : typeof progress !== "string" ? null : progress || notice || searchErrorMessage() || scanError}
       </p>
       {preview && !busy && !expiry && (
         <p className="text-sm">
@@ -499,7 +493,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
       )}
       {scan && !waiting && !scan.verified && issue !== "not_a_cover" && (
         <Matches scan={scan} matches={matches} busy={busy} hostedLimit={hostedLimit}
-          pendingId={mutation.isPending ? mutation.variables.selected?.musicbrainzId : undefined}
+          pendingId={pendingId} recoverable={!!savedUntil}
           submit={submit} clearNotice={() => setNotice("")} />
       )}
       {(preview || scan || busy) && (
