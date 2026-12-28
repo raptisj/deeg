@@ -16,6 +16,7 @@ const link = "flex items-center gap-1 py-2 text-sm font-medium hover:underline";
 export function HomeDigs() {
   const { list, digs } = useDigs({ view: "home" });
   const { current, recent, scans } = homeSections(digs);
+  const showBadges = current?.items.some(item => item.status);
   const remember = useAlbumOrigin("Home");
   const now = useLibraryClock();
   return (
@@ -38,10 +39,14 @@ export function HomeDigs() {
             {current.items.map(item => (
               <Link key={item.id} className="w-28 shrink-0 hover:underline"
                 href={"/albums/" + item.albumId} onNavigate={() => remember("/albums/" + item.albumId)}>
-                <div className="flex h-12 items-center justify-between">
+                <div className="flex h-12 items-center">
                   <AlbumThumbnail key={item.artworkUrl} url={item.artworkUrl} />
-                  {item.status && <LibraryBadge status={item.status} compact />}
                 </div>
+                {showBadges && (
+                  <div className="mt-2 flex h-6 items-start">
+                    {item.status && <LibraryBadge status={item.status} compact />}
+                  </div>
+                )}
                 <strong className="mt-2 block truncate text-sm">{item.title}</strong>
                 <span className="block truncate text-xs">{item.artist}</span>
                 <time dateTime={item.timestamp} className="text-xs text-muted-foreground">

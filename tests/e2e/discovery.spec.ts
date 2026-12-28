@@ -892,7 +892,12 @@ test("digs preserve visits, layout, loaded records and origins on mobile and des
     const current = page.getByRole("region", { name: "Current dig" });
     const recent = page.getByRole("region", { name: "Recent digs" });
     await expect(current).toContainText("22 scans");
-    await expect(current.getByText("Have", { exact: true })).toHaveCount(20);
+    const currentBadges = current.getByText("Have", { exact: true });
+    await expect(currentBadges).toHaveCount(20);
+    const cover = await current.getByRole("link", { name: /Daylight/ }).first().locator("img, svg").first().boundingBox();
+    const badge = await currentBadges.first().boundingBox();
+    expect(badge!.y).toBeGreaterThan(cover!.y + cover!.height);
+    expect(badge!.x).toBe(cover!.x);
     await expect(recent).toHaveCount(0);
     await current.getByText("Current dig").click();
     await expect(page.getByText("22 scans · 1 album · 0 Want · 1 Have")).toBeVisible();
