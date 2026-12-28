@@ -16,7 +16,7 @@ Each checkbox is one implementation or fieldwork step. Stop after phase 4 to dec
 - [ ] **1.3 Match albums.** Normalize artist and title and look for a unique local album. Flag ambiguous or missing matches. Never infer a pressing.
 - [ ] **1.4 Verify coverage.** Run the same file twice without database writes or network calls. Both reports should agree.
 
-The local sample at `tests/fixtures/discogs/inventory.csv` has 31 listings. Excluding two drafts leaves 29 listings, 30 copies and 28 artist/title pairs. Expect 22 matches in the development catalogue and five more with the private reference export.
+The local sample at `tests/fixtures/discogs/inventory.csv` has 60 listings. Excluding two drafts leaves 58 listings, 59 copies and 57 artist/title pairs. Expect 22 matches in the development catalogue and 15 more with the private reference export.
 
 ## Phase 2 — Private stock import
 
