@@ -1,197 +1,127 @@
 # deeg for Shops
 
-**Proposed pilot.** Help listeners find records on one shop’s shelves using its existing stock list. Start with a read-only Discogs export. Build phone-based inventory and checkout only if the owner needs them.
+## Phase 1 — Match a shop’s stock to albums offline
 
-Each checkbox is one implementation or fieldwork step. Stop after phase 4 to decide what to build next. The [data model](#data-model) shows which tables each feature needs.
+- [ ] **1.1 Read a Discogs inventory file and report errors**
 
-## Phase 0 — Shop workflow
+  Build a local command that reads a shop’s CSV without changing its Discogs listings or writing to deeg. Check the headers and stock statuses against an export the owner agrees to share. If artist or title columns are missing, explain which fields the owner needs to supply. Report malformed rows and duplicate listing IDs with their row numbers. The owner should be able to correct the file and rerun the command before sharing any stock.
 
-- [ ] **0.1 Observe a sale.** Follow one copy from intake to checkout and see how the owner updates Discogs.
-- [ ] **0.2 Define eligible stock.** Confirm which records are physically available at this branch. Use an owner-curated list if the export cannot distinguish them.
+- [ ] **1.2 Count the records listeners could find**
 
-## Phase 1 — Offline matching
+  Exclude drafts and unavailable listings from the report. Count active listings, physical copies and distinct artist/title pairs separately. For example, two listings for the same album can represent three copies and one possible recommendation. Show how many rows were excluded for each reason. Keep branch availability unconfirmed until the owner selects what is actually on the shelves in ticket 2.3.
 
-- [ ] **1.1 Parse CSV.** Validate headers and rows. Report malformed data and duplicate listing IDs by row number.
-- [ ] **1.2 Count stock.** Exclude drafts and unavailable listings. Count sale quantities separately from distinct albums.
-- [ ] **1.3 Match albums.** Normalize artist and title and look for a unique local album. Flag ambiguous or missing matches. Never infer a pressing.
-- [ ] **1.4 Verify coverage.** Run the same file twice without database writes or network calls. Both reports should agree.
+- [ ] **1.3 Match each listing to a single album**
 
-The local sample at `tests/fixtures/discogs/inventory.csv` has 60 listings. Excluding two drafts leaves 58 listings, 59 copies and 57 artist/title pairs. Expect 22 matches in the development catalogue and 15 more with the private reference export.
+  Normalize artist and title and compare them with albums in deeg’s local catalogue. Link a listing only when the comparison identifies one album. Put missing and ambiguous matches in separate review lists with the original text and row number. Leave the pressing unidentified even when the file contains a release ID. Only confirmed album matches can contribute to a listener’s results.
 
-## Phase 2 — Private stock import
+- [ ] **1.4 Test matching against the sample inventory**
 
-- [ ] **2.1 Request access.** Under **Profile → Manage a shop**, an existing user selects a branch for verification.
-- [ ] **2.2 Verify membership.** An operator confirms ownership. Check active membership on every management request, including after revocation.
-- [ ] **2.3 Switch views.** The owner switches between Personal and Shop with one login. Personal activity stays private.
-- [ ] **2.4 Preview import.** Upload a CSV and show matches, exclusions and unresolved records before replacing anything.
-- [ ] **2.5 Select visibility.** Let the owner choose eligible listings and customer-facing bin locations. Start with everything hidden.
-- [ ] **2.6 Activate snapshot.** Preview the listener view and confirm sharing. Replace the previous snapshot atomically. Failed imports leave it intact.
-- [ ] **2.7 Withdraw stock.** Hide a listing or pause the whole branch immediately.
-- [ ] **2.8 Refresh availability.** Reconfirm before each trial session. Hide stock after 24 hours. Replaying a file alone never renews confirmation.
+  Run the [60-listing fixture](../../tests/fixtures/discogs/inventory.csv) twice without network calls or database writes. Assert that excluding two drafts leaves 58 listings, 59 copies and 57 artist/title pairs. Check for 22 distinct album matches against the development catalogue, including seven Wants. When the private reference export is available, check for 15 additional matches. Compare both runs against the [expected results](../../tests/fixtures/discogs/README.md) so changes to matching cannot silently inflate coverage.
 
-## Phase 3 — Listener discovery
+## Phase 2 — Let a verified owner share stock privately
 
-- [ ] **3.1 Find Wants.** An invited signed-in listener opens **Discover → Shop → Find records for me**. Show each matching Want once, regardless of copy count.
-- [ ] **3.2 Locate a record.** Show the last stock check and approved bin location. Keep prices, quantities and the full catalogue private.
-- [ ] **3.3 Suggest unfamiliar albums.** Exclude Want, Have and previous discoveries. Show up to three suggestions, each explained by shared musical traits or credits. Fall back to Wants alone when evidence is thin.
-- [ ] **3.4 Save a discovery.** Offer the existing Want action. Viewing results never starts a dig or changes History. The shop cannot see personal matches.
+- [ ] **2.1 Give the owner access to one branch**
 
-## Phase 4 — Field trial
+  Add **Manage a shop** under **Profile** so an existing user can request access to a physical branch. Keep the request pending until an operator verifies ownership and approves it. Let the approved owner switch between **Personal** and **Shop** with the same login. Keep personal scans, Library entries and listener matches out of the shop view. Check active membership for the selected branch on every management request so revocation takes effect immediately.
 
-- [ ] **4.1 Check stock accuracy.** Aim to locate at least 18 of 20 suggested records.
-- [ ] **4.2 Test discovery.** Invite 10–20 listeners to dig before showing matches. Aim for half of those shown unfamiliar picks to find one worth exploring. Record purchases separately.
-- [ ] **4.3 Check owner effort.** Time a refresh. Target under ten minutes and ask whether the owner would repeat the trial and pay to continue.
+- [ ] **2.2 Preview a replacement stock list**
 
-Repeat at a second shop if discovery works. If stale listings are the main issue, try step 7.1 first. If intake or checkout is slow, trial phase 5.
+  Add **Import stock** to the shop view and run the CSV checks from Phase 1 on upload. Show how many albums matched, which listings were excluded and which rows still need review. Let the owner inspect the source rows behind each count. Keep the uploaded list private while the owner corrects errors or cancels the import. Listeners should continue to see the last confirmed list until the owner approves a replacement.
 
-## Phase 5 — Inventory and checkout
+- [ ] **2.3 Choose what listeners can find in the shop**
 
-- [ ] **5.1 Register one copy.** Enter artist, title, format, price and optional grades manually. Each confirmed save creates a permanent virtual tag. Retry safely without duplicating it.
-- [ ] **5.2 Assign a short number.** Display a never-reused branch number such as #04821 for the owner to handwrite on a price sticker.
-- [ ] **5.3 Manage inventory.** Search by number, artist or title. Edit price and location or withdraw a copy.
-- [ ] **5.4 Build a basket.** Enter a number or choose an exact copy from search. Reject duplicate lines. Cancelling leaves stock unchanged.
-- [ ] **5.5 Confirm a sale.** Take payment through the existing till. Recheck prices and availability, then record the entire sale once and mark its copies sold in one transaction.
-- [ ] **5.6 Reverse a sale line.** Restore only the returned copy, once, retaining its original number and sale history.
-- [ ] **5.7 Register imported copies.** Explicitly confirm each selected listing’s physical quantity. Skip previously linked copies. A snapshot refresh never creates tags or restores sold copies.
-- [ ] **5.8 Add cover recognition.** Suggest an album for confirmation. Keep manual entry available.
-- [ ] **5.9 Scan manufacturer barcodes.** Show all matching copies when the barcode is shared.
-- [ ] **5.10 Speed up batch intake.** **Save & next** retains format and section while prompting for the next copy’s price and grade.
-- [ ] **5.11 Show daily totals.** Display available stock, additions and sales on Shop Home.
-- [ ] **5.12 Export CSV.** Let the verified owner download branch inventory.
+  Start with every imported listing hidden. Let the owner select matched records physically available at this branch and exclude online-only stock. Allow an optional shelf or bin description such as “Jazz, back wall” for each selection. Show a listener preview with the album, approved location and stock check time. Keep private notes, internal locations, prices and quantities out of the listener response.
 
-**Checkout example.** Two copies of *Dummy* get #04821 and #04822. Selling #04821 leaves #04822 available. The owner still updates Discogs separately.
+- [ ] **2.4 Confirm, refresh or withdraw shared stock**
 
-## Phase 6 — Labels and public tags
+  Add **Confirm stock** to replace the branch’s shared list in one transaction after preview. Keep the previous list intact if the replacement fails. Let the owner hide one listing or pause the whole branch immediately. Require a fresh confirmation before each trial session and hide results once the last check is 24 hours old. Uploading the same file again must never reset that clock.
 
-- [ ] **6.1 Open a tag.** An unpredictable QR link opens one read-only music page without sign-in. Scanning it never changes stock.
-- [ ] **6.2 Control public details.** Price and branch availability are independent, off by default and hidden after sale or withdrawal. The music page remains.
-- [ ] **6.3 Print one label.** Download a PDF using the existing number and QR code. Printing stays optional.
-- [ ] **6.4 Print a batch.** Select copies for an A4 sheet. Confirm successful prints and flag outdated labels after price changes.
-- [ ] **6.5 Scan at checkout.** Inside authorized checkout, the same QR adds the exact available copy to the basket.
+## Phase 3 — Help listeners find records on the shelves
 
-## Phase 7 — Optional extensions
+- [ ] **3.1 Show which Wants are in the shop**
 
-- [ ] **7.1 Reconcile Discogs.** Compare a fresh export with counter sales. Flag discrepancies for review before considering automatic updates.
-- [ ] **7.2 Show new arrivals.** Use confirmed arrival dates rather than upload dates.
-- [ ] **7.3 Find similar records here.** Suggest eligible alternatives to a record the listener is viewing.
-- [ ] **7.4 Publish selected listings.** Require separate owner consent and allow individual withdrawal.
+  Add **Find records for me** to the branch page in **Discover** for invited, signed-in listeners. Match the current account’s Wants against the branch’s confirmed, unexpired selections. Show each album once, even when several copies or listings match. Include the last stock check and any approved bin location so the listener knows where to look. Test that the seven matching Wants in the development fixture appear once each when all eligible stock is shared.
 
-## Data model
+- [ ] **3.2 Recommend up to three unfamiliar albums**
 
-Reuse [Better Auth](../../src/db/schema/auth.ts) and the [existing tables](../../src/db/schema/app.ts). Each `shops` row represents a physical branch. Each `albums` row represents a MusicBrainz release group. The SQL below illustrates proposed PostgreSQL relationships. Introduce them through reviewed Drizzle migrations only when the corresponding steps are approved.
+  Use the listener’s existing discoveries and Library to find related albums in the same eligible stock. Exclude anything already in Want, Have or History. Explain each suggestion with a specific shared musical trait or credit that the listener can recognize. For example, point out a musician who also played on a record the listener saved. Show fewer suggestions or just the Wants when there is too little evidence for a useful explanation.
 
-```text
-"user" ──< shop_memberships >── shops
-shops ──< shop_snapshots ──< shop_listings >── albums
-"user" ──< library_items >── albums
+- [ ] **3.3 Let listeners save a find privately**
 
-shops ──< shop_items >── albums
-shops ──< shop_sales ──< shop_sale_lines >── shop_items
-```
+  Put the existing **Want** action beside each unfamiliar pick. Save the album to the listener’s Library only when they choose it. Opening or browsing results must leave History and the current dig unchanged. Verify with separate owner and listener accounts that the shop cannot see personal matches or saves. This lets a listener remember a promising record even if they leave the shop without buying it.
 
-Each fork marks the many side. A listing may represent several copies. An item represents exactly one. Keep source references on registered copies so replacing a temporary snapshot cannot erase sale history.
+## Phase 4 — Test the pilot before expanding it
 
-<details>
-<summary>Steps 2.1–3.1 · Membership, snapshots and Want matches</summary>
+- [ ] **4.1 Check whether 18 of 20 suggested records can be found**
 
-```sql
-CREATE TABLE shop_memberships (
-  shop_id uuid REFERENCES shops(id),
-  user_id text REFERENCES "user"(id),
-  role text NOT NULL CHECK (role IN ('owner', 'staff')),
-  status text NOT NULL CHECK (status IN ('pending', 'active', 'revoked')),
-  PRIMARY KEY (shop_id, user_id)
-);
+  Ask the owner to confirm stock, then select 20 records from listener results. Try to locate each one using only the information shown on the phone. Record whether each miss came from a stale listing, an incorrect album match or an unclear location. Aim to find at least 18 records. Use the most common cause of failure to choose which part of the import or shelf directions to fix first.
 
-CREATE TABLE shop_snapshots (
-  id uuid PRIMARY KEY,
-  shop_id uuid NOT NULL REFERENCES shops(id),
-  confirmed_at timestamptz,
-  active boolean NOT NULL DEFAULT false,
-  CHECK (NOT active OR confirmed_at IS NOT NULL)
-);
-CREATE UNIQUE INDEX one_active_snapshot
-  ON shop_snapshots (shop_id) WHERE active;
+- [ ] **4.2 Measure what listeners discover beyond their Wants**
 
-CREATE TABLE shop_listings (
-  snapshot_id uuid REFERENCES shop_snapshots(id) ON DELETE CASCADE,
-  listing_id text,
-  release_id text,
-  artist text NOT NULL,
-  title text NOT NULL,
-  album_id uuid REFERENCES albums(id),
-  quantity integer NOT NULL CHECK (quantity > 0),
-  public_bin text,
-  shared boolean NOT NULL DEFAULT false,
-  PRIMARY KEY (snapshot_id, listing_id)
-);
-```
+  Invite 10–20 listeners to browse the shop before opening their matches. Ask what caught their attention during that first pass. Show their results and ask which unfamiliar picks they would explore that they had missed on their own. Aim for at least half of listeners who received unfamiliar picks to identify one such album. Count purchases separately so a worthwhile discovery still counts when the listener leaves empty-handed.
 
-For step 3.1, verify pilot access first. Bind `$1` from the authenticated session and `$2` to the selected branch. A missing album match cannot produce a Want result. No listener profile or match table is needed.
+- [ ] **4.3 Time a stock refresh and choose the next trial**
 
-```sql
-SELECT DISTINCT a.id, a.artist_credit, a.title, s.confirmed_at
-FROM shop_snapshots s
-JOIN shops b ON b.id = s.shop_id AND b.active
-JOIN shop_listings l ON l.snapshot_id = s.id AND l.shared
-JOIN albums a ON a.id = l.album_id
-JOIN library_items w ON w.album_id = a.id
-WHERE w.user_id = $1 AND w.status = 'want'
-  AND s.shop_id = $2 AND s.active
-  AND s.confirmed_at > now() - interval '24 hours';
-```
+  Time the owner from exporting stock through confirming the updated list, aiming for under ten minutes. Ask whether they would repeat the trial and pay to continue. If listeners found worthwhile records and the owner can keep stock current, repeat the pilot at a second shop. If stale listings dominate, compare exports with counter sales in ticket 7.1 first. Start Phase 5 only if the owner identifies intake or checkout as a bottleneck.
 
-</details>
+## Phase 5 — Add phone-based inventory and checkout if needed
 
-<details>
-<summary>Steps 5.1–6.5 · Copies, sales and tag settings</summary>
+- [ ] **5.1 Register and number one physical copy**
 
-```sql
-CREATE TABLE shop_items (
-  shop_id uuid REFERENCES shops(id),
-  item_no bigint CHECK (item_no > 0),
-  registration_id uuid NOT NULL,
-  tag_code text NOT NULL UNIQUE,
-  album_id uuid REFERENCES albums(id),
-  artist text NOT NULL, title text NOT NULL, format text NOT NULL,
-  barcode text, media_grade text, sleeve_grade text, bin text,
-  price_cents integer NOT NULL CHECK (price_cents >= 0),
-  status text NOT NULL CHECK (status IN ('available', 'sold', 'removed')),
-  added_at timestamptz NOT NULL DEFAULT now(),
-  source_listing_id text, source_copy_no integer,
-  label_version integer NOT NULL DEFAULT 1,
-  printed_version integer,
-  PRIMARY KEY (shop_id, item_no),
-  UNIQUE (shop_id, registration_id),
-  UNIQUE (shop_id, source_listing_id, source_copy_no),
-  CHECK ((source_listing_id IS NULL) = (source_copy_no IS NULL))
-);
+  Give the owner a phone form for artist, title, format, price in euros and optional media and sleeve grades. On save, create a permanent tag and allocate a unique number within the branch. Display a number such as **#04821** for the owner to write on a price sticker. Reuse the same registration when a save is retried and never recycle a number. Two copies of the same album must remain distinguishable even when their covers look identical.
 
-CREATE TABLE shop_sales (
-  shop_id uuid REFERENCES shops(id),
-  sale_id uuid,
-  sold_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (shop_id, sale_id)
-);
+- [ ] **5.2 Find and update a copy**
 
-CREATE TABLE shop_sale_lines (
-  shop_id uuid, sale_id uuid, item_no bigint,
-  price_cents integer NOT NULL CHECK (price_cents >= 0),
-  reversed_at timestamptz,
-  PRIMARY KEY (shop_id, sale_id, item_no),
-  FOREIGN KEY (shop_id, sale_id) REFERENCES shop_sales(shop_id, sale_id),
-  FOREIGN KEY (shop_id, item_no) REFERENCES shop_items(shop_id, item_no)
-);
-CREATE UNIQUE INDEX one_unreversed_sale_per_copy
-  ON shop_sale_lines (shop_id, item_no) WHERE reversed_at IS NULL;
+  Let the owner search by sticker number, artist or title. Show the price, grade, location and availability of each matching copy. Allow the owner to correct the price, move the copy to another bin or withdraw it. Remove withdrawn copies from checkout while preserving their original numbers. This gives staff a way to resolve differences between the shelf and the inventory during a shift.
 
-CREATE TABLE shop_tag_settings (
-  shop_id uuid PRIMARY KEY REFERENCES shops(id),
-  show_price boolean NOT NULL DEFAULT false,
-  show_availability boolean NOT NULL DEFAULT false
-);
-```
+- [ ] **5.3 Turn selected imported listings into individual copies**
 
-Allocate numbers atomically per branch and display them with at least five digits. Reuse registration and sale IDs on retries. Composite keys keep sales and copies in the same branch. Store the price paid on each line so later edits cannot rewrite sales history. The pilot assumes EUR.
+  Let the owner select an imported listing and confirm how many copies are physically present. Create a separate numbered tag for each confirmed copy. Keep a link to the source listing and copy number when the imported list is replaced. Skip copies already registered, including ones sold since the previous import. Test that refreshing the CSV alone creates no tags and never puts a sold record back in stock.
 
-</details>
+- [ ] **5.4 Build a basket and record a completed sale**
+
+  Let the owner enter sticker numbers or select exact copies from search, rejecting duplicate lines. Show the basket total and allow cancellation without changing stock. After payment through the existing till, recheck every price and copy’s availability before confirmation. Record the prices paid and mark all copies sold in one transaction that can safely be retried. Verify that selling **#04821** of *Dummy* leaves **#04822** available and Discogs unchanged.
+
+- [ ] **5.5 Return one copy from a sale**
+
+  Let the owner open a completed sale and select the specific line being returned. Restore that copy to available stock under its original number. Preserve the price paid and record when the line was reversed. Reject a second reversal of the same line. Test a two-record sale to make sure the other copy stays sold.
+
+- [ ] **5.6 Speed up intake with photos, barcodes and repeated fields**
+
+  Offer cover recognition as an optional way to suggest an artist and album for the owner to confirm. When a manufacturer barcode matches multiple copies, show all candidates for selection. Keep manual entry available when recognition fails or the barcode is missing. Add **Save & next** to carry the format and section into the next registration. Prompt for price and grade again so the next copy cannot inherit the previous copy’s condition by mistake.
+
+- [ ] **5.7 Show daily activity and export branch inventory**
+
+  Add available stock, today’s additions and today’s sales to **Shop Home**. Count physical copies so the owner can compare the totals with the till and shelves. Reflect returns in the figures without erasing the original sale. Let the verified owner download a CSV of the selected branch’s inventory. Check that the export excludes other branches and all listener activity.
+
+## Phase 6 — Add optional printed labels and QR codes
+
+- [ ] **6.1 Open a music page from a record label**
+
+  Give each tag an unpredictable QR link to a read-only music page that opens without signing in. Let the owner enable price and branch availability independently, with both hidden by default. Hide both details after a sale or withdrawal while keeping the music page available. Verify that opening the link never changes stock. A buyer can then revisit the album after taking the record home.
+
+- [ ] **6.2 Print one label or a sheet of labels**
+
+  Generate a PDF label using the copy’s existing number and QR code. Let the owner select several copies for an A4 sheet. Record which labels printed successfully so a failed print can be retried without creating new tags. Flag outdated labels after a price change. Keep handwritten numbers usable for shops that prefer to skip printing.
+
+- [ ] **6.3 Add the exact copy to checkout by QR**
+
+  Add a QR scanner inside authorized checkout. Resolve the tag against the current branch and check that the copy is available. Add it once to the basket and show its number and price for review. Reject sold, withdrawn, duplicate and other-branch tags. Leave the sale pending until the owner confirms payment through the usual checkout flow.
+
+## Phase 7 — Extend the pilot where trials show a need
+
+- [ ] **7.1 Compare Discogs listings with counter sales**
+
+  Load a fresh export alongside the shop’s counter sales, using the owner’s existing sales records if checkout has yet to be built. Flag sold copies still listed for sale and quantities that disagree. Show the source listing and available sale details so the owner can investigate each discrepancy. Leave corrections to the owner and make no automatic Discogs changes. Use the discrepancy count to judge whether reconciliation would materially improve shelf accuracy.
+
+- [ ] **7.2 Show new arrivals to returning listeners**
+
+  Let the owner confirm when a record arrived at the branch. Add **New arrivals** to the shop page using only eligible stock with confirmed dates. Sort the newest arrivals first and apply the same visibility and expiry checks as personal matches. Verify that reimporting an old listing leaves its arrival date unchanged. Returning listeners can then see what changed since their previous visit.
+
+- [ ] **7.3 Find similar records in the same shop**
+
+  Add **Find similar records here** to an album opened in the shop context. Use the current album as the starting point for related suggestions. Limit results to other eligible albums at that branch and explain the connection to each one. Include approved shelf directions so the listener can follow up immediately. Hide the action when there are no supported matches.
+
+- [ ] **7.4 Publish individual listings with separate consent**
+
+  Add a public preview for listings the owner explicitly selects. Require a separate confirmation before making any listing visible outside the private pilot. Keep all other stock and personal matches private. Let the owner withdraw a single public listing immediately without pausing the rest. Verify from a signed-out browser that private, withdrawn and expired stock remains hidden.
