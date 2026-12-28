@@ -4,8 +4,7 @@ import { useToast } from "@/components/ui/toast";
 import { LoadingButton } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { Check, ChevronDown } from "lucide-react";
-import { Select } from "radix-ui";
+import { MenuSelect } from "@/components/ui/select";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError, jsonBody, request } from "@/lib/api";
 import { useRef, useState, type FormEvent } from "react";
@@ -136,46 +135,17 @@ export function AISettings({ providers, settings, usage }: Props) {
               <Label htmlFor="default-provider" className="block text-sm font-medium">
                 Default provider
               </Label>
-              <Select.Root
+              <MenuSelect
+                id="default-provider"
+                options={visibleChoices}
+                placeholder={visibleChoices.length ? "Choose a provider" : "No providers available"}
                 value={selected?.value ?? ""}
                 disabled={busy || !visibleChoices.length}
                 onValueChange={(value) => {
                   change.reset();
                   setDraft(value);
                 }}
-              >
-                <Select.Trigger
-                  id="default-provider"
-                  className="flex h-12 w-full items-center justify-between gap-2 rounded-lg border bg-card px-3 text-left hover:border-primary/40 disabled:opacity-50 [&>span:first-child]:truncate"
-                >
-                  <Select.Value placeholder={visibleChoices.length ? "Choose a provider" : "No providers available"} />
-                  <Select.Icon asChild>
-                    <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
-                  </Select.Icon>
-                </Select.Trigger>
-                <Select.Portal>
-                  <Select.Content
-                    position="popper"
-                    sideOffset={4}
-                    className="z-50 max-h-[var(--radix-select-content-available-height)] w-[var(--radix-select-trigger-width)] overflow-hidden rounded-xl border bg-card shadow-md"
-                  >
-                    <Select.Viewport className="p-1">
-                      {visibleChoices.map(({ value, label }) => (
-                        <Select.Item
-                          key={value}
-                          value={value}
-                          className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-lg px-2 text-sm outline-none data-highlighted:bg-background data-[state=checked]:font-semibold"
-                        >
-                          <Select.ItemText>{label}</Select.ItemText>
-                          <Select.ItemIndicator>
-                            <Check className="size-4" />
-                          </Select.ItemIndicator>
-                        </Select.Item>
-                      ))}
-                    </Select.Viewport>
-                  </Select.Content>
-                </Select.Portal>
-              </Select.Root>
+              />
             </div>
             <LoadingButton size="sm"
               loading={busy && change.variables.action === "select"}

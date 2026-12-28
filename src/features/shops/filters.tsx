@@ -6,10 +6,13 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { MenuSelect } from "@/components/ui/select";
 import { filterShops, type Branch } from "@/lib/shops";
 
 const cityKey = "deeg-shop-city";
+
+// Radix reserves the empty value for placeholders. Prefix city names to keep "all" distinct.
+const cityPrefix = "city:";
 
 function savedCity() {
   try {
@@ -53,20 +56,19 @@ export function useShopFilters(branches: Branch[] = []) {
     <div>
       <div className="flex items-center gap-2">
         {cities.length > 1 && (
-          <NativeSelect
+          <MenuSelect
             aria-label="Filter by city"
             className={cn(
               "h-11 min-w-0 rounded-xl px-2 py-0 focus:outline-hidden focus:ring-2 md:w-[45%] md:max-w-48",
               showSearch && "max-md:hidden",
             )}
-            value={city}
-            onChange={(event) => chooseCity(event.target.value)}
-          >
-            <NativeSelectOption value="">All cities</NativeSelectOption>
-            {cities.map((name) => (
-              <NativeSelectOption key={name} value={name}>{name}</NativeSelectOption>
-            ))}
-          </NativeSelect>
+            value={city ? cityPrefix + city : "all"}
+            options={[
+              { value: "all", label: "All cities" },
+              ...cities.map((name) => ({ value: cityPrefix + name, label: name })),
+            ]}
+            onValueChange={(value) => chooseCity(value === "all" ? "" : value.slice(cityPrefix.length))}
+          />
         )}
         <label className={cn(
           "flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border bg-card px-3 focus-within:ring-2",

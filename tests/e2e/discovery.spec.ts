@@ -517,8 +517,23 @@ async function checkShopFilters(page: Page) {
     }
     await expect(search).toHaveValue("");
   }
-  await expect(city.locator("option")).toHaveText(["All cities", "Athens", "Thessaloniki"]);
-  await city.selectOption("Athens");
+  if (mobile) await city.tap();
+  else await city.click();
+  await expect(page.getByRole("option")).toHaveText(["All cities", "Athens", "Thessaloniki"]);
+  const athens = page.getByRole("option", { name: "Athens" });
+  if (mobile) {
+    await athens.tap();
+  } else {
+    await expect(page.getByRole("option", { name: "All cities" })).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(athens).toBeFocused();
+    await page.keyboard.press("Enter");
+  }
+  await expect(city).toHaveText("Athens");
+  await city.click();
+  await page.keyboard.press("Escape");
+  await expect(city).toBeFocused();
+  await expect(city).toHaveText("Athens");
   await expect(page.getByText("North Records")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Recent shops · 1" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Other shops · 1" })).toBeVisible();
@@ -530,17 +545,17 @@ async function checkShopFilters(page: Page) {
   await expect(page.getByText("South Records")).toHaveCount(0);
   if (mobile) {
     await page.getByRole("button", { name: "Close shop search" }).click();
-    await expect(city).toHaveValue("Athens");
+    await expect(city).toHaveText("Athens");
     await expect(page.getByText("South Records")).toBeVisible();
     await startSearch();
     await search.fill("vinyl");
   }
   await page.reload();
-  await expect(city).toHaveValue("Athens");
+  await expect(city).toHaveText("Athens");
   await startSearch();
   await page.goto("/home");
   await page.getByRole("button", { name: "Choose shop" }).click();
-  await expect(city).toHaveValue("Athens");
+  await expect(city).toHaveText("Athens");
   if (!mobile) await expect(search).not.toBeFocused();
   await startSearch();
   await search.fill("blue");
@@ -549,13 +564,15 @@ async function checkShopFilters(page: Page) {
   await active.click();
   if (mobile) await expect(open).toBeVisible();
   else await expect(search).toHaveValue("");
-  await city.selectOption("Thessaloniki");
+  await city.click();
+  await page.getByRole("option", { name: "Thessaloniki" }).click();
   await expect(page.getByRole("button", { name: /North Records/ })).toBeVisible();
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(active).toBeVisible();
   await page.goto("/discover");
-  await expect(city).toHaveValue("Thessaloniki");
-  await city.selectOption("");
+  await expect(city).toHaveText("Thessaloniki");
+  await city.click();
+  await page.getByRole("option", { name: "All cities" }).click();
   await expect(page.getByRole("button", { name: "Start digging" })).toHaveCount(3);
   await page.unroute("**/api/shops");
   await page.goto("/home");
