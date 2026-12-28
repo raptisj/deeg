@@ -8,6 +8,7 @@ import { homeSections, inactivityMs, type DigQuery } from "../../src/lib/digs";
 import { digStatement, readDigs, readScanFeedback } from "../../src/server/repositories/digs";
 import { aiRepository } from "../../src/server/repositories/ai";
 import { discoveryRepository } from "../../src/server/repositories/discovery";
+import { scanRepository } from "../../src/server/repositories/scans";
 import { shopRepository } from "../../src/server/repositories/shops";
 import { metadataRepository } from "../../src/server/repositories/metadata";
 
@@ -27,6 +28,32 @@ export function digScenarios(db: NodePgDatabase) {
     return { owner, album, scan, repo: discoveryRepository(db, owner),
       read: (query: DigQuery) => readDigs(db, owner, query) };
   }
+
+  test("the test shop is private even for direct assignments and earlier encounters", async () => {
+    const john = await fixture();
+    await db.update(user).set({ email: "john@doe.com" }).where(eq(user.id, john.owner.id));
+    const { owner, repo, read, album, scan } = await fixture();
+    const id = randomUUID();
+    await db.insert(shops).values({ id, slug: "johns-test-shop-skg", name: "John's Test Shop",
+      address: "Road", city: "City", neighbourhood: "North", country: "GR" });
+    const allowed = shopRepository(db, john.owner);
+    const denied = shopRepository(db, owner);
+    expect((await allowed.list()).some(shop => shop.id === id)).toBe(true);
+    await allowed.edit(await john.scan(1), id);
+    expect((await john.read({ view: "home" })).digs[0].shop?.name).toBe("John's Test Shop");
+    expect((await denied.list()).some(shop => shop.id === id)).toBe(false);
+    const saved = await repo.save(album.id, "want", album.musicbrainzId);
+    await expect(denied.assignSaved(album.id, saved.row.id, id)).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(scanRepository(db, owner).create(randomUUID(), Date.now(), undefined, id))
+      .rejects.toMatchObject({ code: "INVALID_SHOP" });
+    const prior = await scan(1, id);
+    await expect(denied.edit(prior, id)).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    expect((await denied.forAlbum(album.id))[0].shop).toBeNull();
+    expect((await repo.list("scans", { limit: 1 })).items[0].shop).toBeNull();
+    expect((await repo.list("scans", { limit: 1 }, id)).items).toEqual([]);
+    expect((await read({ view: "home" })).digs[0].shop).toBeNull();
+    expect((await read({ view: "shop", shopId: id, limit: 1 })).digs).toEqual([]);
+  });
 
   test("only assigned searches participate in digs and clearing a shop keeps History", async () => {
     const { owner, repo, read, album, scan } = await fixture();

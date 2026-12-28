@@ -1,4 +1,5 @@
 import "server-only";
+import { visibleShop } from "./shop-visibility";
 import { manualSearch } from "./scan-time";
 import { sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
@@ -13,8 +14,9 @@ export function digTimeline(owner: { id: string }) {
   const scope = ownedBy(owner);
   return sql`
     with captures as (
-      select id, shop_id, album_id, ${manualSearch} as manual_search, coalesce(captured_at, scanned_at) as scanned_at
-      from scans where ${scope.scans} and status = 'completed' and (shop_id is not null or not ${manualSearch})
+      select scans.id, shops.id as shop_id, album_id, ${manualSearch} as manual_search, coalesce(captured_at, scanned_at) as scanned_at
+      from scans left join shops on shops.id = scans.shop_id and ${visibleShop(owner)}
+      where ${scope.scans} and status = 'completed' and (shops.id is not null or not ${manualSearch})
     ), boundaries as (
       select id, shop_id, album_id, manual_search, scanned_at,
         case when shop_id is distinct from lag(shop_id) over w

@@ -99,7 +99,7 @@ export function scanRepository(db: NodePgDatabase, owner: { id: string }) {
         .onConflictDoNothing({ target: [scans.userId, scans.idempotencyKey] })
         .returning();
       const [created] = shopId ? await db.transaction(async tx => {
-        if (await activeShop(tx, shopId)) return insert(tx);
+        if (await activeShop(tx, owner, shopId)) return insert(tx);
         // Replays still resolve to their original attempt after a shop closes.
         const [prior] = await tx.select({ id: scans.id }).from(scans).where(match);
         if (!prior) throw new ScanError("INVALID_SHOP");

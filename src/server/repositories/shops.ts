@@ -1,4 +1,5 @@
 import "server-only";
+import { visibleShop } from "./shop-visibility";
 import { randomUUID } from "node:crypto";
 import { fromVerifiedRow } from "./metadata";
 import { latestScanId, scanTime } from "./scan-time";
@@ -16,9 +17,9 @@ export const shopFields = {
 };
 
 // Lock through the assignment so a concurrent closure cannot slip between check and write.
-export async function activeShop(tx: NodePgDatabase, id: string) {
+export async function activeShop(tx: NodePgDatabase, owner: { id: string }, id: string) {
   const [shop] = await tx.select({ id: shops.id }).from(shops)
-    .where(and(eq(shops.id, id), eq(shops.active, true))).for("share");
+    .where(and(eq(shops.id, id), eq(shops.active, true), visibleShop(owner))).for("share");
   return !!shop;
 }
 
@@ -38,7 +39,7 @@ export function shopRepository(db: NodePgDatabase, owner: { id: string }) {
       }).from(shops)
         .leftJoin(scans, and(eq(scans.shopId, shops.id), scope.scans, eq(scans.status, "completed")))
         .leftJoin(libraryItems, and(scope.library, eq(libraryItems.albumId, scans.albumId), eq(libraryItems.status, "want")))
-        .where(eq(shops.active, true)).groupBy(shops.id)
+        .where(and(eq(shops.active, true), visibleShop(owner))).groupBy(shops.id)
         .orderBy(sql`${latest} desc nulls last`, desc(latestScanId), asc(shops.name), asc(shops.address));
       return shopList.parse(rows.map(({ latest, ...shop }) => ({
         ...shop, lastScan: latest?.toISOString() ?? null,
@@ -55,7 +56,7 @@ export function shopRepository(db: NodePgDatabase, owner: { id: string }) {
         shop: { ...shopFields, slug: shops.slug, active: shops.active },
       }).from(scans)
         .leftJoin(visits, sql`visits.id = ${scans.id}`)
-        .leftJoin(shops, eq(scans.shopId, shops.id))
+        .leftJoin(shops, and(eq(scans.shopId, shops.id), visibleShop(owner)))
         .where(and(scope.scans, eq(scans.status, "completed"), eq(scans.albumId, albumId)))
         .orderBy(desc(scanTime), desc(scans.id));
       const groups = Map.groupBy(rows, row => row.shop?.id);
@@ -73,7 +74,7 @@ export function shopRepository(db: NodePgDatabase, owner: { id: string }) {
           .for("update", { of: libraryItems });
         const verified = saved && fromVerifiedRow(saved.album);
         if (!verified) throw new AIError("NOT_FOUND");
-        if (!await activeShop(tx, shopId)) throw new AIError("INVALID_INPUT");
+        if (!await activeShop(tx, owner, shopId)) throw new AIError("INVALID_INPUT");
         const [existing] = await tx.select({ id: scans.id }).from(scans)
           .where(and(scope.scans, eq(scans.albumId, albumId), eq(scans.status, "completed"))).limit(1);
         if (existing) throw new AIError("HISTORY_CHANGED");
@@ -91,7 +92,7 @@ export function shopRepository(db: NodePgDatabase, owner: { id: string }) {
     },
     async edit(id: string, shopId: string | null) {
       await db.transaction(async tx => {
-        if (shopId && !await activeShop(tx, shopId)) throw new AIError("INVALID_INPUT");
+        if (shopId && !await activeShop(tx, owner, shopId)) throw new AIError("INVALID_INPUT");
         const updated = await tx.update(scans).set({ shopId })
           .where(and(scope.record(scans, id), eq(scans.status, "completed")));
         if (!updated.rowCount) throw new AIError("NOT_FOUND");

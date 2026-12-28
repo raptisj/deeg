@@ -1,6 +1,6 @@
 # Manage the record shop registry
 
-Use the operator CLI for branches and public business contacts. Every signed-in user sees the same active shops. The CLI has no access to personal scans through its menus. No account allowlist, admin web page or recurring AI job is required.
+Use the operator CLI for branches and public business contacts. The test branch is restricted by stable slug and account in [shop visibility](../../src/server/repositories/shop-visibility.ts). Other active branches are shared. The CLI has no access to personal scans through its menus. No account allowlist, admin web page or recurring AI job is required.
 
 ## Choose a database
 

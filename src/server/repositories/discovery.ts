@@ -1,4 +1,5 @@
 import "server-only";
+import { visibleShop } from "./shop-visibility";
 import { randomUUID } from "node:crypto";
 import { latestScanId, manualSearch, scanTime } from "./scan-time";
 import {
@@ -98,7 +99,8 @@ export function discoveryRepository(db: NodePgDatabase, owner: { id: string }) {
               .orderBy(scans.albumId, desc(scanTime), desc(scans.id))
           : undefined;
       const matches = and(
-        shopId ? eq(scans.shopId, shopId) : undefined,
+        shopId ? inArray(scans.shopId, db.select({ id: shops.id }).from(shops)
+          .where(and(eq(shops.id, shopId), visibleShop(owner)))) : undefined,
         latestWanted ? inArray(scans.id, latestWanted) : undefined,
         scope[collection],
         history ? eq(scans.status, "completed") : undefined,
@@ -127,7 +129,7 @@ export function discoveryRepository(db: NodePgDatabase, owner: { id: string }) {
         .innerJoin(albums, eq(table.albumId, albums.id));
       const rows = await (
         history
-          ? selection.leftJoin(shops, eq(scans.shopId, shops.id))
+          ? selection.leftJoin(shops, and(eq(scans.shopId, shops.id), visibleShop(owner)))
           : selection
       )
         .where(
@@ -164,7 +166,7 @@ export function discoveryRepository(db: NodePgDatabase, owner: { id: string }) {
                 shop: shopFields,
               })
               .from(scans)
-              .innerJoin(shops, eq(scans.shopId, shops.id))
+              .innerJoin(shops, and(eq(scans.shopId, shops.id), visibleShop(owner)))
               .where(
                 and(
                   scope.scans,
