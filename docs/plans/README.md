@@ -22,6 +22,7 @@ Use [product briefs](../product/README.md) for implemented behavior. These plans
 | [Public Discover](PUBLIC_DISCOVER.md) | Define signed-out access while keeping personal activity private. |
 | [Hosted scan allowance](hosted_scan_allowance.md) | Decide which failures restore quota and set retake and abuse limits. |
 | [Album cover caching](image_caching.md) | Resolve artwork rights, Worker approval and Cloudflare setup. |
+| [Album sound carousel](album_previews.md) | Review preview rights and choose between custom clips, an official embed and existing links after the MVP. |
 | [Record shop partnerships](PARTNERSHIPS.md) | Evaluate the private trial before considering a retailer pilot or commercial features. |
 | [deeg for Shops](deeg_for_shops.md) | Test private discovery with imported stock, then decide whether to add phone-based inventory, checkout and optional labels. |
 
