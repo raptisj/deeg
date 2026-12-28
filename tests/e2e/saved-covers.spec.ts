@@ -453,7 +453,7 @@ test("saved scans recheck billing before upload and reuse server metadata after 
   const background = await match.evaluate(el => getComputedStyle(el).backgroundColor);
   await match.click();
   await expect(match).toContainText("Saving…");
-  await expect(match).not.toHaveCSS("background-color", background);
+  await expect(match).toHaveCSS("background-color", background);
   await expect(other).toHaveAttribute("aria-busy", "false");
   await expect(other).toBeDisabled();
   await expect(page.getByText("Saving album…")).toBeVisible();

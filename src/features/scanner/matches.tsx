@@ -85,7 +85,7 @@ export function Matches({ scan, matches, busy, pendingId, hostedLimit, submit, c
         size="auto"
         key={item.musicbrainzId}
         aria-busy={pending}
-        className="flex w-full flex-wrap items-center gap-3 rounded-xl border border-foreground/30 bg-background p-3 text-left enabled:hover:border-accent enabled:hover:bg-accent/10 active:bg-accent/20 aria-busy:border-accent aria-busy:bg-accent/20 aria-busy:ring-1 aria-busy:ring-accent"
+        className="flex w-full flex-wrap items-center gap-3 rounded-xl border border-foreground/30 bg-background p-3 text-left enabled:hover:border-foreground enabled:active:border-foreground aria-busy:border-foreground aria-busy:ring-1 aria-busy:ring-foreground"
         onClick={() => submit("confirm", item)}
       >
         <span className="grid size-12 shrink-0 place-items-center">
