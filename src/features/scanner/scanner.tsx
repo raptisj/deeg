@@ -343,6 +343,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
 
   const saveButton = !submitted && (
     <Button variant={queue.online ? "outline" : "default"}
+      className="border-current"
       disabled={busy} onClick={saveLater}>Save for later</Button>
   );
   const controls = (
