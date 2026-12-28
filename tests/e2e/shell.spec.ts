@@ -820,7 +820,8 @@ test.describe("verified account", () => {
     );
     await page.getByRole("button", { name: "Scan cover" }).click();
     const match = page.getByRole("button", { name: /Suggested.*Example/ });
-    const manual = page.getByText("None of these? Search manually.");
+    await expect(page.getByText("Is this your record?")).toBeVisible();
+    const manual = page.getByText("Search for another album");
     const searchField = page.getByLabel("Search by artist or album");
     await expect(match).toBeVisible();
     await expect(match.locator("svg.lucide-disc-3")).toBeVisible();

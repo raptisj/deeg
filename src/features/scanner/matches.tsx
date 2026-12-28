@@ -72,7 +72,7 @@ export function Matches({ scan, matches, busy, pendingId, hostedLimit, submit, c
   const results = ranked && title ? titleMatches(title, ranked) : displayed?.data.candidates ?? scan.candidates;
   const alternatives = displayed ? ranked?.filter(item => !results.includes(item)) ?? [] : scan.alternatives ?? [];
   const resultArtwork = displayed ? displayed.data.candidateArtwork : scan.candidateArtwork;
-  const single = saved && results.length === 1;
+  const single = results.length === 1;
   const collapseSearch = results.length > 0 && !searchResults.isError && !searchResults.isFetching;
   const issue = scan?.coverIssue;
 
@@ -167,7 +167,7 @@ export function Matches({ scan, matches, busy, pendingId, hostedLimit, submit, c
       ) : !saved && !issue && !query && !scan.error && !scan.retry ? (
         <p>No confirmed match. Try scanning the back cover if it shows the artist, album title or tracklist. You can also search by artist or album.</p>
       ) : null}
-      {results.map(item => card(item, single))}
+      {results.map(item => card(item, saved && single))}
       {alternatives.length > 0 && (
         <Collapsible key={"alternatives-" + query} className="space-y-3">
           <CollapsibleTrigger>Show less likely matches ({alternatives.length})</CollapsibleTrigger>
