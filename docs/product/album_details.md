@@ -8,7 +8,7 @@ Choose **Open album** after verifying a search, **View album** after a [scan](sc
 
 | Section | Source and actions |
 | --- | --- |
-| **Unverified** | Edit the saved details or reopen the album to check Deeg’s local catalog. A unique verified match can link immediately. Sound tags and descriptions may be uncertain. |
+| **Unverified** | See when the album was last updated. Reopen the album to check Deeg’s local catalog. A unique verified match can link immediately. |
 | Album heading and **Verified with MusicBrainz** | Check the credited artist, title and first release date. Follow the source link to the release group. A partial date stays partial. Missing dates show **Unknown**. |
 | **+** or current status | Add the album to [Library](library.md), change Want or Have, or remove it. |
 | **About the sound** | Read an AI interpretation based on album metadata. Edit the text and tags privately or restore the original. These edits leave the verified artist, title and date unchanged. |

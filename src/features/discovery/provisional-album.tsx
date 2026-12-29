@@ -1,30 +1,25 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation } from "@tanstack/react-query";
 import { z } from "zod";
 import { useScanCompleted } from "@/components/dashboard-queries";
-import { Button } from "@/components/ui/button";
 import { request, jsonBody } from "@/lib/api";
-import type { AlbumDetails } from "@/lib/scans";
-import { AlbumDetailsForm } from "./album-details-form";
 
-export function ProvisionalAlbum({ id, details, hasInsights, children }: {
-  id: string; details: AlbumDetails; hasInsights: boolean; children: ReactNode;
+export function ProvisionalAlbum({ id, updatedAt, hasInsights, children }: {
+  id: string; updatedAt: Date; hasInsights: boolean; children: ReactNode;
 }) {
   const router = useRouter();
   const changed = useScanCompleted();
-  const [editing, setEditing] = useState(false);
   const started = useRef(false);
   const check = useMutation({
-    mutationFn: (edit?: AlbumDetails) => request("/api/albums/" + id + "/verify",
-      z.object({ albumId: z.uuid() }), { method: "POST", ...jsonBody(edit ? { details: edit } : {}) }),
-    onSuccess: ({ albumId }, edit) => {
-      if (edit || albumId !== id) changed();
-      setEditing(false);
-      if (albumId !== id) router.replace("/albums/" + albumId);
-      else if (edit) router.refresh();
+    mutationFn: () => request("/api/albums/" + id + "/verify",
+      z.object({ albumId: z.uuid() }), { method: "POST", ...jsonBody({}) }),
+    onSuccess: ({ albumId }) => {
+      if (albumId === id) return;
+      changed();
+      router.replace("/albums/" + albumId);
     },
   });
   const run = check.mutate;
@@ -32,7 +27,7 @@ export function ProvisionalAlbum({ id, details, hasInsights, children }: {
     function visible() {
       if (started.current || document.visibilityState !== "visible") return;
       started.current = true;
-      run(undefined);
+      run();
     }
     visible();
     document.addEventListener("visibilitychange", visible);
@@ -41,19 +36,17 @@ export function ProvisionalAlbum({ id, details, hasInsights, children }: {
   const checking = check.isIdle || check.isPending || (check.data && check.data.albumId !== id);
   return (
     <>
-      <div className="mb-5 space-y-2 rounded-xl border p-3">
-        <details className="text-sm">
-          <summary className="cursor-pointer font-semibold">Unverified</summary>
-          <p className="mt-2">These details come from your scan and corrections. We’ll check for a catalog match on later visits. Sound descriptions and tags may be uncertain.</p>
-        </details>
-        {editing ? (
-          <fieldset disabled={check.isPending}>
-            <AlbumDetailsForm initial={details} save={run} label="Save details" cancel={() => setEditing(false)} />
-            {check.isError && <p role="alert">Couldn’t confirm the update. Reload to check your changes.</p>}
-          </fieldset>
-        ) : (
-          <Button variant="link" size="auto" disabled={!!checking} onClick={() => setEditing(true)}>Edit details</Button>
-        )}
+      <div className="mb-5 space-y-2 rounded-xl border p-3 text-sm">
+        <h2 className="font-semibold">Unverified</h2>
+        <p>These details come from your scan and corrections. We’ll check for a catalog match on later visits.</p>
+        <p className="text-muted-foreground">
+          Last updated{" "}
+          <time dateTime={updatedAt.toISOString()}>
+            {check.isIdle ? updatedAt.toUTCString() : updatedAt.toLocaleString(undefined, {
+              dateStyle: "medium", timeStyle: "short",
+            })}
+          </time>
+        </p>
       </div>
       {checking && !hasInsights ? <p role="status">Checking album details…</p> : children}
     </>

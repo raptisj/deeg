@@ -45,7 +45,7 @@ export function fromOwnedRow(row: typeof albums.$inferSelect, owner: { id: strin
   const details = albumDetails.parse({ artist: row.artistCredit, title: row.title,
     year: row.firstReleaseDate ? Number(row.firstReleaseDate) : null });
   return { id: row.id, artist: details.artist, title: details.title, firstReleaseDate: row.firstReleaseDate,
-    musicbrainzId: null, provenance: null, links: listeningLinks(details), fetchedAt: row.fetchedAt };
+    musicbrainzId: null, provenance: null, updatedAt: row.updatedAt, links: listeningLinks(details), fetchedAt: row.fetchedAt };
 }
 
 export function fromVerifiedRow(row: typeof albums.$inferSelect) {

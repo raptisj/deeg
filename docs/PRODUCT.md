@@ -40,7 +40,7 @@ Open **About**, **Contact**, **Privacy** or **Terms** from the landing page foot
 
 ## Album details
 
-- Open **Unverified** to see what’s pending. **Edit details** corrects the artist, title or year and triggers another check. Every visit checks Deeg’s verified catalog first, even when the next external check is days away. Your genre edits affect only your account. A unique verified match updates the discovery and keeps personal edits. **Refresh insights** can update an unedited description after verification and may incur charges.
+- The **Unverified** notice shows when the album was last updated. Every visit checks Deeg’s verified catalog first, even when the next external check is days away. Your genre edits affect only your account. A unique verified match updates the discovery and keeps personal edits. **Refresh insights** can update an unedited description after verification and may incur charges.
 - Check the artist, title and release year when available. Search for the album on Spotify, YouTube or Bandcamp.
 - Opening an album in History or Library automatically requests missing sound insights from the saved details. No photo is needed. New hosted insights for an unscanned album use one daily scan. Personal key charges may apply. If the request fails, you can retry without losing the album.
 - Edit the description and context freely. For musical tags, search a group by name or alias. Tap a result or use the arrow keys and Enter to select it. **Load more** shows more results. Typing, pasting and leaving the search field never creates a tag.

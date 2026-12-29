@@ -806,7 +806,7 @@ test("Discover opens a branch, restores Want from an album and starts a shop ses
   }
 });
 
-test("a gateway timeout recovers recognition for a private save and later correction", async ({ page, baseURL }) => {
+test("a gateway timeout recovers recognition for a private save and later verification", async ({ page, baseURL }) => {
   const { pool, auth, register } = testAuth();
   const email = randomUUID() + "@example.com";
   const password = randomUUID();
@@ -854,21 +854,21 @@ test("a gateway timeout recovers recognition for a private save and later correc
     const banner = page.getByRole("region", { name: "Unfinished scan" });
     await banner.getByRole("button", { name: "Check scan status" }).click();
     await page.getByRole("button", { name: "Edit details" }).click();
-    await page.getByLabel("Album title").fill("Petrichor");
+    const title = "Petrichor " + randomUUID();
+    await page.getByLabel("Album title").fill(title);
     await page.getByLabel("Artist", { exact: true }).fill("Andreas Polyzogopoulos");
     await page.getByLabel("Year (optional)").fill("2023");
     await page.getByRole("button", { name: "Confirm album" }).click();
     await expect(page.getByText("Unverified", { exact: true })).toBeVisible();
     await page.route("**/api/albums/*/insights", route => route.fulfill({ status: 503 }));
     await page.getByRole("link", { name: "View album" }).click();
-    await expect(page.getByRole("heading", { name: "Petrichor" })).toBeVisible();
-    await expect(page.getByText("Unverified", { exact: true })).toBeVisible();
-    await expect(page.getByRole("link", { name: "MusicBrainz" })).toHaveCount(0);
-    await page.getByRole("button", { name: "Edit details" }).click();
-    const title = "Petrichor " + randomUUID();
-    await page.getByLabel("Album title").fill(title);
-    await page.getByRole("button", { name: "Save details" }).click();
     await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Unverified" })).toBeVisible();
+    await expect(page.getByText(/These details come from your scan/)).toBeVisible();
+    await expect(page.getByText(/Sound descriptions and tags may be uncertain/)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Edit details" })).toHaveCount(0);
+    await expect(page.getByText(/^Last updated/).locator("time")).toHaveAttribute("datetime", /T\d{2}:\d{2}/);
+    await expect(page.getByRole("link", { name: "MusicBrainz" })).toHaveCount(0);
     const group = randomUUID(), shared = randomUUID();
     const url = "https://musicbrainz.org/release-group/" + group;
     await pool.query(`insert into albums (id,musicbrainz_release_group_id,title,artist_credit,first_release_date,metadata,provenance,fetched_at)

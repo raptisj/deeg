@@ -123,8 +123,7 @@ export default async function AlbumDetails({
           <AlbumShopSummary albumId={album.id} />
           {album.provenance ? insights : (
             <ProvisionalAlbum key={album.id} id={album.id} hasInsights={!!album.insights}
-              details={{ artist: album.artist, title: album.title,
-                year: album.firstReleaseDate ? Number(album.firstReleaseDate) : null }}>
+              updatedAt={album.updatedAt}>
               {insights}
             </ProvisionalAlbum>
           )}
