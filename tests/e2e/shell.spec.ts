@@ -1292,9 +1292,12 @@ test.describe("verified account", () => {
       );
       const prior = randomUUID();
       const mbid = randomUUID();
+      const priorCover = `https://coverartarchive.org/release-group/${mbid}/front-500`;
+      await page.route(priorCover, route => route.fulfill({ path: "public/sun-drift.webp" }));
       await pool.query(
-        `insert into albums (id, musicbrainz_release_group_id, title, artist_credit, metadata, provenance, fetched_at)
-        values ($1,$2,'Earlier discovery','Example','{}',$3,now())`,
+        `insert into albums (id, musicbrainz_release_group_id, title, artist_credit, metadata, provenance, fetched_at,
+          artwork_url, artwork_source, artwork_status, artwork_checked_at)
+        values ($1,$2,'Earlier discovery','Example','{}',$3,now(),$4,'cover-art-archive','available',now())`,
         [
           prior,
           mbid,
@@ -1303,6 +1306,7 @@ test.describe("verified account", () => {
             entity: "release-group",
             url: "https://musicbrainz.org/release-group/" + mbid,
           },
+          priorCover,
         ],
       );
       await pool.query(
@@ -1336,6 +1340,11 @@ test.describe("verified account", () => {
         "href",
         "/albums/" + prior,
       );
+      if (process.env.COVER_ART_ENABLED === "true") {
+        await expect(connections.locator("img")).toHaveAttribute("src", priorCover);
+      } else {
+        await expect(connections.locator("svg.lucide-disc-3")).toBeVisible();
+      }
       const tags = connections.getByRole("list", { name: "Shared tags" });
       await expect(tags.getByRole("listitem")).toHaveText([
         "genre: soul",
@@ -1345,7 +1354,10 @@ test.describe("verified account", () => {
       const matches = await page.request.get(related);
       expect(matches.headers()["cache-control"]).toContain("no-store");
       expect(await matches.json()).toMatchObject({
-        items: [{ albumId: prior, scannedAt: null }],
+        items: [{
+          albumId: prior, scannedAt: null,
+          artworkUrl: process.env.COVER_ART_ENABLED === "true" ? priorCover : null,
+        }],
       });
       expect(await matches.text()).not.toMatch(/score|Private content|%/);
       if (process.env.COVER_ART_ENABLED === "true") {

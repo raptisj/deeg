@@ -6,6 +6,7 @@ import { ArrowUpRight, Library, History } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { jsonBody } from "@/lib/api";
 import { relatedQuery } from "@/lib/queries";
+import { AlbumThumbnail } from "./album-thumbnail";
 import { formatLibraryTime, useLibraryClock } from "./library-time";
 
 export function Related({
@@ -86,13 +87,16 @@ export function Related({
                 }}
                 className="group flex flex-1 flex-col rounded-2xl border bg-card p-5 wrap-anywhere hover:border-foreground"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="text-lg font-bold group-hover:underline">
-                    {item.title}
-                  </h3>
+                <div className="flex items-start gap-3">
+                  <AlbumThumbnail key={item.artworkUrl} url={item.artworkUrl ?? null} />
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-lg font-bold group-hover:underline">
+                      {item.title}
+                    </h3>
+                    <p>{item.artist}</p>
+                  </div>
                   <ArrowUpRight aria-hidden className="shrink-0" size={20} />
                 </div>
-                <p>{item.artist}</p>
                 <div className="my-4 space-y-2">
                   {item.connection && (
                     <div className="space-y-1 text-sm">

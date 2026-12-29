@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { mbid, text } from "./metadata";
+import { artworkUrl } from "./discovery";
 import { work } from "./credits";
 
 const connection = z.strictObject({
@@ -16,7 +17,7 @@ export function qualifies(value: Connection) {
 
 export const relatedResponse = z.strictObject({
   items: z.array(z.strictObject({
-    albumId: z.uuid(), title: text, artist: text,
+    albumId: z.uuid(), title: text, artist: text, artworkUrl: artworkUrl.optional(),
     sharedTags: z.array(z.strictObject({
       category: z.enum(["genre", "mood", "musical characteristic", "instrumentation"]),
       name: z.string().min(1).max(240),

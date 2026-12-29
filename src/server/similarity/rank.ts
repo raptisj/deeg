@@ -7,6 +7,7 @@ export const cutoff = 33;
 type Prior = Profile & {
   albumId: string;
   title: string;
+  artworkUrl?: string | null;
   scannedAt: string | null;
   savedAt: string | null;
 };
@@ -42,6 +43,7 @@ export function rank(
       albumId: item.albumId,
       title: item.title,
       artist: item.artist,
+      artworkUrl: item.artworkUrl,
       scannedAt: item.scannedAt,
       savedAt: item.savedAt,
       sharedTags: match.sharedTags,

@@ -127,6 +127,8 @@ export function insightRepository(db: NodePgDatabase, owner: { id: string },
         if (!profile || !facts) return [];
         return [{
           albumId: facts.id, title: facts.title, artist: facts.artist, firstReleaseDate: facts.firstReleaseDate,
+          artworkUrl: process.env.COVER_ART_ENABLED === "true" && row.album.artworkStatus === "available"
+            ? row.album.artworkUrl : null,
           profile, scannedAt: row.scannedAt, savedAt: row.savedAt,
         }];
       });

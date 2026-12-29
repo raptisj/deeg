@@ -21,6 +21,7 @@ export async function connectionEvidence(db: NodePgDatabase, owner: { id: string
       where w.work_id in (select work_id from album_works where album_id = ${id})
     )
     select a.id "albumId", a.title, a.artist_credit artist, s.release_id "releaseId",
+      case when ${process.env.COVER_ART_ENABLED === "true"} and a.artwork_status = 'available' then a.artwork_url end "artworkUrl",
       to_char(m.scanned at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') "scannedAt",
       to_char(m.saved at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') "savedAt",
       s.projection->'artists' artists,

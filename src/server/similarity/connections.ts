@@ -1,11 +1,12 @@
 import { z } from "zod";
 import { text, mbid } from "../../lib/metadata";
+import { artworkUrl } from "../../lib/discovery";
 import { work } from "../../lib/credits";
 import { qualifies, relatedResponse, type Connection, type RelatedResponse } from "../../lib/related";
 import { roles } from "../metadata/credits";
 
 export const evidence = z.object({
-  albumId: mbid, artist: text, title: text,
+  albumId: mbid, artist: text, title: text, artworkUrl: artworkUrl.optional(),
   savedAt: z.iso.datetime().nullable(), scannedAt: z.iso.datetime().nullable(),
   releaseId: mbid, artists: z.array(mbid).min(1).max(100),
   recordings: z.array(mbid).min(1).max(150),
@@ -65,7 +66,7 @@ export function combine(sound: RelatedResponse, id: string, rows: Evidence[], ex
     const connection = shared(target, row, left);
     if (!connection) return [];
     const { albumId, artist, title, scannedAt, savedAt } = row;
-    return [{ albumId, artist, title, scannedAt, savedAt, connection,
+    return [{ albumId, artist, title, scannedAt, savedAt, artworkUrl: row.artworkUrl, connection,
       sharedTags: [], decade: null, sameCredit: false }];
   });
   const items = sound.items.map(item => {
