@@ -11,10 +11,11 @@ export function POST(request: Request, context: RouteContext<"/api/albums/[id]/i
   return accountRoute(request, async (owner, input) => {
     const id = z.uuid().safeParse((await context.params).id).data;
     const key = z.union([z.literal("automatic"), z.uuid()]).safeParse(request.headers.get("Idempotency-Key")).data;
-    if (!id || !key || new URL(request.url).search || !z.strictObject({}).safeParse(input).success) {
+    const options = z.strictObject({ refreshRevision: z.uuid().optional() }).safeParse(input).data;
+    if (!id || !key || new URL(request.url).search || !options) {
       throw new AIError("INVALID_INPUT");
     }
-    return albumService(getDb(), owner, readAIConfig(process.env)).generate(id, key);
+    return albumService(getDb(), owner, readAIConfig(process.env)).generate(id, key, options.refreshRevision);
   });
 }
 

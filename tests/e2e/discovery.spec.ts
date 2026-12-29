@@ -806,7 +806,7 @@ test("Discover opens a branch, restores Want from an album and starts a shop ses
   }
 });
 
-test("a gateway timeout recovers saved recognition and retries only MusicBrainz", async ({ page, baseURL }) => {
+test("a gateway timeout recovers recognition for a private save and later correction", async ({ page, baseURL }) => {
   const { pool, auth, register } = testAuth();
   const email = randomUUID() + "@example.com";
   const password = randomUUID();
@@ -848,19 +848,36 @@ test("a gateway timeout recovers saved recognition and retries only MusicBrainz"
     const recovered = page.waitForResponse(response => response.url().endsWith(endpoint));
     await page.getByRole("button", { name: "Scan cover" }).click();
     expect((await recovered).status()).toBe(200);
-    await expect(page.getByText("Couldn’t look up the album. You can retry without scanning again.", { exact: true })).toBeVisible();
-    await expect(page.getByAltText("Selected cover")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
+    await expect(page.getByText("Suggestion · Unverified")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Retry MusicBrainz|Try again/ })).toHaveCount(0);
     await page.reload();
     const banner = page.getByRole("region", { name: "Unfinished scan" });
-    await expect(banner).toBeVisible();
-    const retry = page.waitForResponse(response => response.url().endsWith("/scans/" + id + "/retry"));
-    await banner.getByRole("button", { name: "Try again" }).click();
-    const response = await retry;
-    expect(response.request().postDataBuffer()?.length ?? 0).toBe(0);
-    expect(response.request().headers()["idempotency-key"]).toBe(revision);
-    // The test server has no MusicBrainz contact configured.
-    expect(await response.json()).toMatchObject({ id, retry: "metadata", error: { code: "METADATA_UNAVAILABLE" } });
+    await banner.getByRole("button", { name: "Check scan status" }).click();
+    await page.getByRole("button", { name: "Edit details" }).click();
+    await page.getByLabel("Album title").fill("Petrichor");
+    await page.getByLabel("Artist", { exact: true }).fill("Andreas Polyzogopoulos");
+    await page.getByLabel("Year (optional)").fill("2023");
+    await page.getByRole("button", { name: "Confirm album" }).click();
+    await expect(page.getByText("Unverified", { exact: true })).toBeVisible();
+    await page.route("**/api/albums/*/insights", route => route.fulfill({ status: 503 }));
+    await page.getByRole("link", { name: "View album" }).click();
+    await expect(page.getByRole("heading", { name: "Petrichor" })).toBeVisible();
+    await expect(page.getByText("Unverified", { exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "MusicBrainz" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Edit details" }).click();
+    const title = "Petrichor " + randomUUID();
+    await page.getByLabel("Album title").fill(title);
+    await page.getByRole("button", { name: "Save details" }).click();
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    const group = randomUUID(), shared = randomUUID();
+    const url = "https://musicbrainz.org/release-group/" + group;
+    await pool.query(`insert into albums (id,musicbrainz_release_group_id,title,artist_credit,first_release_date,metadata,provenance,fetched_at)
+      values ($1,$2,$3,'Andreas Polyzogopoulos','2023','{}',$4,now())`,
+      [shared, group, title, { source: "musicbrainz", entity: "release-group", url }]);
+    await page.reload();
+    await expect(page).toHaveURL(baseURL + "/albums/" + shared);
+    await expect(page.getByRole("link", { name: "MusicBrainz", exact: true })).toHaveAttribute("href", url);
+    await expect(page.getByText("Unverified", { exact: true })).toHaveCount(0);
     expect(uploads).toBe(1);
   } finally {
     await pool.end();

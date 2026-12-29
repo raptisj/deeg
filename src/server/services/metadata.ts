@@ -34,8 +34,13 @@ export function metadataService(repo: Repository, provider: Pick<ReturnType<type
   const verifications = new Map<string, Promise<Album>>();
   const attempts = new Map<string, number[]>();
 
+  function isFresh(fetchedAt: Date) {
+    return ttlMs > 0 && fetchedAt.getTime() + ttlMs > Date.now();
+  }
+
   return {
-    async search(owner: { id: string }, input: unknown, scan?: ScanTrace) {
+    isFresh,
+    async search(owner: { id: string }, input: unknown, scan?: ScanTrace & { refresh?: boolean }) {
       const parsed = searchInput.safeParse(input);
       if (!parsed.success) throw new MetadataError("INVALID_INPUT");
       const now = Date.now();
@@ -54,11 +59,12 @@ export function metadataService(repo: Repository, provider: Pick<ReturnType<type
       const lifetime = (results: Candidate[]) => results.length ? ttlMs : Math.min(ttlMs, emptySearchTtlMs);
 
       const metrics = scan?.metrics;
-      if (metrics && pendingSearches.has(key)) metrics.cache = "shared";
-      return singleFlight(pendingSearches, key, async () => {
+      const flight = scan?.refresh ? "refresh:" + key : key;
+      if (metrics && pendingSearches.has(flight)) metrics.cache = "shared";
+      return singleFlight(pendingSearches, flight, async () => {
         if (ttlMs <= 0) return provider.search(query, scan);
         if (structured) {
-          const row = await repo.findSearch(key);
+          const row = scan?.refresh ? undefined : await repo.findSearch(key);
           if (row) {
             const results = candidates.safeParse(row.results).data;
             if (results && row.fetchedAt.getTime() + lifetime(results) > Date.now()) {
@@ -94,7 +100,7 @@ export function metadataService(repo: Repository, provider: Pick<ReturnType<type
       const key = JSON.stringify([id, normalize(selected.artist), normalize(selected.title)]);
       return singleFlight(verifications, key, async () => {
         const cached = await repo.find(id);
-        if (cached && ttlMs > 0 && cached.fetchedAt.getTime() + ttlMs > Date.now()) {
+        if (cached && isFresh(cached.fetchedAt)) {
           checkIdentity(selected, cached);
           return cached;
         }

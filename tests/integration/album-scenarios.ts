@@ -11,6 +11,8 @@ import { metadataRepository } from "../../src/server/repositories/metadata";
 import { discoveryRepository } from "../../src/server/repositories/discovery";
 import { aiService } from "../../src/server/services/ai";
 import { albumArtwork } from "../../src/server/services/artwork";
+import { checkProvisional } from "../../src/server/services/provisional";
+import { metadataService } from "../../src/server/services/metadata";
 import { albumService } from "../../src/server/services/albums";
 
 const config = readAIConfig(process.env);
@@ -44,6 +46,38 @@ export function albumScenarios(db: NodePgDatabase) {
     }
     return { service, owner, album, client, confirm, ai };
   }
+
+  test.each([false, true])("private insights survive verification and refresh only on request, edited=%s", async edited => {
+    const { owner, service, album, client, confirm } = await fixture();
+    const [privateAlbum] = await db.insert(albums).values({
+      title: album.title, artistCredit: album.artist, provisionalOwner: owner.id,
+      provenance: { source: "user" }, metadata: {}, fetchedAt: new Date(), verifyAfter: new Date(0),
+    }).returning();
+    const id = privateAlbum.id;
+    await confirm(id);
+    const other = await fixture();
+    expect(await other.service.read(id)).toBeNull();
+    await expect(other.service.generate(id, "automatic")).rejects.toMatchObject({ code: "NOT_FOUND" });
+    const first = await service.generate(id, "automatic");
+    expect(first.promptVersion).toBe("provisional_v1");
+    expect(client.enrichAlbum.mock.calls[0][0]).toMatchObject({ musicbrainzReleaseGroupId: null });
+    if (edited) await service.edit(id, { revision: first.revision, changes: { summary: "My notes" } });
+    const match = { title: album.title, artist: album.artist, firstReleaseDate: null, musicbrainzId: album.musicbrainzId };
+    const metadata = metadataService(metadataRepository(db), {
+      search: vi.fn().mockResolvedValue([match]), lookup: vi.fn().mockResolvedValue(match),
+    });
+    expect(await checkProvisional(db, owner, id, {}, metadata)).toEqual({ albumId: album.id });
+    expect(await service.read(id)).toBeNull();
+    expect((await service.generate(album.id, "automatic")).summary).toBe(edited ? "My notes" : output.data.summary);
+    expect(client.enrichAlbum).toHaveBeenCalledTimes(1);
+    const cached = await service.generate(album.id, randomUUID());
+    expect(client.enrichAlbum).toHaveBeenCalledTimes(1);
+    if (edited) await expect(service.generate(album.id, randomUUID(), cached.revision))
+      .rejects.toMatchObject({ code: "INSIGHTS_CHANGED" });
+    const refreshed = edited ? cached : await service.generate(album.id, randomUUID(), cached.revision);
+    expect(refreshed.promptVersion).toBe(edited ? "provisional_v1" : "enrich_v2");
+    expect(client.enrichAlbum).toHaveBeenCalledTimes(edited ? 1 : 2);
+  });
 
   test("cover lookups are opt-in, shared, refreshable and respect suppression", async () => {
     const { album } = await fixture();

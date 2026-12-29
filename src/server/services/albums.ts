@@ -29,7 +29,7 @@ const instance = globalThis as typeof globalThis & { deegEnrichment?: Map<string
 const pending = instance.deegEnrichment ??= new Map<string, Promise<Interpretation>>();
 
 export function albumService(db: NodePgDatabase, owner: { id: string }, config: AIConfig, factory?: ProviderFactory) {
-  const cache = insightRepository(db, owner, enrichmentVersion);
+  const cache = insightRepository(db, owner, enrichmentVersion, ["enrich_v1", "provisional_v1"]);
   const ai = aiService(db, owner, config, factory);
 
   async function versionForOwner() {
@@ -84,7 +84,7 @@ export function albumService(db: NodePgDatabase, owner: { id: string }, config: 
       if (!flags.display || (!flags.connections && !sound.items.length)) return sound;
       return combine(sound, id, await connectionEvidence(db, owner, id), flags.connections);
     },
-    async generate(id: string, requestId: string) {
+    async generate(id: string, requestId: string, refreshRevision?: string) {
       if (!z.uuid().safeParse(id).success || (requestId !== "automatic" && !z.uuid().safeParse(requestId).success)) throw new AIError("INVALID_INPUT");
       const record = await confirmedAlbum(db, owner, id);
       if (!record) throw new AIError("NOT_FOUND");
@@ -99,7 +99,10 @@ export function albumService(db: NodePgDatabase, owner: { id: string }, config: 
 
       const generateOnce = async () => {
         const saved = await cache.read(album.id, version);
-        if (saved) return saved.display;
+        if (refreshRevision) {
+          if (!album.musicbrainzId || requestId === "automatic" || saved?.display.revision !== refreshRevision ||
+              saved.display.promptVersion !== "provisional_v1" || saved.display.original) throw new AIError("INSIGHTS_CHANGED");
+        } else if (saved) return saved.display;
         const result = await ai.execute({
           operation: "enrich", scanId, libraryItemId: scanId ? null : record.libraryItemId,
           requestId: requestId === "automatic" ? automaticRequestId(key) : requestId,
@@ -111,7 +114,8 @@ export function albumService(db: NodePgDatabase, owner: { id: string }, config: 
         const data = generatedInsights.safeParse(result.data).data;
         if (!data || result.model !== version.model || result.provider !== version.provider ||
             result.promptVersion !== version.promptVersion) throw new AIError("INVALID_RESPONSE");
-        const stored = await cache.save(album.id, version, data);
+        const stored = await cache.save(album.id, album.musicbrainzId ? version :
+          { ...version, promptVersion: "provisional_v1" }, data);
         if (!stored) throw new AIError("INVALID_RESPONSE");
         return stored;
       };

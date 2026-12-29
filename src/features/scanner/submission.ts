@@ -1,5 +1,5 @@
 import { ApiError, jsonBody, request, UnexpectedResponse } from "@/lib/api";
-import { scanView, type ScanChoice, type ScanView } from "@/lib/scans";
+import { scanView, type AlbumDetails, type ScanChoice, type ScanView } from "@/lib/scans";
 import type { Candidate } from "@/lib/metadata";
 import type { Photo, SavedCover } from "./draft";
 
@@ -18,7 +18,7 @@ export function requestMessage(error: unknown) {
 
 export type Write = {
   action: "scan" | "confirm" | "retry";
-  selected?: Candidate;
+  selected?: Candidate | (AlbumDetails & { musicbrainzId?: never });
   choice?: ScanChoice;
   signal: AbortSignal;
 };
@@ -28,7 +28,6 @@ export async function writeScan(
   owner: string,
   photo: Photo | SavedCover | null,
   attempt?: ScanView | null,
-  query?: string,
   checking?: () => void,
 ) {
   const path = action === "scan" ? "" : `/${attempt?.id}/${action}`;
@@ -36,10 +35,8 @@ export async function writeScan(
   if (action === "confirm") {
     Object.assign(
       options,
-      jsonBody({
-        musicbrainzId: selected?.musicbrainzId,
-        query,
-      }),
+      jsonBody(selected?.musicbrainzId ? { musicbrainzId: selected.musicbrainzId }
+        : { details: selected, revision: attempt?.revision }),
     );
   } else {
     const headers = new Headers();

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { scanTime } from "./scan-time";
 import { and, desc, inArray, eq, ne, or, isNotNull, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import { fromVerifiedRow } from "./metadata";
+import { fromOwnedRow } from "./metadata";
 import { albums, libraryItems, scans, albumInsights as table } from "../../db/schema/app";
 import { AIError } from "../ai/errors";
 import { labelsFor, projection, scoringProfiles } from "./insight-scoring";
@@ -123,7 +123,7 @@ export function insightRepository(db: NodePgDatabase, owner: { id: string },
         .orderBy(table.albumId, ...priority);
       return rows.flatMap((row) => {
         const profile = decode(row.insight, row.classification);
-        const facts = fromVerifiedRow(row.album);
+        const facts = fromOwnedRow(row.album, owner);
         if (!profile || !facts) return [];
         return [{
           albumId: facts.id, title: facts.title, artist: facts.artist, firstReleaseDate: facts.firstReleaseDate,

@@ -8,7 +8,7 @@ import { scanChoice } from "../../lib/scans";
 import { seal, unseal } from "../../lib/encryption";
 import { aiRepository } from "../repositories/ai";
 import { type AIConfig } from "../ai/config";
-import { imageInput, verifiedAlbum, type ProviderFactory } from "../ai/contracts";
+import { imageInput, enrichmentAlbum, type ProviderFactory } from "../ai/contracts";
 import { eq, and, ne } from "drizzle-orm";
 import { dictionary } from "../../db/schema/app";
 import { generatedInsights } from "../../lib/insights";
@@ -21,7 +21,7 @@ const ids = { requestId: z.uuid(), scanId: z.uuid() };
 const operation = z.discriminatedUnion("operation", [
   z.strictObject({ ...ids, operation: z.literal("identify"), traceId: z.uuid().optional(), input: imageInput, choice: scanChoice.optional() }),
   z.strictObject({
-    operation: z.literal("enrich"), input: verifiedAlbum, requestId: z.uuid(),
+    operation: z.literal("enrich"), input: enrichmentAlbum, requestId: z.uuid(),
     scanId: z.uuid().nullable(), libraryItemId: z.uuid().nullable(),
   }).refine(task => !!task.scanId !== !!task.libraryItemId),
 ]);

@@ -1,7 +1,8 @@
-import { candidate, type Candidate } from "./contracts";
+import { text } from "../../lib/metadata";
 
-export function listeningLinks(group: Candidate) {
-  const { artist, title } = candidate.parse(group);
+export function listeningLinks(group: { artist: string; title: string }) {
+  const artist = text.parse(group.artist);
+  const title = text.parse(group.title);
   const query = encodeURIComponent(artist + " " + title);
   const destinations = {
     spotify: "https://open.spotify.com/search/" + query,

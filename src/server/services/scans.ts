@@ -7,7 +7,7 @@ import { AIError } from "../ai/errors";
 import { identification } from "../ai/contracts";
 import { candidate, type Candidate } from "../metadata/contracts";
 import { broaderQueries, rankCoverMatches, titleMatches } from "../../lib/cover-search";
-import { confirmInput, type ScanChoice } from "../../lib/scans";
+import { provisionalInput, confirmInput, type ScanChoice } from "../../lib/scans";
 import { failure, ScanError } from "../scanner/errors";
 import { canRetrySavedImage, scanRepository, type Attempt } from "../repositories/scans";
 import type { aiService } from "./ai";
@@ -180,6 +180,7 @@ export function scanService(
         String(hint.year) === only.firstReleaseDate?.slice(0, 4))
     ) {
       const next = await repo.move(row, "verifying", {
+        hints: row.hints,
         selected: only,
         method: "automatic",
         matches,
@@ -245,6 +246,7 @@ export function scanService(
       track(owner, "Scan needs confirmation", { reason: reason[issue] });
       return pending;
     }
+    deadline = Math.min(deadline, Date.now() + 2000);
     return search(
       await repo.move(row, "verifying", {
         hints,
@@ -295,6 +297,17 @@ export function scanService(
     },
     async confirm(id: string, input: unknown, deadline: number) {
       const row = await recover(await repo.read(id));
+      const provisional = provisionalInput.safeParse(input).data;
+      if (provisional) {
+        const { details, revision } = provisional;
+        if (row.status === "completed" && row.confirmedRevision === revision && row.provisional &&
+            row.provisional.artist === details.artist && row.provisional.title === details.title &&
+            row.provisional.year === details.year) return row;
+        if (row.coverIssue === "not_a_cover") throw new ScanError("NOT_A_COVER");
+        if (row.revision !== revision || (row.status !== "needs_confirmation" &&
+            !(row.status === "failed" && (row.hints.length || row.selected)))) throw new ScanError("CONFLICT");
+        return repo.saveProvisional(row, details);
+      }
       const choice = confirmInput.safeParse(input).data;
       if (!choice) throw new ScanError("INVALID_INPUT");
       if (
@@ -313,8 +326,10 @@ export function scanService(
         (item) => item.musicbrainzId === choice.musicbrainzId,
       );
       if (!selected) throw new ScanError("INVALID_CHOICE");
+      deadline = Math.min(deadline, Date.now() + 2000);
       const next = await repo.move(row, "verifying", {
         selected,
+        hints: row.hints,
         matches,
         deadline,
         method: query ? "manual" : "suggestion",

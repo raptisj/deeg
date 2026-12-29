@@ -15,6 +15,7 @@ import { albumService } from "@/server/services/albums";
 import { readAIConfig } from "@/server/ai/config";
 import { LibraryButton } from "@/features/discovery/library-button";
 import { Related } from "@/features/discovery/related";
+import { ProvisionalAlbum } from "@/features/discovery/provisional-album";
 import { AlbumInsights } from "@/features/discovery/album-insights";
 
 export const metadata = { title: "Album details" };
@@ -83,8 +84,12 @@ export default async function AlbumDetails({
 
   const fallback = <AlbumCover url={null} title={album.title} />;
   const flags = creditFlags();
-  const credits = flags.display || flags.fetch
+  const credits = album.musicbrainzId && (flags.display || flags.fetch)
     ? await creditRepository(getDb(), album.id, album.musicbrainzId).read() : null;
+  const insights = <AlbumInsights
+    key={JSON.stringify([album.id, album.insights?.revision, album.insights?.genreSource, album.insights?.genres])}
+    source={album.provenance?.url} albumId={album.id} initial={album.insights}
+  />;
   return (
     <article className="mx-auto max-w-md md:max-w-none">
       <div className="-mx-2.5 -mt-4 mb-3 grid grid-cols-[1fr_auto_1fr] items-center md:mb-5">
@@ -92,7 +97,7 @@ export default async function AlbumDetails({
         <LibraryButton albumId={album.id} libraryItemId={album.libraryItemId} status={album.libraryStatus} title={album.title} />
       </div>
       <div className="grid items-start gap-6 md:grid-cols-[36%_minmax(0,1fr)] md:grid-rows-[auto_1fr] md:gap-x-10 lg:gap-x-14">
-        {process.env.COVER_ART_ENABLED === "true" ? (
+        {album.musicbrainzId && process.env.COVER_ART_ENABLED === "true" ? (
           <Suspense key={album.id} fallback={fallback}>
             <Artwork group={album.musicbrainzId} title={album.title} />
           </Suspense>
@@ -116,12 +121,14 @@ export default async function AlbumDetails({
             )}
           </p>
           <AlbumShopSummary albumId={album.id} />
-          <AlbumInsights
-            key={JSON.stringify([album.id, album.insights?.revision, album.insights?.genreSource, album.insights?.genres])}
-            source={album.provenance.url}
-            albumId={album.id}
-            initial={album.insights}
-          />
+          {album.provenance ? insights : (
+            <ProvisionalAlbum key={album.id} id={album.id} hasInsights={!!album.insights}
+              details={{ artist: album.artist, title: album.title,
+                year: album.firstReleaseDate ? Number(album.firstReleaseDate) : null }}>
+              {insights}
+            </ProvisionalAlbum>
+          )}
+          {album.provenance && (
           <p className="mt-6 flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
             <BadgeCheck aria-hidden size={17} />
             Verified with
@@ -137,6 +144,7 @@ export default async function AlbumDetails({
               First release · {album.firstReleaseDate ?? "Unknown"}
             </span>
           </p>
+          )}
         </div>
         <section
           aria-labelledby="stream-heading"

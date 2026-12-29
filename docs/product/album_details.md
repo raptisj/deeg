@@ -1,6 +1,6 @@
 # Album details and listening searches
 
-**Purpose.** Help a listener decide what to hear next by bringing together the verified album, a private interpretation, the places they found it and links to search for music.
+**Purpose.** Help a listener decide what to hear next by bringing together the saved album, a private interpretation, the places they found it and links to search for music.
 
 Choose **Open album** after verifying a search, **View album** after a [scan](scanning.md), or a record in History, Library, a dig, a shop or Related discoveries. Repeat encounters with the same MusicBrainz release group open the same album page. Use the back arrow to resume browsing.
 
@@ -8,19 +8,20 @@ Choose **Open album** after verifying a search, **View album** after a [scan](sc
 
 | Section | Source and actions |
 | --- | --- |
+| **Unverified** | Edit the saved details or reopen the album to check Deeg’s local catalog. A unique verified match can link immediately. Sound tags and descriptions may be uncertain. |
 | Album heading and **Verified with MusicBrainz** | Check the credited artist, title and first release date. Follow the source link to the release group. A partial date stays partial. Missing dates show **Unknown**. |
 | **+** or current status | Add the album to [Library](library.md), change Want or Have, or remove it. |
 | **About the sound** | Read an AI interpretation based on album metadata. Edit the text and tags privately or restore the original. These edits leave the verified artist, title and date unchanged. |
-| **Find a stream** | Search Spotify, YouTube or Bandcamp in a new tab using the verified artist and title. The listener chooses the result on that service. Availability and edition can vary. |
+| **Find a stream** | Search Spotify, YouTube or Bandcamp in a new tab using the saved artist and title. The listener chooses the result on that service. Availability and edition can vary. |
 | **Discovered at** | See the original save date and time for albums without History. Add a shop to a saved album or review [shop encounters](record_shops.md), correct a scan’s shop or open the associated dig. |
 | **Album credits** | When enabled and available, inspect performers and producers for a [reference edition](musicbrainz_enrichment.md). |
 | **Related discoveries** | Open up to three other albums from this account. [Shared sound tags](controlled_vocabulary.md) and optional documented musical connections explain why they appear. |
 
 ## When does opening an album cost anything?
 
-A visible album page can automatically request a missing interpretation from the default provider for any verified album in History or Library. This may incur charges. The provider receives verified metadata for this step. The description is an interpretation without audio analysis. Prefetching a page, reading a compatible saved interpretation and calculating related matches each avoid new generation.
+A visible album page can automatically request a missing interpretation from the default provider for any saved album in History or Library. This may incur charges. The provider receives the artist, title and date with a release-group ID only when verified. The description is an interpretation without audio analysis. Prefetching a page, reading a compatible saved interpretation and calculating related matches each avoid new generation.
 
-If generation fails, the verified album and listening searches remain usable. Check [AI settings](ai_settings.md) and choose **Retry insights** to authorize another attempt. Reopening the same failed attempt does not automatically retry it. Switching the default provider can select a different saved interpretation or require a new one.
+If generation fails, the saved album and listening searches remain usable. Check [AI settings](ai_settings.md) and choose **Retry insights** to authorize another attempt. Reopening the same failed attempt does not automatically retry it. Switching the default provider can select a different saved interpretation or require a new one.
 
 ## Cover images
 

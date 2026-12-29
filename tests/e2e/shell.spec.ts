@@ -425,7 +425,8 @@ test.describe("verified account", () => {
       await expect(
         page.getByRole("button", { name: /Retry recognition/ }),
       ).toHaveCount(0);
-      await expect(page.getByLabel("Search by artist or album")).toBeVisible();
+      await expect(page.getByText(/hosted service is temporarily unavailable/)).toBeVisible();
+      await expect(page.getByLabel("Search by artist or album")).toHaveCount(0);
     });
 
     await test.step("a camera photo survives interrupted requests and recognition retries", async () => {
@@ -508,11 +509,15 @@ test.describe("verified account", () => {
       await expect(page.getByText("Suggestion · Unverified")).toBeVisible();
       await expect(page.getByText("Petrichor", { exact: true })).toBeVisible();
       await expect(page.getByText(/Andreas Polyzogopoulos/)).toBeVisible();
-      await expect(page.getByText(/No confirmed match in MusicBrainz/)).toBeVisible();
-      await expect(page.getByLabel("Search by artist or album")).toHaveValue("Petrichor");
+      await expect(page.getByLabel("Search by artist or album")).toHaveCount(0);
+      await page.getByRole("button", { name: "Edit details" }).click();
+      await expect(page.getByLabel("Album title")).toHaveValue("Petrichor");
+      await page.getByRole("button", { name: "Cancel", exact: true }).click();
       await expect(preview).toHaveCount(0);
       await expect.poll(() => page.evaluate(async url =>
         fetch(url).then(() => true, () => false), src!)).toBe(false);
+      await expect.poll(() => hasDraft(page)).toBe(true);
+      await page.getByRole("button", { name: "Discard cover" }).click();
       await expect.poll(() => hasDraft(page)).toBe(false);
 
       const file = { name: "cover.png", mimeType: "image/png", buffer };
@@ -721,12 +726,15 @@ test.describe("verified account", () => {
       contentType: "image/svg+xml",
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="50" height="50"/>',
     }));
-    await page.route("**/api/albums/search?*", (route) =>
-      route.fulfill({ json: { candidates: [item], candidateArtwork: { [item.musicbrainzId]: coverUrl } } }),
-    );
+    await page.getByRole("button", { name: "Discard cover" }).click();
+    await page.route("**/api/scans", route => route.fulfill({ json: {
+      ...result, status: "needs_confirmation", retry: null, error: null,
+      candidates: [item], candidateArtwork: { [item.musicbrainzId]: coverUrl },
+    } }), { times: 1 });
+    await page.getByLabel("Gallery image").setInputFiles(file);
+    await page.getByRole("button", { name: "Scan cover" }).click();
     await page.route("**/api/scans/*/confirm", (route) => {
       expect(route.request().postDataJSON()).toEqual({
-        query: "Test",
         musicbrainzId: item.musicbrainzId,
       });
       return route.fulfill({
@@ -741,8 +749,6 @@ test.describe("verified account", () => {
         },
       });
     });
-    await page.getByLabel("Search by artist or album").fill("Test");
-    await page.getByRole("button", { name: "Search", exact: true }).click();
     const manualMatch = page.getByRole("button", { name: /Test.*Example/ });
     await expect(manualMatch.locator("img")).toHaveJSProperty("naturalWidth", 50);
     await manualMatch.click();
@@ -825,8 +831,8 @@ test.describe("verified account", () => {
     await page.getByRole("button", { name: "Scan cover" }).click();
     const match = page.getByRole("button", { name: /Suggested.*Example/ });
     await expect(page.getByText("Is this your record?")).toBeVisible();
-    const manual = page.getByText("Search for another album");
-    const searchField = page.getByLabel("Search by artist or album");
+    const manual = page.getByText("Enter details");
+    const searchField = page.getByLabel("Album title");
     await expect(match).toBeVisible();
     await expect(match.locator("svg.lucide-disc-3")).toBeVisible();
     await expect(match.locator("img")).toHaveCount(0);
@@ -836,11 +842,7 @@ test.describe("verified account", () => {
     await expect(manual).toBeFocused();
     await page.keyboard.press("Enter");
     await searchField.fill("Test");
-    await page.getByRole("button", { name: "Search", exact: true }).click();
-    await expect(
-      page.getByRole("button", { name: /Test.*Example/ }),
-    ).toBeVisible();
-    await page.getByRole("button", { name: "Back to scan matches" }).click();
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(match).toBeVisible();
     await expect(searchField).toBeHidden();
     await page.getByRole("button", { name: "Discard cover" }).click();

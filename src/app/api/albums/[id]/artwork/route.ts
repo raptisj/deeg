@@ -14,6 +14,6 @@ export function GET(request: Request, context: RouteContext<"/api/albums/[id]/ar
     const db = getDb();
     const record = await confirmedAlbum(db, owner, id);
     if (!record) throw new AIError("NOT_FOUND");
-    return { artworkUrl: await albumArtwork(db, record.album.musicbrainzId) };
+    return { artworkUrl: record.album.musicbrainzId ? await albumArtwork(db, record.album.musicbrainzId) : null };
   });
 }

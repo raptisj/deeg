@@ -32,7 +32,10 @@ export const albumSearchResults = pgTable("album_search_results", {
 
 export const albums = pgTable("albums", {
   id: id(),
-  musicbrainzReleaseGroupId: uuid("musicbrainz_release_group_id").notNull().unique(),
+  musicbrainzReleaseGroupId: uuid("musicbrainz_release_group_id").unique(),
+  provisionalOwner: text("provisional_owner").references(() => user.id, { onDelete: "cascade" }),
+  verifyAfter: time("verify_after"),
+  verificationMisses: integer("verification_misses").notNull().default(0),
   title: text().notNull(),
   artistCredit: text("artist_credit").notNull(),
   firstReleaseDate: text("first_release_date"),
@@ -48,6 +51,12 @@ export const albums = pgTable("albums", {
   createdAt: created(),
   updatedAt: updated(),
 }, (t) => [
+  check("album_identity", sql`
+    (${t.musicbrainzReleaseGroupId} is not null and ${t.provisionalOwner} is null and ${t.verifyAfter} is null)
+    or (${t.musicbrainzReleaseGroupId} is null and ${t.provisionalOwner} is not null
+      and ${t.verifyAfter} is not null and ${t.artworkStatus} = 'unknown')
+  `),
+  index("private_album_owner").on(t.provisionalOwner).where(sql`${t.provisionalOwner} is not null`),
   check("album_artwork_state", sql`
     (${t.artworkStatus} in ('unknown', 'suppressed') and ${t.artworkSource} is null
       and ${t.artworkUrl} is null and ${t.artworkCheckedAt} is null)

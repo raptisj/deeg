@@ -31,7 +31,7 @@ export async function refreshCredits(db: NodePgDatabase, owner: { id: string }, 
   const flags = creditFlags();
   if (!flags.fetch) throw new AIError("NOT_FOUND");
   const record = await confirmedAlbum(db, owner, albumId);
-  if (!record) throw new AIError("NOT_FOUND");
+  if (!record?.album.musicbrainzId) throw new AIError("NOT_FOUND");
   limit(owner.id);
   const { musicbrainzId, artist, title, firstReleaseDate } = record.album;
   const repo = creditRepository(db, albumId, musicbrainzId);

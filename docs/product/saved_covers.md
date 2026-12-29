@@ -16,10 +16,10 @@ When exact searches return no candidates, Deeg tries a shorter artist credit whe
 | Outcome | What the listener can do |
 | --- | --- |
 | Verified | Find it in History. The batch leaves album pages closed, avoiding automatic insight requests. |
-| Uncertain | Compare the cover with the results. Choose **Confirm album** for one match or tap the correct album in a list. Expand manual search below the cards to change the query. The selected album stays highlighted while saving. A confirmation appears when the album is saved to History. |
-| Unidentified | Choose **Scan another side** to preview a clearer photo or the back cover. **Cancel** discards the preview. Only **Scan this photo** sends it and may incur charges. The original cover, shop, capture time and expiry stay unchanged. **Remove cover** discards the item. |
-| Manual search | Choose **Search manually** to edit the suggested title or try an artist. When a new scan is unavailable, the field opens directly. A failed search can be repeated without using scan allowance. Change the text before repeating a successful search. |
-| MusicBrainz unavailable after recognition | Retry metadata using the saved result without a second recognition call. |
+| Uncertain | Compare the cover with the results and tap the matching album. |
+| No matching album or lookup unavailable | Review or edit the suggestion, then choose **Confirm album** to save it privately. Enter details when no suggestion is available. |
+| Another side | When offered, choose **Scan another side**, review the photo and choose **Scan this photo**. This can incur charges. |
+| Unrelated image | Remove the cover and take a new photo. |
 | Interrupted submission | Review checks the existing attempt automatically when online. If it is still pending, choose **Refresh status**. Only explicit resumption can resend a photo, using the original submission key. |
 | Branch unavailable before submission | Change that cover’s branch or use no shop. |
 | Session, billing, key, allowance or rate limit prevents scanning | Resolve the issue before continuing. Restore the original provider and billing for an interrupted retry. A failed personal key never switches to hosted billing. |
@@ -28,7 +28,7 @@ When exact searches return no candidates, Deeg tries a shorter artist credit whe
 
 The signed-in account has one separate **Unfinished scan** and up to 20 queued items with a combined 25 MB photo limit in this browser’s IndexedDB. A new preview can replace the unfinished one without clearing the queue. Failed saves leave the preview available. If storage is full or unavailable, use the phone camera and import later.
 
-Photos and review references expire 24 hours after selection. Retrying does not extend the deadline. A failed metadata lookup keeps the original photo because an empty retry may still allow recognition. A new side is held in memory only. If a scan fails, **Retry original photo** uses the saved original when available. The app releases it once image retries end. A thumbnail alone cannot be used for recognition. A small preview can remain on this device for comparison until confirmation, removal, sign-out or expiry. The app clears local covers on sign-out across tabs and checks expiry on access. Browser eviction can remove items earlier. Photos never become permanent server records.
+Photos and review references expire 24 hours after selection. Retrying does not extend the deadline. A failed metadata lookup keeps the original photo because an empty retry may still allow recognition. A new side is held in memory only. If a scan fails, **Retry recognition** uses the saved original when available. The app releases it once image retries end. A thumbnail alone cannot be used for recognition. A small preview can remain on this device for comparison until confirmation, removal, sign-out or expiry. The app clears local covers on sign-out across tabs and checks expiry on access. Browser eviction can remove items earlier. Photos never become permanent server records.
 
 A gallery image uses selection time, regardless of when the original photo was taken. The first submission fixes the validated capture time. Implausible or missing times fall back to confirmation time. Only confirmed records enter History and [digs](digs.md). Server time governs billing and limits.
 

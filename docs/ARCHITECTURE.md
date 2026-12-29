@@ -12,7 +12,7 @@
 ## Scans and albums
 
 - Scans run within a request deadline. PostgreSQL records each state transition so confirmation and metadata retries can resume without the photo. No background worker continues a timed-out request.
-- A MusicBrainz release group identifies an album. Multiple scans can reference the same album.
+- A MusicBrainz release group identifies a shared album. A provisional album belongs to one account and has no release group until a verified match replaces it. Multiple scans can reference the same album.
 - Only a visible album page requests missing insights. Server rendering and prefetching never trigger generation. Concurrent requests for the same interpretation share one provider call.
 - The server computes [related discoveries](AI.md#similarity) across the account’s eligible library on each read. It stores neither scores nor recommendations.
 

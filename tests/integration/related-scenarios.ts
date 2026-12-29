@@ -11,6 +11,8 @@ import { tagSuggestions } from "../../src/server/repositories/vocabulary";
 import { labelsFor, scoringProfiles } from "../../src/server/repositories/insight-scoring";
 import { insightRepository } from "../../src/server/repositories/insights";
 import { insightTags, insightVocabulary, dictionary } from "../../src/db/schema/app";
+import { checkProvisional } from "../../src/server/services/provisional";
+import { metadataService } from "../../src/server/services/metadata";
 import { albumService } from "../../src/server/services/albums";
 
 export function relatedScenarios(db: NodePgDatabase) {
@@ -202,6 +204,41 @@ export function relatedScenarios(db: NodePgDatabase) {
     await expect(a.service.generate(id, "automatic")).rejects.toMatchObject({ code: "UNAVAILABLE" });
     expect(a.factory).not.toHaveBeenCalled();
     expect(await db.select().from(aiUsage).where(eq(aiUsage.userId, a.owner.id))).toHaveLength(0);
+  });
+
+  test("two private albums converge before the next external check and retain independent genre choices", async () => {
+    const a = await fixture(), b = await fixture();
+    const group = { artist: "Example Trio", title: "Café " + randomUUID(), firstReleaseDate: "2023-02", musicbrainzId: randomUUID() };
+    const [first, second] = await db.insert(albums).values([a, b].map(({ owner }, index) => ({
+      title: index ? group.title.toUpperCase().normalize("NFD") : group.title,
+      artistCredit: index ? "Example   Trio" : group.artist, firstReleaseDate: "2023",
+      provisionalOwner: owner.id, metadata: {}, provenance: { source: "user" }, fetchedAt: new Date(),
+      verifyAfter: new Date(index ? Date.now() + 7 * 86400000 : 0),
+    }))).returning();
+    for (const [account, row, genre] of [[a, first, "rock"], [b, second, "soul"]] as const) {
+      await account.scan(row.id);
+      await account.enrich(row.id, { promptVersion: "provisional_v1" });
+      const revision = (await account.service.read(row.id))!.insights!.revision;
+      await account.service.edit(row.id, { revision, changes: { genres: [await option("genres", genre)] } });
+    }
+    const search = vi.fn().mockResolvedValue([group]);
+    const lookup = vi.fn().mockResolvedValue(group);
+    const metadata = metadataService(metadataRepository(db), { search, lookup });
+    const check = () => checkProvisional(db, b.owner, second.id, {}, metadata);
+    expect(await check()).toEqual({ albumId: second.id });
+    expect(search).not.toHaveBeenCalled();
+    const { albumId } = await checkProvisional(db, a.owner, first.id, {}, metadata);
+    expect(albumId).not.toBe(first.id);
+    expect(await b.service.read(albumId)).toBeNull();
+    expect(await check()).toEqual({ albumId });
+    expect(search).toHaveBeenCalledTimes(1);
+    expect(lookup).toHaveBeenCalledTimes(1);
+    const mine = (await a.service.read(albumId))!.insights!;
+    expect(mine).toMatchObject({ genreSource: "personal", genres: ["rock"] });
+    const theirs = (await b.service.read(albumId))!.insights!;
+    expect(theirs).toMatchObject({ genreSource: "personal", genres: ["soul"] });
+    await a.service.edit(albumId, { revision: mine.revision, personal: null });
+    expect((await b.service.read(albumId))!.insights).toEqual(theirs);
   });
 
   test("release-group genres drive both sides of sound matching and respect private edits", async () => {

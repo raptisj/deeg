@@ -46,7 +46,7 @@ function TagList({ tags, label }: { tags: string[]; label: string }) {
   );
 }
 
-function InsightDisplay({ data, source }: { data: Interpretation; source: string }) {
+function InsightDisplay({ data, source }: { data: Interpretation; source: string | undefined }) {
   return (
     <>
       <p className="text-lg leading-snug">{data.summary}</p>
@@ -68,7 +68,7 @@ function InsightDisplay({ data, source }: { data: Interpretation; source: string
           </div>
         )}
       </dl>
-      {data.genreSource === "musicbrainz" && (
+      {source && data.genreSource === "musicbrainz" && (
         <details className="mt-3 text-sm text-muted-foreground">
           <summary className="cursor-pointer">Sources</summary>
           <p>
@@ -91,7 +91,7 @@ export function AlbumInsights({
   initial,
 }: {
   albumId: string;
-  source: string;
+  source: string | undefined;
   initial: Interpretation | null;
 }) {
   const router = useRouter();
@@ -118,11 +118,11 @@ export function AlbumInsights({
   }
 
   const generate = useMutation({
-    mutationFn: () => {
+    mutationFn: (refreshRevision?: string) => {
       key.current ??= crypto.randomUUID();
       return request(`/api/albums/${albumId}/insights`, interpretation, {
         method: "POST",
-        ...jsonBody({}, key.current),
+        ...jsonBody({ refreshRevision }, key.current),
       });
     },
     onSuccess: saved,
@@ -137,7 +137,7 @@ export function AlbumInsights({
     function whenVisible() {
       if (started.current || document.visibilityState !== "visible") return;
       started.current = true;
-      start();
+      start(undefined);
     }
     whenVisible();
     document.addEventListener("visibilitychange", whenVisible);
@@ -227,7 +227,7 @@ export function AlbumInsights({
         <>
           <p role="status">
             {error
-              ? error + " Your verified album is still saved."
+              ? error + (source ? " Your verified album is still saved." : " Your album is still saved.")
               : "Preparing the sound description…"}
           </p>
           {generate.error instanceof ApiError &&
@@ -273,6 +273,16 @@ export function AlbumInsights({
     return (
       <>
         <InsightDisplay data={data} source={source} />
+        {source && data.promptVersion === "provisional_v1" && !data.original && (
+          <div className="space-y-2">
+            <p className="text-sm">These insights predate verification. Refreshing may incur charges.</p>
+            <Button disabled={generate.isPending} onClick={() => {
+              if (key.current === "automatic") key.current = null;
+              generate.mutate(data.revision);
+            }}>Refresh insights</Button>
+            {generate.isError && <p role="alert">Couldn’t refresh insights. Your previous insights are saved.</p>}
+          </div>
+        )}
         {data.original && (
           <div className="border-t pt-3">
             <AlertDialog>

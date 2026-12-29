@@ -22,10 +22,9 @@ import {
 import { isHostedLimit, PersonalKeyLink } from "../settings/hosted-usage";
 import { CatalogueSearch } from "../discovery/catalogue-search";
 import { PhotoPicker, ScanOptions } from "./scan-options";
-import { Matches, useMatches } from "./matches";
+import { Matches } from "./matches";
 import { writeScan, requestMessage, type Write } from "./submission";
 import { retryCandidate, scanView, type ScanChoice, type ScanFeedback, type ScanView } from "@/lib/scans";
-import type { Candidate } from "@/lib/metadata";
 import { SavedCovers, useSavedCovers } from "./saved-covers";
 import { isQueued, movePhoto, clearPhoto, lifetime, restorePhoto, savePhoto, type Photo } from "./draft";
 import { useActiveShop } from "../shops/active-shop";
@@ -85,8 +84,6 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
   const toast = useToast();
   const client = useQueryClient();
   const scanCompleted = useScanCompleted();
-  const matches = useMatches(scan?.suggestion?.title.trim());
-  const { query, setQuery, searchResults } = matches;
   const [savedUntil, setSavedUntil] = useState<number | null>(null);
   const maxBytes = limits?.bytes;
   const [photoUrl, setPreview] = useState("");
@@ -147,7 +144,6 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
       if (!current || photo.current?.key !== current.key || Date.now() < current.expires) return;
       controller.current?.abort();
       setProgress("");
-      setQuery("");
       void clearPhoto(current.key);
       photo.current = null;
       setPreview("");
@@ -162,7 +158,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", expire);
     };
-  }, [photoUrl, savedUntil, setQuery]);
+  }, [photoUrl, savedUntil]);
 
   function releasePhoto(moved = false) {
     setRestored(null);
@@ -187,7 +183,6 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
     setSubmitted(false);
     releasePhoto();
     setScan(null);
-    setQuery("");
     setNotice("");
     setProgress("");
   }
@@ -234,12 +229,12 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
 
   const mutation = useMutation({
     mutationFn: (write: Write) => writeScan(write, owner, photo.current, attempt,
-      matches.displayed?.query, () => { if (!write.selected) setProgress("Checking saved scan…"); }),
+      () => { if (!write.selected) setProgress("Checking saved scan…"); }),
   });
 
   async function submit(
     action: Write["action"] | "check",
-    selected?: Candidate,
+    selected?: Write["selected"],
     choice?: ScanChoice,
   ) {
     if (action === "retry" && attempt) selected ??= retryCandidate(attempt);
@@ -247,7 +242,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
     setSubmitted(true);
     setRestored(null);
     await run(
-      selected ? { pendingId: selected.musicbrainzId } : action === "retry" && attempt?.retry === "metadata" ? "Checking album…" : "Checking cover…",
+      selected ? { pendingId: selected.musicbrainzId ?? "provisional" } : action === "retry" && attempt?.retry === "metadata" ? "Checking album…" : "Checking cover…",
       async (signal) => {
         const current = photo.current;
         if (current && current.expires <= Date.now()) {
@@ -281,15 +276,14 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
           toast("Scan added to History.");
           scanCompleted();
         }
-        setQuery("");
         const keepPhoto =
           result.status === "identifying" ||
           (result.retry === "image" && !isHostedLimit(result.error?.code));
         const keepLookup = result.retry === "metadata" || result.status === "verifying" ||
-          (result.status === "needs_confirmation" && result.candidates.length > 0);
+          (result.status === "needs_confirmation" && result.coverIssue !== "not_a_cover");
         if (!keepPhoto && !keepLookup) releasePhoto();
         else if (photo.current) {
-          const blob = keepPhoto || result.retry === "metadata" ? photo.current.blob : undefined;
+          const blob = keepPhoto ? photo.current.blob : undefined;
           if (!blob) setPreview("");
           await remember({ ...photo.current, blob, scan: result });
         }
@@ -297,19 +291,14 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
     );
   }
 
-  const busy = !!progress || searchResults.isFetching;
-
-  function searchErrorMessage() {
-    if (searchResults.isError) return requestMessage(searchResults.error);
-    return "";
-  }
-
+  const busy = !!progress;
+  const savedAlbum = scan?.verified ?? scan?.provisional;
   const pendingId = typeof progress === "object" ? progress.pendingId : undefined;
   const scanError = scan?.retry === "metadata" ? undefined : scan?.error?.message;
   const waiting =
     scan?.status === "identifying" || scan?.status === "verifying";
   const issue = scan?.coverIssue;
-  const retake = !!issue && !query;
+  const retake = !!issue;
   const hostedLimit =
     isHostedLimit(scan?.error?.code) ||
     (mutation.error instanceof ApiError && isHostedLimit(mutation.error.code));
@@ -350,7 +339,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
   const controls = (
     <div className="mt-6 max-w-lg space-y-4">
       {!queue.online && <p role="status">You’re offline. Take photos now and scan them when you’re back online.</p>}
-      {limits && !preview && (!scan || retake) && <ShopControl />}
+      {limits && !preview && (!scan || issue) && <ShopControl />}
       {!limits ? (
         <>
           <p>Cover scanning is unavailable until image limits are configured.</p>
@@ -365,8 +354,8 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
                 {issue === "not_a_cover"
                   ? "This doesn’t look like an album cover. Photograph the front of a record or CD."
                   : issue === "unclear"
-                    ? "We couldn’t see the cover clearly. Fit the whole cover in the frame and avoid glare, or search by artist or album."
-                    : "We couldn’t identify this album. Try another photo or search by artist or album."}
+                    ? "We couldn’t see the cover clearly. Fit the whole cover in the frame and avoid glare, or enter the details below."
+                    : "We couldn’t identify this album. Try another photo or enter the details below."}
               </p>
             )}
             <Input
@@ -441,9 +430,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
         </div>
       )}
       <p role="status" aria-live="polite">
-        {searchResults.isFetching
-          ? "Searching albums…"
-          : typeof progress !== "string" ? null : progress || notice || searchErrorMessage() || scanError}
+        {typeof progress !== "string" ? null : progress || notice || scanError}
       </p>
       {preview && !busy && !expiry && (
         <p className="text-sm">
@@ -466,7 +453,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
           Check scan status
         </Button>
       )}
-      {scan?.verified && (
+      {savedAlbum && scan && (
         <div role="status" className="rounded-xl bg-card p-4 text-left">
           <div className="flex items-center gap-3">
             <div className="grid size-12 shrink-0 place-items-center">
@@ -475,9 +462,9 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
             <div className="min-w-0">
               <h3 className="font-bold">Scan saved</h3>
               <p className="wrap-anywhere">
-                {scan.verified.title} · {scan.verified.artist}
+                {savedAlbum.title} · {savedAlbum.artist}
               </p>
-              <p className="text-sm">Verified with MusicBrainz</p>
+              <p className="text-sm">{scan.verified ? "Verified with MusicBrainz" : "Unverified"}</p>
               {scan.feedback && <ScanHint feedback={scan.feedback} />}
             </div>
           </div>
@@ -491,10 +478,18 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
           )}
         </div>
       )}
-      {scan && !waiting && !scan.verified && issue !== "not_a_cover" && (
-        <Matches scan={scan} matches={matches} busy={busy} hostedLimit={hostedLimit}
-          pendingId={pendingId} recoverable={!!savedUntil}
-          submit={submit} clearNotice={() => setNotice("")} />
+      {scan && !waiting && !savedAlbum && issue !== "not_a_cover" && (
+        <Matches key={scan.revision} scan={scan} busy={busy} hostedLimit={hostedLimit}
+          pendingId={pendingId} submit={submit}
+          anotherSide={!issue && (scan.status === "needs_confirmation" || scan.retry === "metadata") ? (
+            <div>
+              <Input ref={camera} hidden type="file" capture="environment" accept="image/*"
+                aria-label="Another side of this record" onChange={select} />
+              <Button variant="link" size="auto" onClick={() => camera.current?.click()}>
+                Scan another side
+              </Button>
+            </div>
+          ) : null} />
       )}
       {(preview || scan || busy) && (
         <Button
@@ -505,7 +500,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
           className="block py-2"
           onClick={reset}
         >
-          {scan?.verified ? "Scan another cover" : "Discard cover"}
+          {savedAlbum ? "Scan another cover" : "Discard cover"}
         </Button>
       )}
     </div>
@@ -539,8 +534,8 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
                   {saveButton}
                 </>
               ) : (
-                <Button onClick={() => submit(attempt && !attempt.retry ? "check" : attempt ? "retry" : "scan")}>
-                  {attempt && !attempt.retry ? "Check scan status" : "Try again"}
+                <Button onClick={() => submit(attempt && attempt.retry !== "image" ? "check" : attempt ? "retry" : "scan")}>
+                  {attempt && attempt.retry !== "image" ? "Check scan status" : "Try again"}
                 </Button>
               )}
               <Button variant="link" disabled={progress === "Saving cover…"} onClick={reset}>Discard</Button>

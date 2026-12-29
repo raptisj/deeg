@@ -1,7 +1,7 @@
 import { coverIssue } from "./cover-issue";
 import { z } from "zod";
 import { billing, provider } from "./ai-settings";
-import { candidate, mbid } from "./metadata";
+import { candidate, mbid, text } from "./metadata";
 import { candidateArtworkMap, libraryStatus } from "./discovery";
 
 export const scanChoice = z.strictObject({ provider, expectedBillingMode: billing });
@@ -9,6 +9,12 @@ export type ScanChoice = z.infer<typeof scanChoice>;
 
 export { coverIssue };
 export const scanId = z.uuid();
+export const albumDetails = z.strictObject({
+  artist: text.max(200), title: text.max(200),
+  year: z.int().min(1000).max(9999).nullable(),
+});
+export type AlbumDetails = z.infer<typeof albumDetails>;
+export const provisionalInput = z.strictObject({ details: albumDetails, revision: z.uuid() });
 export const confirmInput = z.strictObject({
   musicbrainzId: mbid,
   query: z.string().trim().min(1).max(200).regex(/^[^\p{Cc}]+$/u).optional(),
@@ -50,6 +56,7 @@ export const scanView = z.object({
   candidateArtwork: candidateArtworkMap.optional(),
   albumId: z.uuid().nullable(),
   verified: candidate.nullable(),
+  provisional: albumDetails.optional(),
   feedback: scanFeedback.optional(),
   retry: z.enum(["image", "metadata"]).nullable(),
   retryCandidateId: mbid.optional(),

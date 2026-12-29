@@ -7,7 +7,7 @@ import { vocabulary, enrichmentInstructions } from "./enrichment.mts";
 import { apiKey } from "../../lib/ai-settings.ts";
 import { AIError, safeError, type Usage } from "./errors.ts";
 import {
-  identificationResponse, imageInput, verifiedAlbum,
+  identificationResponse, imageInput, enrichmentAlbum,
   type ImageInput, type ProviderFactory,
 } from "./contracts.ts";
 
@@ -212,10 +212,12 @@ export const createProvider: ProviderFactory = (provider, model, key, timeout) =
       }
     },
     async enrichAlbum(input, lists) {
-      const album = verifiedAlbum.safeParse(input).data;
+      const album = enrichmentAlbum.safeParse(input).data;
       const allowed = vocabulary.safeParse(lists).data;
       if (!album || !allowed) throw new AIError("INVALID_INPUT");
-      return generate(generatedInsights, enrichmentVersion, enrichmentInstructions,
+      const instructions = album.musicbrainzReleaseGroupId ? enrichmentInstructions :
+        enrichmentInstructions + " These user-confirmed details are unverified. Only describe a record you can reliably identify. Never invent credits, dates or history. If unsure, state that information is limited and return null context and empty tags.";
+      return generate(generatedInsights, enrichmentVersion, instructions,
         JSON.stringify({ album, vocabulary: allowed }));
     },
   };

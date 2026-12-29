@@ -5,6 +5,7 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { ownedBy } from "./ownership";
 import type { GenreEvidence } from "../metadata/genres";
 import { albumSearchResults, albums, albumGenres, albumLinks, libraryItems, scans } from "../../db/schema/app";
+import { albumDetails } from "../../lib/scans";
 import { candidate, type Candidate } from "../metadata/contracts";
 import { listeningLinks } from "../metadata/links";
 
@@ -34,11 +35,21 @@ export async function confirmedAlbum(db: NodePgDatabase, owner: { id: string }, 
     .where(and(eq(albums.id, albumId), sql`(${scans.id} is not null or ${libraryItems.id} is not null)`))
     .orderBy(manualSearch, desc(scans.scannedAt), desc(scans.id)).limit(1);
   if (!record) return null;
-  const verified = fromVerifiedRow(record.row);
+  const verified = fromOwnedRow(record.row, owner);
   return verified && { scanId: record.scanId, manualSearch: record.manualSearch, libraryItemId: record.libraryItemId, savedAt: record.savedAt, libraryStatus: record.libraryStatus, album: verified };
 }
 
+export function fromOwnedRow(row: typeof albums.$inferSelect, owner: { id: string }) {
+  if (!row.provisionalOwner) return fromVerifiedRow(row);
+  if (row.provisionalOwner !== owner.id || row.musicbrainzReleaseGroupId || !row.verifyAfter) return null;
+  const details = albumDetails.parse({ artist: row.artistCredit, title: row.title,
+    year: row.firstReleaseDate ? Number(row.firstReleaseDate) : null });
+  return { id: row.id, artist: details.artist, title: details.title, firstReleaseDate: row.firstReleaseDate,
+    musicbrainzId: null, provenance: null, links: listeningLinks(details), fetchedAt: row.fetchedAt };
+}
+
 export function fromVerifiedRow(row: typeof albums.$inferSelect) {
+  if (!row.musicbrainzReleaseGroupId || row.provisionalOwner) return null;
   const expected = provenance(row.musicbrainzReleaseGroupId);
   const source = row.provenance as Partial<typeof expected> | null;
   if (source?.source !== expected.source || source.entity !== expected.entity || source.url !== expected.url) return null;

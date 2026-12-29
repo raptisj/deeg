@@ -8,7 +8,8 @@ import { aiService } from "../../src/server/services/ai";
 import { readAIConfig } from "../../src/server/ai/config";
 import { shopRepository } from "../../src/server/repositories/shops";
 import { discoveryRepository } from "../../src/server/repositories/discovery";
-import { aiUsage, scans, shops } from "../../src/db/schema/app";
+import { checkProvisional } from "../../src/server/services/provisional";
+import { albums, aiUsage, scans, shops } from "../../src/db/schema/app";
 import { AIError } from "../../src/server/ai/errors";
 import { MetadataError } from "../../src/server/metadata/contracts";
 import { metadataRepository } from "../../src/server/repositories/metadata";
@@ -63,6 +64,136 @@ export function scanScenarios(db: NodePgDatabase) {
       metadata,
     };
   }
+
+  test.each([false, true])("private confirmations are revision bound and isolated, saved=%s", async saved => {
+    const { owner, execute, metadata, search } = await setup();
+    const other = await setup();
+    const service = scanService(db, owner, { execute }, metadata, undefined, randomUUID(), saved);
+    const captured = new Date(Date.now() - 60000);
+    search.mockResolvedValue([]);
+    const { row } = await service.start(randomUUID(), image(), deadline(),
+      { provider: "gemini", expectedBillingMode: "hosted" }, undefined, captured);
+    const details = { artist: "Andreas Polyzogopoulos " + randomUUID(), title: "Petrichor", year: 2023 };
+    const input = { details, revision: row.revision };
+    await expect(other.service.confirm(row.id, input, deadline())).rejects.toMatchObject({ code: "NOT_FOUND" });
+    for (const invalid of [{ ...input, userId: other.owner.id }, { ...input, details: { ...details, artist: " " } },
+      { ...input, details: { ...details, year: 0 } }]) {
+      await expect(service.confirm(row.id, invalid, deadline())).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    }
+    await expect(service.confirm(row.id, { ...input, revision: randomUUID() }, deadline())).rejects.toMatchObject({ code: "CONFLICT" });
+    const done = await service.confirm(row.id, input, deadline());
+    const id = done.albumId!;
+    expect(view(done)).toMatchObject({ status: "completed", provisional: details, verified: null });
+    expect(await service.confirm(row.id, input, deadline())).toEqual(done);
+    await expect(service.confirm(row.id, { ...input, details: { ...details, year: null } }, deadline()))
+      .rejects.toMatchObject({ code: "CONFLICT" });
+    const mine = discoveryRepository(db, owner);
+    const theirs = discoveryRepository(db, other.owner);
+    expect((await mine.list("scans", { limit: 10 })).items).toMatchObject([{ albumId: id, title: details.title }]);
+    expect(await theirs.catalogue({ q: details.artist })).toEqual([]);
+    expect(await mine.catalogue({ q: details.artist })).toEqual([]);
+    await expect(theirs.save(id)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(checkProvisional(db, other.owner, id, { details }, metadata)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await mine.save(id, "have");
+    const result = await checkProvisional(db, owner, id, {}, metadata);
+    expect(result.albumId).toBe(id);
+    const [privateRow] = await db.select().from(albums).where(eq(albums.id, id));
+    expect(privateRow.verifyAfter!.getTime()).toBeGreaterThan(Date.now() + 6 * 86400000);
+    const before = search.mock.calls.length;
+    await checkProvisional(db, owner, id, {}, metadata);
+    expect(search).toHaveBeenCalledTimes(before);
+    const candidate = { ...details, firstReleaseDate: "2023", musicbrainzId: randomUUID() };
+    const { artist, title, firstReleaseDate, musicbrainzId } = candidate;
+    const target = { artist, title, firstReleaseDate, musicbrainzId };
+    search.mockResolvedValue([target]);
+    const lookup = vi.fn().mockResolvedValue(target);
+    const found = metadataService(metadataRepository(db), { search, lookup }, 0);
+    await db.update(albums).set({ verifyAfter: new Date(0) }).where(eq(albums.id, id));
+    const verified = await checkProvisional(db, owner, id, {}, found);
+    expect(verified.albumId).not.toBe(id);
+    expect(view(await service.read(row.id)).verified).toEqual(target);
+    const history = (await mine.list("scans", { limit: 10 })).items;
+    expect(history).toHaveLength(1);
+    expect(new Date(history[0].timestamp)).toEqual(captured);
+    expect((await mine.list("library", { limit: 10 })).items).toMatchObject([{ albumId: verified.albumId, status: "have" }]);
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
+
+  test("deferred verification backs off on outages and refuses ambiguous or wrong-year matches", async () => {
+    const { service, owner, search, metadata, match, lookup } = await setup();
+    search.mockRejectedValueOnce(new MetadataError("UNAVAILABLE"));
+    const { row } = await service.start(randomUUID(), image(), deadline());
+    const details = { artist: hint.artist, title: hint.title, year: hint.year };
+    const done = await service.confirm(row.id, { details, revision: row.revision }, deadline());
+    const id = done.albumId!;
+    const where = eq(albums.id, id);
+    const read = async () => (await db.select().from(albums).where(where))[0];
+    expect((await read()).verifyAfter!.getTime() - Date.now()).toBeLessThanOrEqual(900000);
+    for (const results of [[match, { ...match, musicbrainzId: randomUUID() }], [{ ...match, firstReleaseDate: "2000" }]]) {
+      search.mockResolvedValueOnce(results);
+      await db.update(albums).set({ verifyAfter: new Date(0) }).where(where);
+      expect(await checkProvisional(db, owner, id, {}, metadata)).toEqual({ albumId: id });
+    }
+    expect((await read()).verifyAfter!.getTime()).toBeGreaterThan(Date.now() + 29 * 86400000);
+    expect(lookup).not.toHaveBeenCalled();
+    await checkProvisional(db, owner, id, { details: { ...details, title: "Corrected" } }, metadata);
+    expect((await read()).title).toBe("Corrected");
+    expect(search).toHaveBeenLastCalledWith({ artist: hint.artist, title: "Corrected" }, expect.anything());
+  });
+
+  test("local checks reject stale, conflicting, ambiguous and untrusted identities without advancing external checks", async () => {
+    const { owner, service, search, metadata, match } = await setup(60000);
+    search.mockRejectedValueOnce(new MetadataError("TIMEOUT"));
+    const { row } = await service.start(randomUUID(), image(), deadline());
+    const details = { artist: hint.artist, title: randomUUID(), year: 2001 };
+    const id = (await service.confirm(row.id, { details, revision: row.revision }, deadline())).albumId!;
+    const after = new Date(Date.now() + 86400000);
+    await db.update(albums).set({ verifyAfter: after }).where(eq(albums.id, id));
+    const repo = metadataRepository(db);
+    const save = (date: Date, year = "2001") => repo.save({ ...match, title: details.title,
+      musicbrainzId: randomUUID(), firstReleaseDate: year }, date);
+    const check = async () => {
+      expect(await checkProvisional(db, owner, id, {}, metadata)).toEqual({ albumId: id });
+      expect(search).toHaveBeenCalledTimes(1);
+    };
+    await save(new Date(), "1999");
+    await check();
+    const stale = await save(new Date(0));
+    await check();
+    await db.update(albums).set({ fetchedAt: new Date(), provenance: {} }).where(eq(albums.id, stale.id));
+    await check();
+    await db.update(albums).set({ provenance: stale.provenance }).where(eq(albums.id, stale.id));
+    await save(new Date());
+    await check();
+    expect((await db.select().from(albums).where(eq(albums.id, id)))[0].verifyAfter).toEqual(after);
+  });
+
+  test("a correction supersedes a pending verification and duplicate visits share the lease", async () => {
+    const { owner, service, search, metadata, match } = await setup();
+    search.mockRejectedValueOnce(new MetadataError("TIMEOUT"));
+    const { row } = await service.start(randomUUID(), image(), deadline());
+    const details = { artist: hint.artist, title: hint.title, year: null };
+    const done = await service.confirm(row.id, { details, revision: row.revision }, deadline());
+    const id = done.albumId!;
+    const started = Promise.withResolvers<void>();
+    const finish = Promise.withResolvers<typeof match[]>();
+    search.mockImplementationOnce(() => {
+      started.resolve();
+      return finish.promise;
+    }).mockResolvedValueOnce([]);
+    const waiting = checkProvisional(db, owner, id, {}, metadata);
+    await started.promise;
+    expect(await checkProvisional(db, owner, id, {}, metadata)).toEqual({ albumId: id });
+    expect(search).toHaveBeenCalledTimes(2);
+    const correction = { ...details, title: "Another title" };
+    await checkProvisional(db, owner, id, { details: correction }, metadata);
+    finish.resolve([match]);
+    expect(await waiting).toEqual({ albumId: id });
+    expect(view(await service.read(row.id)).provisional).toEqual(correction);
+    const [current] = await db.select().from(albums).where(eq(albums.id, id));
+    expect(current.title).toBe(correction.title);
+    expect(current.verificationMisses).toBe(1);
+  });
 
   test("a second account can scan the same album after restart without MusicBrainz or shared history", async () => {
     const first = await setup(60000);
@@ -665,6 +796,9 @@ export function scanScenarios(db: NodePgDatabase) {
       retry: null,
     });
     expect((await service.start(key, image(), deadline())).row).toEqual(row);
+    await expect(service.confirm(row.id, { revision: row.revision, details: {
+      artist: "Example", title: "Test", year: null,
+    } }, deadline())).rejects.toMatchObject({ code: "NOT_A_COVER" });
     for (const query of [undefined, "Test"]) {
       await expect(
         service.confirm(

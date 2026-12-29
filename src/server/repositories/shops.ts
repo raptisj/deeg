@@ -1,7 +1,7 @@
 import "server-only";
 import { visibleShop } from "./shop-visibility";
 import { randomUUID } from "node:crypto";
-import { fromVerifiedRow } from "./metadata";
+import { fromOwnedRow } from "./metadata";
 import { latestScanId, scanTime } from "./scan-time";
 import { and, asc, count, countDistinct, desc, eq, max, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
@@ -72,7 +72,7 @@ export function shopRepository(db: NodePgDatabase, owner: { id: string }) {
           .from(libraryItems).innerJoin(albums, eq(albums.id, libraryItems.albumId))
           .where(and(scope.record(libraryItems, libraryItemId), eq(libraryItems.albumId, albumId)))
           .for("update", { of: libraryItems });
-        const verified = saved && fromVerifiedRow(saved.album);
+        const verified = saved && fromOwnedRow(saved.album, owner);
         if (!verified) throw new AIError("NOT_FOUND");
         if (!await activeShop(tx, owner, shopId)) throw new AIError("INVALID_INPUT");
         const [existing] = await tx.select({ id: scans.id }).from(scans)
@@ -83,7 +83,8 @@ export function shopRepository(db: NodePgDatabase, owner: { id: string }) {
           userId: owner.id, albumId, shopId, status: "completed", scannedAt: sql`(select ${libraryItems.savedAt} from ${libraryItems} where ${scope.record(libraryItems, libraryItemId)})`,
           idempotencyKey: "library:" + libraryItemId,
           candidates: { source: "catalogue", revision: randomUUID(),
-            selected: { musicbrainzId, artist, title, firstReleaseDate } },
+            ...(musicbrainzId ? { selected: { musicbrainzId, artist, title, firstReleaseDate } }
+              : { provisional: { artist, title, year: firstReleaseDate ? Number(firstReleaseDate) : null } }) },
         }).returning({ id: scans.id });
         // Carry over the existing quota slot if insights preceded assignment.
         await tx.update(aiUsage).set({ scanId: created.id, detachedQuotaId: null })

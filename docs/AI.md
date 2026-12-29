@@ -2,13 +2,13 @@
 
 ## Recognition
 
-- OpenAI or Gemini suggests an artist and album from the cover. Verify the match with MusicBrainz before saving. Both providers distinguish unrelated images, unclear photos and unrecognized covers. Only a plausible match can include candidates. Unrelated images require a new photo before the user can save a scan.
+- OpenAI or Gemini suggests an artist and album from the cover. Only a catalog-verified match can save automatically. Users can confirm private details without a match. Both providers distinguish unrelated images, unclear photos and unrecognized covers. Only a plausible match can include candidates. Unrelated images require a new photo before the user can save a scan.
 - The `identify_v5` prompt accepts text-only back covers and uses track sequences, artwork, small print and catalog codes together. It asks for low or medium confidence when the artist or title is inferred. It asks both providers for a shorter artist/title pair on the first candidate when guest credits or edition text can be removed. Otherwise the hint is null. It uses the same recognition request. The server validates the hint and keeps it separate from verified facts. Earlier scans without hints remain readable.
 - Home uses the account default for new scans. Retries keep the original provider. Album insights use the account default.
 
 ## Insights
 
-- Opening an album in History or Library requests missing insights from verified metadata. Keep the generation source in the response metadata. Omit the provider name from the Genre heading. Never claim audio analysis or send Spotify content to AI.
+- Opening an album in History or Library requests missing insights from verified or user-confirmed details. Provisional inputs carry a null release-group ID and additional instructions to abstain on uncertain credits, dates, history and tags. These results are stored as `provisional_v1`. After verification, an explicit refresh can generate a verified interpretation when no personal edits would be displaced. Keep the generation source in the response metadata. Omit the provider name from the Genre heading. Never claim audio analysis or send Spotify content to AI.
 - Reuse saved insights within the same account, album, selected provider and configured model. Cached results remain readable without a working key. New generation uses `enrich_v2`. Both SDKs use the same [instructions and compact lists](../src/server/ai/enrichment.mts) and a five-item schema for each of the five sections. The twelve-item reader remains for saved history.
 - The [repository](../src/server/repositories/insights.ts) considers the current prompt and explicitly reviewed compatible prompts. The compatible historical prompt is `enrich_v1`. Before changing the generator, review compatibility again. Unknown versions and ownerless rows remain inaccessible.
 - Prefer a personal version, then the current prompt, then the most recently created compatible record. Break ties by ascending record UUID. Album details, edit, restore, generation and Related discoveries use the same selection. Restore clears the selected edit and repeats selection.

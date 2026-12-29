@@ -9,6 +9,7 @@ import {
   eq,
   getTableColumns,
   inArray,
+  isNull,
   max,
   sql,
 } from "drizzle-orm";
@@ -40,9 +41,9 @@ export function discoveryRepository(db: NodePgDatabase, owner: { id: string }) {
         album: albums, libraryItemId: libraryItems.id, status: libraryItems.status,
       }).from(albums)
         .leftJoin(libraryItems, and(scope.library, eq(libraryItems.albumId, albums.id)))
-        .where("ids" in input
+        .where(and(isNull(albums.provisionalOwner), "ids" in input
           ? inArray(albums.musicbrainzReleaseGroupId, input.ids)
-          : sql`strpos(lower(${albums.artistCredit} || ' ' || ${albums.title}), lower(${input.q})) > 0`)
+          : sql`strpos(lower(${albums.artistCredit} || ' ' || ${albums.title}), lower(${input.q})) > 0`))
         .orderBy(albums.artistCredit, albums.title, albums.musicbrainzReleaseGroupId)
         .limit(20);
       return catalogueResults.parse(rows.flatMap(({ album, libraryItemId, status }) => {

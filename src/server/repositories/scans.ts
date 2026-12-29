@@ -3,9 +3,10 @@ import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { z } from "zod";
-import { scans } from "../../db/schema/app";
+import { albums, scans } from "../../db/schema/app";
 import { provider } from "../../lib/ai-settings";
 import {
+  albumDetails,
   coverIssue,
   scanProblem,
   scanChoice,
@@ -27,6 +28,8 @@ const progress = z.object({
   matches: z.array(candidate).max(50).default([]),
   alternatives: z.array(candidate).max(10).optional(),
   selected: candidate.optional(),
+  provisional: albumDetails.optional(),
+  confirmedRevision: z.uuid().optional(),
   method: z.enum(["automatic", "suggestion", "manual"]).optional(),
   failure: z.object({ status: z.int(), error: scanProblem }).optional(),
   deadline: z.number().optional(),
@@ -68,7 +71,8 @@ export function view(row: Attempt, saved = false) {
     candidates: row.matches,
     retryCandidateId: row.status === "failed" ? row.selected?.musicbrainzId : undefined,
     alternatives: row.alternatives,
-    verified: row.albumId ? row.selected : null,
+    verified: row.albumId ? row.selected ?? null : null,
+    provisional: row.provisional,
     error: row.failure?.error ?? null,
     suggestion: saved || row.status === "needs_confirmation" || row.status === "failed" ? row.hints[0] : undefined,
     retry: saved && canRetrySavedImage(row) ? "image" : retryStep(row),
@@ -124,6 +128,24 @@ export function scanRepository(db: NodePgDatabase, owner: { id: string }) {
         .where(scope.record(scans, id));
       if (!row) throw new ScanError("NOT_FOUND");
       return unpack(row);
+    },
+    async saveProvisional(row: Attempt, details: NonNullable<Progress["provisional"]>) {
+      return db.transaction(async tx => {
+        const previous = row.hints[0];
+        const changed = !previous || previous.title !== details.title || previous.artist !== details.artist ||
+          previous.year !== details.year;
+        const missed = !changed && !row.failure;
+        const delay = changed ? 0 : missed ? 7 * 86400000 : 15 * 60000;
+        const [album] = await tx.insert(albums).values({
+          provisionalOwner: userId, title: details.title, artistCredit: details.artist,
+          firstReleaseDate: details.year?.toString() ?? null, fetchedAt: new Date(),
+          provenance: { source: "user" }, metadata: {},
+          verifyAfter: new Date(Date.now() + delay), verificationMisses: missed ? 1 : 0,
+        }).returning({ id: albums.id });
+        return scanRepository(tx, owner).move(row, "completed", {
+          provisional: details, confirmedRevision: row.revision,
+        }, album.id);
+      });
     },
     // One writer can consume this revision. Provider calls never run inside transactions.
     async move(

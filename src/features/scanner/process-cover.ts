@@ -8,7 +8,6 @@ import { writeScan, type Write } from "./submission";
 export type Operation = {
   action: Write["action"] | "check";
   selected?: Write["selected"];
-  query?: string;
   side?: Blob;
 };
 
@@ -67,7 +66,7 @@ export async function processCover(
   const confirmed = item.choice ?? choice;
   if (upload) {
     if ((!side && !item.blob) || item.expires <= Date.now())
-      throw new ApiError("INVALID_IMAGE", "The original photo is unavailable. Search by artist or album.");
+      throw new ApiError("INVALID_IMAGE", "The original photo is unavailable. Choose another photo.");
     const current = eligibility(await loadOptions(signal, owner));
     if (!confirmed || !sameChoice(confirmed, current.choice) || !sameChoice(confirmed, choice))
       throw new ApiError("CHANGED", "Scan or billing settings changed. Check Settings before resuming.");
@@ -86,7 +85,7 @@ export async function processCover(
     // Send the other side once. Keep the saved front, capture time and expiry intact.
     const photo = side ? { ...claimed, blob: side } : claimed;
     result = await writeScan({ action: operation.action, choice: confirmed,
-      selected: operation.selected, signal }, owner, photo, scan, operation.query);
+      selected: operation.selected, signal }, owner, photo, scan);
   } catch (error) {
     if (scan && error instanceof ApiError && error.code === "INVALID_IMAGE") {
       await updateCover(claimed, { interrupted: item.interrupted, choice: item.choice });

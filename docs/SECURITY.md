@@ -4,7 +4,7 @@
 
 - Require verified email by default. Isolate [verification exceptions](deployment.md) from shared data. Require the exact application origin for writes and the signed-in email for verification requests.
 - Apply owner filters in [repository queries](../src/server/repositories/ownership.ts). PostgreSQL does not enforce account isolation. A cursor or cached insight grants no access.
-- Reading an album requires a completed photo scan, verified search or library entry. The same ownership and verified metadata checks govern insights. Before reserving usage, lock the owned History or Library record. Removing all History and Library entries for an album revokes access.
+- Reading an album requires a completed photo scan, verified search or library entry. Insights require the same access, plus either validated catalog provenance or the matching provisional owner. Shared catalog searches exclude private rows. Before reserving usage, lock the owned History or Library record. Removing all History and Library entries for an album revokes access.
 
 ## Credentials and spending
 

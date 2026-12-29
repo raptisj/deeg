@@ -7,13 +7,15 @@ Deeg keeps the release-group ID, title, artist credit and first release date. Be
 ## Search and verification
 
 - [Search](API.md#albums-and-insights) returns up to ten candidates. Ranking alone never verifies an album.
-- Before saving, compare the selected release-group ID, artist and title with a fresh catalog record. Normalize Unicode, case and whitespace. Reject mismatches.
+- Before saving a verified album, compare the selected release-group ID, artist and title with a fresh catalog record. Normalize Unicode, case and whitespace. Reject mismatches.
 - Prefer the lookup date over the search date. Preserve partial dates and leave unknown dates empty.
-- Generate listening searches from verified artist and title text. A search link makes no claim that the album is available.
+- Generate listening searches from saved artist and title text. A search link makes no claim that the album is available.
 
 ## Cover search recovery
 
-The editable search field defaults to the suggested title and submits free text. For a cover’s title-only fallback or an unchanged suggested title, show complete title matches first after normalizing punctuation, accents, case and spacing. Keep partial titles collapsed for explicit selection. Automatic fallback stores those candidates separately on the attempt. They cannot trigger automatic confirmation. Rank by title, artist overlap and year. Edited free text allows broader matches. The original catalog facts and strict automatic verification rules are unchanged.
+The scan screen offers catalog candidates and editable album details. Standalone search remains available on Home. Initial automatic catalog work has up to two seconds after recognition. Selecting a candidate also allows up to two seconds for verification. A miss or outage allows private confirmation without a second recognition call.
+
+On each visible provisional album visit, first look for a unique shared catalog row with matching normalized artist, title and any supplied year. Require valid provenance and the configured freshness interval. A local match can link immediately without a provider request. Otherwise keep the external schedule and check after 15 minutes for a temporary failure, seven days for an initial miss and 30 days for further misses. Corrections are eligible immediately. Recheck the structured artist and title without reusing stale search results. Require one exact normalized match, agreement with any supplied year and release-group verification. The page uses generated listening searches for private details, with no external artwork, credits or catalog attribution until verification.
 
 For all cover scans, after every exact search succeeds with no results, try the first suggestion’s shorter artist and title if both occur in their respective recognized fields. Otherwise remove explicit guest credits (with, feat., featuring) when possible. Try the title alone last. Preserve joint credits joined by “and” or “&”. Stop on results or error. These calls share the existing scan deadline, throttle and account limit. Store broader candidates on the attempt and require confirmation even for a single result.
 

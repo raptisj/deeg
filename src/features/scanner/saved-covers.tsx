@@ -8,7 +8,7 @@ import { useScanCompleted } from "@/components/dashboard-queries";
 import { unidentifiedCover, type ScanChoice } from "@/lib/scans";
 import { ShopPicker } from "../shops/picker";
 import { listCovers, updateCover, type SavedCover } from "./draft";
-import { Matches, useMatches } from "./matches";
+import { Matches } from "./matches";
 import { needsCheck, processCover, ready, sameChoice, type Operation } from "./process-cover";
 import { eligibility, useScanOptions } from "./scan-options";
 import { compress } from "./compress";
@@ -140,7 +140,7 @@ export function useSavedCovers(owner: string, limits: Limits | null) {
         : operation?.action === "check" ? "Checking scan status…"
         : item.scan?.retry === "metadata" ? "Checking album…"
         : ordered.length > 1 ? `Scanning cover ${index + 1} of ${ordered.length}…` : "Scanning cover…";
-      setProcessing({ key: item.key, label, pendingId: operation?.selected?.musicbrainzId });
+      setProcessing({ key: item.key, label, pendingId: operation?.selected && (operation.selected.musicbrainzId ?? "provisional") });
     }
     progress(ordered[0], 0);
     setNotice("");
@@ -262,7 +262,6 @@ function Resolve({ item, queue, blocked, choice, capacity }: {
   item: SavedCover; queue: Queue; blocked: boolean; choice?: ScanChoice; capacity: number;
 }) {
   const scan = item.scan;
-  const matches = useMatches(scan?.suggestion?.title.trim());
   if (item.problem === "INVALID_SHOP") return (
     <div>
       <p>This shop is unavailable.</p>
@@ -285,27 +284,25 @@ function Resolve({ item, queue, blocked, choice, capacity }: {
   const mismatch = scan.retry === "image" && !sameChoice(choice, item.choice);
   return (
     <div className="space-y-3">
-      {!matches.query && scan.retry !== "metadata" && scan.error && (
+      {scan.retry !== "metadata" && scan.error && (
         <p>{scan.error.code === "AI_INVALID_RESPONSE" ? "We couldn’t read the scan result. Try again."
           : scan.error.code === "AI_TIMEOUT" ? "The scan timed out. Try again."
           : scan.error.code === "AI_UNAVAILABLE" ? "Scanning is temporarily unavailable. Try again later."
           : scan.error.message}</p>
       )}
-      {!unresolved && missingPhoto && !matches.query && <p>The original photo is unavailable. Search below or take a new photo.</p>}
+      {!unresolved && missingPhoto && <p>The original photo is unavailable. Take a new photo.</p>}
       {mismatch && <p>Restore your original scan and billing settings to retry.</p>}
-      {matches.searchResults.isError && <p role="alert">{requestMessage(matches.searchResults.error)} Your saved cover is still here.</p>}
-      <Matches saved
+      <Matches
         anotherSide={unresolved && queue.limits && !mismatch && capacity > 0
           ? <AnotherSide limits={queue.limits} disabled={blocked}
               submit={side => queue.start([item], choice, { action: "retry", side })} />
           : null}
         earlierSuggestion={item.earlierSuggestion ?? (scan.status === "failed" && scan.retry === "image")}
-        matches={matches} scan={scan} busy={blocked || matches.searchResults.isFetching}
+        scan={scan} busy={blocked}
         pendingId={queue.processing?.key === item.key ? queue.processing.pendingId : undefined}
         hostedLimit={scan.retry === "image" && (missingPhoto || !capacity || mismatch)}
-        clearNotice={() => queue.setNotice("")}
         submit={(action, selected) => queue.start([item], choice, {
-          action, selected, query: matches.displayed?.query,
+          action, selected,
         })} />
     </div>
   );
