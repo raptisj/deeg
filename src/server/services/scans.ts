@@ -137,7 +137,7 @@ export function scanService(
         for (const item of results) found.set(item.musicbrainzId, item);
       }
       // Keep the exact path for every hint. Limit extra traffic to the top suggestion.
-      if (requireDefault && hint && !found.size) {
+      if (hint && !found.size) {
         for (const input of broaderQueries(hint)) {
           if ("artist" in input && row.hints.some(other =>
             same(other.artist, input.artist) && same(other.title, input.title))) continue;

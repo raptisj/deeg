@@ -85,7 +85,7 @@ export function Scanner({ owner, sleeve, children, limits }: Props) {
   const toast = useToast();
   const client = useQueryClient();
   const scanCompleted = useScanCompleted();
-  const matches = useMatches();
+  const matches = useMatches(scan?.suggestion?.title.trim());
   const { query, setQuery, searchResults } = matches;
   const [savedUntil, setSavedUntil] = useState<number | null>(null);
   const maxBytes = limits?.bytes;

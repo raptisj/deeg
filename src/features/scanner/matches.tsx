@@ -145,10 +145,10 @@ export function Matches({ scan, matches, busy, pendingId, recoverable, hostedLim
         </>
       )}
       {unresolved && !results.length && <h3 className="font-semibold">We couldn’t identify this record</h3>}
-      {scan.suggestion && !results.length && (
+      {scan.suggestion && (!results.length || (!saved && !query)) && (
         <p className="wrap-anywhere">
-          <span className="block text-sm text-muted-foreground">
-            {earlierSuggestion ? "From an earlier scan" : unresolved ? "Suggested title and artist" : "From the cover"}
+          <span className={saved ? "block text-sm text-muted-foreground" : "block text-sm"}>
+            {!saved ? "Suggestion · Unverified" : earlierSuggestion ? "From an earlier scan" : unresolved ? "Suggested title and artist" : "From the cover"}
           </span>
           <strong>{scan.suggestion.title}</strong> · {scan.suggestion.artist}
         </p>
@@ -169,7 +169,7 @@ export function Matches({ scan, matches, busy, pendingId, recoverable, hostedLim
           <CollapsibleContent>{searchForm}</CollapsibleContent>
         </Collapsible>
       ) : !collapseSearch && searchForm}
-      {query && (scan.candidates.length > 0 || (!saved && !title) || scan.retry === "metadata") && (
+      {query && (scan.candidates.length > 0 || !saved || scan.retry === "metadata") && (
         <Button variant="link" size="auto" onClick={() => setQuery("")}>
           {issue ? "Back to scan" : "Back to scan matches"}
         </Button>
@@ -180,7 +180,9 @@ export function Matches({ scan, matches, busy, pendingId, recoverable, hostedLim
       ) : query && searchResults.isSuccess ? (
         <p>{alternatives.length ? "No exact title match." : "No matches. Try another artist or album."}</p>
       ) : !saved && !issue && !query && !scan.error && !scan.retry ? (
-        <p>No confirmed match. Try scanning the back cover if it shows the artist, album title or tracklist. You can also search by artist or album.</p>
+        scan.suggestion
+          ? <p>No confirmed match in MusicBrainz. Edit the title or search by artist.</p>
+          : <p>No confirmed match. Try scanning the back cover if it shows the artist, album title or tracklist. You can also search by artist or album.</p>
       ) : null}
       {results.map(item => card(item, saved && single))}
       {lookupFailed && results.length > 0 && (

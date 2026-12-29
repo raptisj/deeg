@@ -67,10 +67,10 @@ export function view(row: Attempt, saved = false) {
     coverIssue: row.coverIssue,
     candidates: row.matches,
     retryCandidateId: row.status === "failed" ? row.selected?.musicbrainzId : undefined,
-    alternatives: saved ? row.alternatives : undefined,
+    alternatives: row.alternatives,
     verified: row.albumId ? row.selected : null,
     error: row.failure?.error ?? null,
-    suggestion: saved ? row.hints[0] : undefined,
+    suggestion: saved || row.status === "needs_confirmation" || row.status === "failed" ? row.hints[0] : undefined,
     retry: saved && canRetrySavedImage(row) ? "image" : retryStep(row),
   });
 }

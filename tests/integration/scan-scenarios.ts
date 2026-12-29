@@ -272,7 +272,7 @@ export function scanScenarios(db: NodePgDatabase) {
         provider: "gemini",
         data: { coverIssue: null, candidates: [hint] },
       });
-      search.mockResolvedValueOnce([]);
+      search.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
       const key = randomUUID();
       await service.start(key, image(), deadline());
       await service.start(key, image(), deadline());
@@ -286,9 +286,10 @@ export function scanScenarios(db: NodePgDatabase) {
       };
       expect(events).toEqual([
         { ...common, stage: "recognition" },
+        { event: "cover_search", requestId: events[0].requestId, mode: "title", matchCount: 0, alternativeCount: 0 },
         { ...common, stage: "musicbrainz_search", matchCount: 0 },
       ]);
-      expect(events[0].requestId).toBe(events[1].requestId);
+      expect(events[0].requestId).toBe(events[2].requestId);
       expect(execute.mock.calls[0][0]).toMatchObject({ traceId: events[0].requestId });
 
       log.mockClear();
@@ -549,64 +550,64 @@ export function scanScenarios(db: NodePgDatabase) {
     expect(lookup).toHaveBeenCalledTimes(1);
   });
 
-  test("broader saved results require confirmation even for a single exact-looking hit", async () => {
+  test.each([false, true])("saved=%s broader results require confirmation even for a single exact-looking hit", async (savedCover) => {
     const { owner, execute, metadata, search, lookup, match } = await setup();
-    const saved = scanService(db, owner, { execute }, metadata, undefined, randomUUID(), true);
+    const scanner = scanService(db, owner, { execute }, metadata, undefined, randomUUID(), savedCover);
     search.mockResolvedValueOnce([]);
-    const { row } = await saved.start(randomUUID(), image(), deadline());
+    const { row } = await scanner.start(randomUUID(), image(), deadline());
     expect(search.mock.calls.map(([input]) => input)).toEqual([
       { artist: hint.artist, title: hint.title }, { q: hint.title },
     ]);
     expect(row.status).toBe("needs_confirmation");
     expect(lookup).not.toHaveBeenCalled();
-    await expect(saved.confirm(row.id, { musicbrainzId: randomUUID() }, deadline()))
+    await expect(scanner.confirm(row.id, { musicbrainzId: randomUUID() }, deadline()))
       .rejects.toMatchObject({ code: "INVALID_CHOICE" });
-    const confirmed = await saved.confirm(row.id, { musicbrainzId: match.musicbrainzId }, deadline());
+    const confirmed = await scanner.confirm(row.id, { musicbrainzId: match.musicbrainzId }, deadline());
     expect(confirmed.status).toBe("completed");
     expect(search).toHaveBeenCalledTimes(2);
     expect(execute).toHaveBeenCalledTimes(1);
   });
 
-  test("saved search stops on a failed lead credit and retries metadata without recognition", async () => {
+  test.each([false, true])("saved=%s search stops on a failed lead credit and retries metadata without recognition", async (savedCover) => {
     const { owner, execute, metadata, search, match } = await setup();
-    const saved = scanService(db, owner, { execute }, metadata, undefined, randomUUID(), true);
+    const scanner = scanService(db, owner, { execute }, metadata, undefined, randomUUID(), savedCover);
     const artist = "Greg Foat and Sokratis Votskos";
     const title = "Impressions of Samos";
     execute.mockResolvedValueOnce({ data: { coverIssue: null,
       candidates: [{ ...hint, artist: artist + " with The Giorgos Pappas Trio", title }] } });
     search.mockResolvedValueOnce([]).mockRejectedValueOnce(new MetadataError("UNAVAILABLE"));
-    const { row } = await saved.start(randomUUID(), image(), deadline());
-    expect(view(row, true).retry).toBe("metadata");
+    const { row } = await scanner.start(randomUUID(), image(), deadline());
+    expect(view(row, savedCover).retry).toBe("metadata");
     expect(search).toHaveBeenCalledTimes(2);
     expect(search.mock.calls[1][0]).toEqual({ artist, title });
     search.mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValueOnce([{ ...match, artist, title }]);
-    const retried = await saved.retry(row.id, row.revision, deadline());
+    const retried = await scanner.retry(row.id, row.revision, deadline());
     expect(retried.status).toBe("needs_confirmation");
     expect(search.mock.calls[4][0]).toEqual({ q: title });
     expect(retried.matches).toMatchObject([{ artist, title }]);
     expect(execute).toHaveBeenCalledTimes(1);
   });
 
-  test("partial title matches stay separate and require explicit selection and verification", async () => {
+  test.each([false, true])("saved=%s partial title matches stay separate and require explicit selection and verification", async (savedCover) => {
     const { owner, execute, metadata, search, lookup, match } = await setup();
-    const saved = scanService(db, owner, { execute }, metadata, undefined, randomUUID(), true);
+    const scanner = scanService(db, owner, { execute }, metadata, undefined, randomUUID(), savedCover);
     const searchHint = { artist: "Example", title: "Someone I Love" };
     const full = { ...hint, title: "Someone I Love (Deluxe Edition)", searchHint };
     execute.mockResolvedValueOnce({ data: { coverIssue: null, candidates: [full] } });
     search.mockResolvedValueOnce([]).mockResolvedValueOnce([])
       .mockResolvedValueOnce([{ ...match, title: "For Someone I Love" }]);
-    const { row } = await saved.start(randomUUID(), image(), deadline());
+    const { row } = await scanner.start(randomUUID(), image(), deadline());
     expect(search.mock.calls.map(([input]) => input)).toEqual([
       { artist: hint.artist, title: full.title }, searchHint, { q: searchHint.title },
     ]);
-    expect(view(row, true).candidates).toEqual([]);
-    expect(view(row, true).suggestion).not.toHaveProperty("searchHint");
-    expect(view(row, true).alternatives).toEqual([{ ...match, title: "For Someone I Love" }]);
+    expect(view(row, savedCover).candidates).toEqual([]);
+    expect(view(row, savedCover).suggestion).not.toHaveProperty("searchHint");
+    expect(view(row, savedCover).alternatives).toEqual([{ ...match, title: "For Someone I Love" }]);
     expect(lookup).not.toHaveBeenCalled();
-    await expect(saved.confirm(row.id, { musicbrainzId: randomUUID() }, deadline()))
+    await expect(scanner.confirm(row.id, { musicbrainzId: randomUUID() }, deadline()))
       .rejects.toMatchObject({ code: "INVALID_CHOICE" });
     lookup.mockResolvedValueOnce({ ...match, title: "For Someone I Love" });
-    const done = await saved.confirm(row.id, { musicbrainzId: match.musicbrainzId }, deadline());
+    const done = await scanner.confirm(row.id, { musicbrainzId: match.musicbrainzId }, deadline());
     expect(done.status).toBe("completed");
     expect(lookup).toHaveBeenCalledTimes(1);
     expect(execute).toHaveBeenCalledTimes(1);

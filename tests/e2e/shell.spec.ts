@@ -457,7 +457,8 @@ test.describe("verified account", () => {
         expect(route.request().headers()["idempotency-key"]).toBe(attempt.revision);
         expect(route.request().headers()["content-type"]).toContain("multipart/form-data");
         return route.fulfill({
-          json: { ...attempt, status: "needs_confirmation", retry: null, error: null },
+          json: { ...attempt, status: "needs_confirmation", retry: null, error: null,
+            suggestion: { title: "Petrichor", artist: "Andreas Polyzogopoulos" } },
         });
       });
       await page.goto("/home");
@@ -504,8 +505,11 @@ test.describe("verified account", () => {
       expect(keys[0]).toBeTruthy();
       expect(keys).toEqual([keys[0], keys[0], keys[0]]);
       await resume.click();
-      await expect(page.getByText(/No confirmed match. Try scanning the back cover/)).toBeVisible();
-      await expect(page.getByLabel("Search by artist or album")).toBeVisible();
+      await expect(page.getByText("Suggestion · Unverified")).toBeVisible();
+      await expect(page.getByText("Petrichor", { exact: true })).toBeVisible();
+      await expect(page.getByText(/Andreas Polyzogopoulos/)).toBeVisible();
+      await expect(page.getByText(/No confirmed match in MusicBrainz/)).toBeVisible();
+      await expect(page.getByLabel("Search by artist or album")).toHaveValue("Petrichor");
       await expect(preview).toHaveCount(0);
       await expect.poll(() => page.evaluate(async url =>
         fetch(url).then(() => true, () => false), src!)).toBe(false);
