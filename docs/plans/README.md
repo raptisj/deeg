@@ -6,6 +6,7 @@ Use [product briefs](../product/README.md) for implemented behavior. These plans
 
 | Plan | Remaining work |
 | --- | --- |
+| [Public Discover](PUBLIC_DISCOVER.md) | Verify trusted ingress before enabling guest shops. Review public albums, city guides and community contributions separately. |
 | [Record shops v0](PARTNERSHIPS_V0.md) | Verify branch registration and run the return-visit field trial. |
 | [Automatic digs](digs.md) | Check remaining browser scenarios and observe whether listeners understand visit boundaries. |
 | [Saved covers](saved_covers.md) | Test on real phones. Decide whether to support opening the scanner offline in Phase B. |
@@ -19,7 +20,6 @@ Use [product briefs](../product/README.md) for implemented behavior. These plans
 | --- | --- |
 | [Multiple albums, partial covers and record labels](multi_album_recognition.md) | Decide the three-item review limit and hosted allowance per photo. |
 | [Account deletion](account_deletion.md) | Agree on confirmation, erasure and shared spending safeguards. |
-| [Public Discover](PUBLIC_DISCOVER.md) | Review a shop-first launch, canonical album URLs, city guides and consent for community discoveries. |
 | [Hosted scan allowance](hosted_scan_allowance.md) | Decide which failures restore quota and set retake and abuse limits. |
 | [Album cover caching](image_caching.md) | Resolve artwork rights, Worker approval and Cloudflare setup. |
 | [Album sound carousel](album_previews.md) | Confirm Apple’s promotional use and URL retention terms before a post-MVP pilot with shared PostgreSQL caching. |

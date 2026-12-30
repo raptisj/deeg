@@ -2,7 +2,7 @@
 
 import { useSlidingHighlight } from "@/components/ui/sliding-highlight";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ArrowUpRight, MapPin, Store } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Store } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ import { changeView, useAlbumOrigin } from "../discovery/list-navigation";
 import { useShopFilters } from "./filters";
 import { useActiveShop } from "./active-shop";
 import { EditScanShop } from "./picker";
+import { ShopContacts, ShareShop } from "./public-shops";
 import { ShopSummary } from "./shop-summary";
 
 function date(value: string) {
@@ -69,13 +70,25 @@ function Summary({
   );
 }
 
-export function ShopDirectory({ slug }: { slug?: string }) {
+export function ShopDirectory({ slug, shareUrl, fallback }: {
+  slug?: string;
+  shareUrl?: string;
+  fallback?: React.ReactNode;
+}) {
   const list = useQuery({
     queryKey: ["shops"],
     queryFn: ({ signal }) => request("/api/shops", shopList, { signal }),
   });
   const selected = list.data?.find((branch) => branch.slug === slug);
   const { controls, recent, others } = useShopFilters(list.data);
+  if (fallback && (list.isPending || list.isError)) {
+    return <>
+      {fallback}
+      {list.isError && <Button variant="link" onClick={() => list.refetch()}>
+        Couldn’t load your activity. Retry
+      </Button>}
+    </>;
+  }
 
   return (
     <div className="space-y-6">
@@ -101,7 +114,7 @@ export function ShopDirectory({ slug }: { slug?: string }) {
         </Button>
       ) : slug ? (
         selected ? (
-          <ShopDetail branch={selected} />
+          <ShopDetail branch={selected} shareUrl={shareUrl} />
         ) : (
           <h1>Shop unavailable</h1>
         )
@@ -158,47 +171,7 @@ export function ShopDirectory({ slug }: { slug?: string }) {
   );
 }
 
-function ShopContacts({ branch }: { branch: Branch }) {
-  const { address, city, country, contacts } = branch;
-  const params = new URLSearchParams({
-    api: "1",
-    destination: [address, city, country].join(", "),
-  });
-  const actions = [
-    ["Directions", "https://www.google.com/maps/dir/?" + params],
-    ["Website", contacts.website],
-    ["Instagram", contacts.instagram],
-    ["Facebook", contacts.facebook],
-    ["Discogs", contacts.discogs],
-    ["Call", contacts.phone && "tel:" + contacts.phone],
-    ["Email", contacts.email && "mailto:" + contacts.email],
-  ] as const;
-  return (
-    <div
-      aria-label="Shop links"
-      role="group"
-      className="flex flex-wrap gap-x-5 gap-y-1"
-    >
-      {actions.map(
-        ([label, href]) =>
-          href && (
-            <a
-              key={label}
-              href={href}
-              target={href.startsWith("https:") ? "_blank" : undefined}
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 py-2 font-semibold hover:underline"
-            >
-              {label === "Directions" && <MapPin size={16} aria-hidden />}
-              {label} <ArrowUpRight size={16} aria-hidden />
-            </a>
-          ),
-      )}
-    </div>
-  );
-}
-
-function ShopDetail({ branch }: { branch: Branch }) {
+function ShopDetail({ branch, shareUrl }: { branch: Branch; shareUrl?: string }) {
   const params = useSearchParams();
   const want = params.get("status") === "want";
   const highlight = useSlidingHighlight(want);
@@ -214,6 +187,7 @@ function ShopDetail({ branch }: { branch: Branch }) {
         <Start branch={branch} />
       </div>
       <ShopContacts branch={branch} />
+      {shareUrl && <ShareShop url={shareUrl} />}
       <div>
         <h2 id="discoveries" className="text-xl font-bold">
           Your discoveries here

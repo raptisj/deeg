@@ -116,3 +116,9 @@ Both provider objects and each candidate's boolean `relevant` are required. Omit
 ### Phase 7 local checks
 
 Lint, typecheck, Turbopack build, Drizzle check, vocabulary validation and offline prompt measurement passed. Vitest passed 176 unit and 75 integration tests. Playwright passed 73 scenarios with one intentional mobile hover skip. The browser checks include a 360px touch viewport, clipboard paste, alias selection, prose-only saves with overflow, all five populated groups, restoration and refreshed explanations. The integration suite rolls back 0012–0014 in a disposable transaction, checks retained history, exercises repeated seeds and verifies a paused cache miss creates no enrichment usage. The optional JSON workflow was smoke-tested with a synthetic file. No production execution, live measurements or human review took place.
+
+## Guest shop directory
+
+Run the browser suite against the local production build with `PUBLIC_DISCOVER_ENABLED=true pnpm test:e2e` and leave `DISCOVER_CLIENT_IP_HEADER` unset. The guest tests seed disposable branches, inspect the initial HTML and canonical URL, verify private branches and unverified contacts stay hidden, and check sign-in returns, private API failure and throttling. Repeat with the flag off to check the original dashboard redirect. Do not send test traffic to production.
+
+In a local production build with a simulated trusted header, a one-minute check sent 600 requests to Discover with varying query strings from one test address. The server returned 69 successful responses and 531 HTTP 429 responses. A second address could still browse. The first recovered after a pause and an invalid configured IP value returned HTTP 503. Real ingress header handling and production capacity still need verification.

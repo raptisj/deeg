@@ -120,7 +120,7 @@ test("anonymous users cannot access any dashboard page", async ({ page }) => {
   for (const path of [
     "/history",
     "/home",
-    "/discover",
+    ...(process.env.PUBLIC_DISCOVER_ENABLED === "true" ? [] : ["/discover"]),
     "/library",
     "/profile",
     "/settings",

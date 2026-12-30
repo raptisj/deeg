@@ -56,3 +56,11 @@ test("invalid inputs and failed reads cannot bypass limits or poison the cache",
   expect((await service.read(ip, directory)).status).toBe(200);
   expect(repo.directory).toHaveBeenCalledTimes(2);
 });
+
+test("sign-in returns only to a validated local shop slug", async () => {
+  const { shopReturn } = await import("../src/lib/shops");
+  expect(shopReturn("sound-room")).toBe("/discover/shops/sound-room");
+  for (const value of ["https://example.com", "//example.com", "../home", "shop?status=want", null]) {
+    expect(shopReturn(value)).toBe("/home");
+  }
+});

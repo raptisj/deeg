@@ -17,6 +17,13 @@ export const shopList = z.array(shopLabel.extend({
 }));
 export type Branch = z.infer<typeof shopList>[number];
 
+export type PublicBranch = Omit<Branch, "id" | "discoveries" | "wanted" | "lastScan">;
+
+export function shopReturn(value: unknown) {
+  const slug = shopSlug.safeParse(value).data;
+  return slug ? "/discover/shops/" + slug : "/home";
+}
+
 export function groupShops(branches: Branch[] = []) {
   // The directory returns one row per branch, latest confirmed scan first, nulls last.
   const recent = branches.slice(0, 3).filter(branch => branch.lastScan);

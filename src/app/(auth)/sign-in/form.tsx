@@ -1,5 +1,6 @@
 "use client";
 
+import { shopReturn } from "@/lib/shops";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -40,6 +41,10 @@ export function AuthForm({
 }) {
   const email = mail || skipEmailVerification;
   const params = useSearchParams();
+  const destination = shopReturn(params.get("shop"));
+  const shop = destination === "/home" ? "" : "?shop=" + params.get("shop");
+  const signIn = "/sign-in" + shop;
+  const callback = signIn + (shop ? "&" : "?");
   const token = z
     .string()
     .regex(/^[\w-]{1,512}$/)
@@ -65,7 +70,7 @@ export function AuthForm({
 
   function change(next: Mode, notice = "") {
     if (mode === "reset" || params.size)
-      history.replaceState(null, "", "/sign-in");
+      history.replaceState(null, "", signIn);
     setMode(next);
     setMessage(notice ? { text: notice, error: false } : null);
   }
@@ -94,10 +99,10 @@ export function AuthForm({
           email,
           password,
           name,
-          callbackURL: "/sign-in?verified=1",
+          callbackURL: callback + "verified=1",
         });
         if (result.error) return setError(failure);
-        if (skipEmailVerification) return window.location.replace("/home");
+        if (skipEmailVerification) return window.location.replace(destination);
         change(
           "login",
           "Check your inbox for a verification link if your account needs verification.",
@@ -105,7 +110,7 @@ export function AuthForm({
       } else if (mode === "forgot") {
         const result = await authClient.requestPasswordReset({
           email,
-          redirectTo: "/sign-in",
+          redirectTo: signIn,
         });
         if (result.error) return setError(failure);
         change(
@@ -126,7 +131,7 @@ export function AuthForm({
         const result = await authClient.signIn.email({
           email,
           password,
-          callbackURL: "/home",
+          callbackURL: destination,
         });
         if (result.error)
           return setError(
@@ -134,7 +139,7 @@ export function AuthForm({
               ? "Sign-in failed. Check your email and password."
               : "Sign-in failed. Check your details and verify your email.",
           );
-        window.location.replace("/home");
+        window.location.replace(destination);
       }
     } catch {
       setError(failure);
@@ -148,8 +153,8 @@ export function AuthForm({
     try {
       const result = await authClient.signIn.social({
         provider: "google",
-        callbackURL: "/home",
-        errorCallbackURL: "/sign-in?error=1",
+        callbackURL: destination,
+        errorCallbackURL: callback + "error=1",
       });
       if (result.error) setError(failure);
     } catch {
@@ -163,6 +168,7 @@ export function AuthForm({
     <Card>
       <CardContent className="space-y-5">
         <h1 className="text-3xl!">{titles[mode]}</h1>
+        {shop && <p className="mt-2 text-sm">Sign in to return to the shop and start a private dig.</p>}
         {message && (
           <p
             role={message.error ? "alert" : "status"}

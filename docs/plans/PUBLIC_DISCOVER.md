@@ -1,6 +1,6 @@
 # Public Discover · Shops, albums and city guides
 
-**Status** — Phase 1 has server-side reads and traffic controls for local testing. No public routes are enabled. Discover, shops and personal albums still require sign-in.
+**Status** — Phase 2 adds [guest browsing](../product/record_shops.md#browse-before-signing-in) behind a disabled-by-default [release switch](../SETUP.md#public-record-shops). Public albums, city guides and community contributions remain proposals.
 
 ## Product direction
 
@@ -84,7 +84,7 @@ A scan verification deadline does not remove a previously verified album from th
 
 The [public read service](../../src/server/services/public-discover.ts) has a process-local limiter, a 128-entry cache with a 30-second lifetime, shared in-flight reads and a provisional limit of four concurrent database loads. Successful public results alone are cached. Call `invalidate()` on removal. The service reports hits, loads, throttling, active loads and unavailable responses.
 
-**Before opening routes**, share one service instance per server process. Verify trusted client IP handling at ingress, map service statuses and headers to HTTP, connect invalidation to administrative changes and check provider display rights. Validate render capacity and latency under real HTTP load. The local service only bounds reads. Multiple replicas need coordinated limits and invalidation.
+**Before production rollout**, verify trusted client IP handling at ingress and review cache expiry after administrative changes. Check provider display rights before Phase 3. Validate render capacity and latency under real HTTP load. The local service only bounds reads. Multiple replicas need coordinated limits and invalidation.
 
 - **Limit repeated requests early.** Prefer a trusted edge or reverse proxy before Next.js. Verify deployment support and protect any direct origin path. If enforcing in the app, check before rendering or querying PostgreSQL. Trust only a client address established by the configured ingress. Keep counters short-lived and bounded, and avoid logging raw IPs.
 - **Pilot a shared budget per IP.** Start with a bucket of 10 requests that refills by one per second across public page and data reads. Count navigations, prefetches and unknown slugs, including requests that vary query strings. Exclude static assets from this budget. Return an uncached HTTP 429 with `Retry-After` when empty. These numbers are provisional. Check shared shop Wi-Fi and normal browsing before tightening them.
@@ -95,7 +95,7 @@ The [public read service](../../src/server/services/public-discover.ts) has a pr
 
 ### Phase 2 · Launch the shop directory and branch profiles
 
-Open [the existing directory and branch profiles](../product/record_shops.md) to guests. List only active, reviewed public branches. Preserve one URL per branch and keep personal discoveries private by default.
+Use the [guest directory and branch profiles](../product/record_shops.md) for a controlled rollout. List only active, reviewed public branches. Preserve one URL per branch and keep personal discoveries private by default.
 
 - Link **Discover** from the landing page. Render public branch details, titles, descriptions and canonical links in the initial HTML. Share only the canonical URL.
 - Browsing or sharing never changes the active shop. **Start digging** requires sign-in. After authentication, return to a validated local branch URL and let the visitor confirm. If the branch closed, return to Discover without changing the active shop.

@@ -2,6 +2,12 @@
 
 **Purpose.** Let someone choose a physical branch once, scan freely and find the records they wanted when they come back. A listing conveys no retailer endorsement or stock information.
 
+## Browse before signing in
+
+When [public browsing](../SETUP.md#public-record-shops) is enabled, open **Discover** from the landing page. Search by shop name, street, neighbourhood, city or country. Open a branch to get directions and verified contact links. **Share shop** shares the branch URL without filters or personal activity.
+
+Choose **Start digging** on a public profile to sign in. Return to the branch and choose **Start digging** again to begin. Browsing, sharing and signing in leave the active selection unchanged. If the branch closed, use **Record shops** to choose another one. Recent visits, Want counts and discoveries remain private. Album pages still require sign-in.
+
 ## Start a visit
 
 On Home, tap **Choose shop** and select a branch. **Digging at** shows the selection. Tap to switch or use **Clear**. In Discover, tapping a name opens the profile at `/discover/shops/[slug]`. Only **Start digging** selects it and returns to Home. An empty directory still allows ordinary scanning.

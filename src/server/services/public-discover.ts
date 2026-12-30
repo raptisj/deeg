@@ -18,14 +18,9 @@ function reject(status: 429 | 503) {
   return { status, headers: { "Retry-After": "1", "Cache-Control": "no-store" } } as const;
 }
 
-// One instance per server process. The route adapter must supply the canonical
-// client IP from trusted ingress, never a caller-controlled forwarding header.
-export function publicDiscover(repo: Repository, maxConcurrent = 4) {
+// Keep a single budget across all Discover paths, including prefetches.
+export function discoverLimiter() {
   const buckets = new Map<string, { creditMs: number; time: number }>();
-  const cache = new Map<string, Entry>();
-  let active = 0;
-  const stats = { hits: 0, loads: 0, throttled: 0, unavailable: 0 };
-
   function admit(ip: string, now: number) {
     const prior = buckets.get(ip);
     const creditMs = prior ? Math.min(10000, prior.creditMs + now - prior.time) : 10000;
@@ -42,6 +37,18 @@ export function publicDiscover(repo: Repository, maxConcurrent = 4) {
     return true;
   }
 
+  return (ip: string) => {
+    if (!isIP(ip)) return reject(503);
+    return admit(ip, Math.floor(performance.now())) ? null : reject(429);
+  };
+}
+
+export function publicDiscover(repo: Repository, maxConcurrent = 4) {
+  const limit = discoverLimiter();
+  const cache = new Map<string, Entry>();
+  let active = 0;
+  const stats = { hits: 0, loads: 0, throttled: 0, unavailable: 0 };
+
   function unavailable() {
     stats.unavailable++;
     return reject(503);
@@ -51,11 +58,16 @@ export function publicDiscover(repo: Repository, maxConcurrent = 4) {
     stats: () => ({ ...stats, active }),
     invalidate: () => cache.clear(),
     async read(ip: string, input: unknown) {
-      if (!isIP(ip)) return unavailable();
-      if (!admit(ip, Math.floor(performance.now()))) {
-        stats.throttled++;
-        return reject(429);
+      const denied = limit(ip);
+      if (denied) {
+        if (denied.status === 429) stats.throttled++;
+        else stats.unavailable++;
+        return denied;
       }
+      return this.readAdmitted(input);
+    },
+    // Next proxy has already charged this request, including metadata and HTML.
+    async readAdmitted(input: unknown) {
       const page = request.safeParse(input).data;
       if (!page) return { status: 404 } as const;
       const key = JSON.stringify(page);

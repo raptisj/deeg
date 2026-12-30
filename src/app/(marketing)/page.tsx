@@ -34,11 +34,14 @@ export default async function Home() {
 
   return (
     <div className="mx-auto max-w-[1280px] px-[6%] xl:px-16">
-      <header className="flex items-center justify-between py-5 md:py-8">
+      <header className="flex items-center justify-between flex-wrap gap-y-2 py-5 md:py-8">
         <div className="flex items-center gap-2 text-3xl font-black tracking-tighter">
           <Disc3 aria-hidden className="size-8 fill-accent" />
           deeg
         </div>
+        {process.env.PUBLIC_DISCOVER_ENABLED === "true" && (
+          <Link href="/discover" prefetch={false} className="ml-auto mr-3 text-sm font-semibold hover:underline">Discover</Link>
+        )}
         <InstallButton className="ml-auto mr-2 border-black/25 p-2.5 sm:mr-3" />
         <Button asChild variant="outline" className="border-black/25 px-6 py-2.5 text-sm hover:bg-black/5">
           <Link href={destination}>{signedIn ? "Home" : "Sign in"}</Link>

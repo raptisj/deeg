@@ -2,7 +2,7 @@ import { ActiveShop } from "@/features/shops/active-shop";
 import { ToastProvider } from "@/components/ui/toast";
 import { ByokVisibility } from "@/features/settings/byok-visibility";
 import { DashboardQueries } from "@/components/dashboard-queries";
-import { requireUser } from "@/server/session";
+import { optionalUser } from "@/server/session";
 import { ListNavigation } from "@/features/discovery/list-navigation";
 import { Navigation } from "@/components/navigation";
 
@@ -11,7 +11,9 @@ export default async function Dashboard({
 }: {
   children: React.ReactNode;
 }) {
-  const owner = await requireUser();
+  // Discover shares navigation state with albums. Other pages also require (private)/layout.
+  const owner = await optionalUser();
+  if (!owner) return children;
   return (
     <>
       <a href="#main" className="sr-only focus:not-sr-only">

@@ -84,3 +84,13 @@ With a nonempty list, the server skips events if it cannot determine the account
 - `actions` records Library saves, status changes, removals and related album clicks.
 
 Delivery is best effort. Events share a pseudonymous account ID and omit album, scan and shop identifiers. Counts are approximate and cannot reconstruct individual scan funnels.
+
+## Public record shops
+
+Guest browsing is off by default. To preview locally, set `PUBLIC_DISCOVER_ENABLED=true` and restart. The directory uses `/discover` and branch profiles use `/discover/shops/[slug]`. No migration or manual ID list is needed. Canonical and shared links use `BETTER_AUTH_URL`.
+
+Before production rollout, confirm the ingress overwrites a single client IP header on every access path and blocks direct origin access. Set `DISCOVER_CLIENT_IP_HEADER` to that header name only after verification. Never trust a client-supplied forwarding chain. A missing or invalid value for a configured header returns 503. With no header configured all visitors share one budget, suitable for local testing only.
+
+The Next.js proxy applies one burst of ten and refills one request per second across Discover paths, including prefetches. Excess requests return 429 with a one-second retry delay. Keep full HTML and React responses out of shared caches. Only public records are cached in process for up to 30 seconds. Registry edits and closures may take that long to appear. Restart the process to purge immediately. Coordinate limits and invalidation before scaling beyond one instance.
+
+After checking the public directory and an active branch as a guest, verify signed-in activity in a separate session. Set `PUBLIC_DISCOVER_ENABLED=false` and restart to restore mandatory sign-in. Private history and the shop registry are unchanged.

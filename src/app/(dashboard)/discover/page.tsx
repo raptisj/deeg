@@ -1,13 +1,15 @@
-import { ShopDirectory } from "@/features/shops/directory";
-import { requireUser } from "@/server/session";
+import { canonical, discover } from "./data";
+import { DirectoryPage } from "./view";
 
-export const metadata = { title: "Discover" };
+export async function generateMetadata() {
+  if (!(await discover()).enabled) return { title: "Discover" };
+  return {
+    title: "Discover record shops",
+    description: "Explore record shops by city and neighbourhood. Find addresses, directions and shop links.",
+    alternates: { canonical: canonical("/discover") },
+  };
+}
 
-export default async function Discover() {
-  await requireUser();
-  return <>
-    <h1>Discover</h1>
-    <h2 className="mt-7 text-xl font-bold">Record shops</h2>
-    <ShopDirectory />
-  </>;
+export default function Discover() {
+  return <DirectoryPage />;
 }
