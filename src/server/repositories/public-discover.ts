@@ -2,6 +2,8 @@ import "server-only";
 import { and, asc, eq, gt, isNotNull, isNull, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { albums, shops } from "../../db/schema/app";
+import { communityGenres } from "./community-genres";
+import { tagOption } from "../../lib/insights";
 import { candidate } from "../../lib/metadata";
 import { shopList } from "../../lib/shops";
 import { coverUrl } from "../metadata/cover-art";
@@ -66,6 +68,7 @@ export function publicDiscoverRepository(db: Pick<NodePgDatabase, "select">) {
       const [row] = await db.select({
         id: albums.id, title: albums.title, artist: albums.artistCredit,
         firstReleaseDate: albums.firstReleaseDate, artworkUrl: savedArtwork(), source: albums.provenance,
+        genres: communityGenres(sql`albums.id`),
       }).from(albums).where(and(eq(albums.musicbrainzReleaseGroupId, group), isNull(albums.provisionalOwner)));
       if (!row) return null;
       const source = verifiedSource(group, row.source);
@@ -75,7 +78,8 @@ export function publicDiscoverRepository(db: Pick<NodePgDatabase, "select">) {
       const credits = process.env.MUSICBRAINZ_CREDITS_DISPLAY === "true"
         ? await readCredits(db, row.id, group) : null;
       return {
-        ...facts, source, artworkUrl: publicCover(group, row.artworkUrl),
+        ...facts, source, genres: tagOption.array().max(5).parse(row.genres).map(tag => tag.label),
+        artworkUrl: publicCover(group, row.artworkUrl),
         credits: credits?.details ? { details: credits.details, stale: credits.stale } : null,
       };
     },

@@ -125,7 +125,7 @@ In a local production build with a simulated trusted header, a one-minute check 
 
 ## Public album catalogue
 
-Use the disposable browser suite with `PUBLIC_DISCOVER_ENABLED=true PUBLIC_ALBUMS_ENABLED=true TEST_COVER_ART=true pnpm test:e2e`. The album scenario follows a search result, checks canonical and preview metadata, follows a renamed URL, checks a saved thumbnail and cover, simulates a failed image, opens older credits with a freshness notice and verifies the sign-in return. It checks for unexpected browser traffic, new scans, insights and Library changes. Repeat with `TEST_COVER_ART=false` to check that no cover is requested. With only the shop flag enabled, the public catalogue and detail routes must return 404.
+Use the disposable browser suite with `PUBLIC_DISCOVER_ENABLED=true PUBLIC_ALBUMS_ENABLED=true TEST_COVER_ART=true pnpm test:e2e`. The album scenario follows a search result, checks canonical and preview metadata, follows a renamed URL, checks a saved thumbnail and cover, simulates a failed image, checks the public overview, genre and instrument tags and listening links, opens older credits with a freshness notice and verifies the sign-in return. It checks for unexpected browser traffic, new scans, insights and Library changes. Repeat with `TEST_COVER_ART=false` to check that no cover is requested. With only the shop flag enabled, the public catalogue and detail routes must return 404.
 
 The integration suite covers release-group pagination, provenance, read-only credit snapshots and access via completed scans or Library entries. Unit tests cover stable URLs, malformed input and cache separation between searches.
 

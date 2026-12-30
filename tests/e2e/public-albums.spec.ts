@@ -23,6 +23,9 @@ test("one public album URL serves guests and members without enrichment or autom
     await pool.query(`insert into albums (id,musicbrainz_release_group_id,title,artist_credit,first_release_date,metadata,provenance,fetched_at)
       values ($1,$2,$3,'Trio','1981-05','{"internal":"raw-marker"}',$4,now())`, [id, group, title,
       { source: "musicbrainz", entity: "release-group", url: "https://musicbrainz.org/release-group/" + group }]);
+    await pool.query(`insert into album_genres (album_id,genre_id,support,fetched_at)
+      select $1,vocabulary_key::uuid,4,now() from tags where category='genres'
+        and vocabulary_label='jazz' and active and provenance='musicbrainz'`, [id]);
     const cover = "https://coverartarchive.org/release-group/" + group + "/front-500";
     const artEnabled = process.env.COVER_ART_ENABLED === "true";
     await pool.query(`update albums set artwork_url=$2, artwork_source='cover-art-archive',
@@ -41,7 +44,9 @@ test("one public album URL serves guests and members without enrichment or autom
       (album_id,group_id,release_id,generation,version,status,projection,attempted_at,fetched_at,retry_at)
       values ($1,$2,$3,gen_random_uuid(),1,'complete',$4,now(),now(),now()-interval '1 day')`, [id, group, release,
       { releaseId: release, title, date: "1981", artists: [randomUUID()], compilation: false, credits: [],
-        tracks: [{ title: "First track", disc: 1, position: 1, recordingId: randomUUID(), credits: [], works: [] }] }]);
+        tracks: [{ title: "First track", disc: 1, position: 1, recordingId: randomUUID(),
+          credits: [{ name: "Player", artistId: randomUUID(), role: "performer", roleId: randomUUID(),
+            instrument: "piano", instrumentId: randomUUID() }], works: [] }] }]);
     const unexpected: string[] = [];
     page.on("request", req => {
       const url = new URL(req.url());
@@ -67,8 +72,19 @@ test("one public album URL serves guests and members without enrichment or autom
       await expect(image).toHaveAttribute("referrerpolicy", "no-referrer");
     } else await expect(image).toHaveCount(0);
     await expect(page.getByText(/Showing previously saved credits/)).toBeVisible();
+    const overview = page.getByRole("region", { name: "About this album" });
+    await expect(overview).toContainText("was first released in 1981");
+    await expect(overview).toContainText("First track");
+    await expect(overview.getByText("jazz", { exact: true })).toBeVisible();
+    await expect(overview.getByText("piano", { exact: true })).toBeVisible();
+    await expect(overview.getByRole("link", { name: "CC BY-NC-SA 3.0" })).toBeVisible();
+    for (const name of ["Spotify", "YouTube", "Bandcamp"]) {
+      const link = page.getByRole("link", { name: "Search " + name });
+      await expect(link.locator("svg").first()).toBeVisible();
+      await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    }
     await page.getByText("Tracklist and credits (1)").click();
-    await expect(page.getByText(/First track/)).toBeVisible();
+    await expect(page.locator("ol").getByText(/First track/)).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.getByRole("link", { name: "Sign in to deeg" }).click();
     await page.route("**/api/auth/sign-in/email", async route => {

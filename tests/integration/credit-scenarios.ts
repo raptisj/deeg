@@ -95,7 +95,7 @@ export function creditScenarios(db: NodePgDatabase) {
     vi.stubEnv("MUSICBRAINZ_CREDITS_DISPLAY", "true");
     vi.stubEnv("COVER_ART_ENABLED", "true");
     try {
-      const expected = { ...group, artworkUrl: null, source: { source: "musicbrainz", entity: "release-group",
+      const expected = { ...group, genres: [], artworkUrl: null, source: { source: "musicbrainz", entity: "release-group",
         url: "https://musicbrainz.org/release-group/" + group.musicbrainzId }, credits: null };
       const read = () => catalog.album(group.musicbrainzId);
       expect(await catalog.album(id())).toBeNull();

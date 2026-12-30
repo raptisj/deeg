@@ -10,6 +10,8 @@ When [public albums](../SETUP.md#public-albums) are enabled, open **Discover →
 
 The public page shows the title, artist, available release year, MusicBrainz source, listening searches and saved reference credits when enabled. Older credits are labelled as previously saved. Missing or disputed editions stay hidden. The catalogue and detail page reuse confirmed covers when artwork is enabled. Opening either page never triggers an availability check, generates insights, refreshes credits, creates a scan or adds anything to Library. Private edits, shop visits and personal connections stay private.
 
+**About this album** uses the saved release year and reference tracklist. When available, it shows up to five [MusicBrainz community genres](../METADATA.md#release-group-genres) and up to five instruments credited on the reference edition. Albums without this data omit the corresponding sections. AI descriptions, mood tags and personal corrections stay in your private album. **Find a stream** offers the same Spotify, YouTube and Bandcamp searches in both views.
+
 Guests can sign in and return to the same album. **Open in deeg** is available to listeners with a completed scan or Library entry for that record. Others can choose **Search in deeg** to reach Home and use the normal verification flow.
 
 ## What each private section tells you

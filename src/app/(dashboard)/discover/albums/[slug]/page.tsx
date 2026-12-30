@@ -4,6 +4,8 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, BadgeCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ShareLink } from "@/components/share-link";
+import { StreamLinks } from "@/features/discovery/stream-links";
+import { PublicAlbumOverview } from "@/features/discovery/public-album-overview";
 import { AlbumCover } from "@/features/discovery/album-cover";
 import { CreditDetails } from "@/features/discovery/credit-details";
 import { getDb } from "@/db";
@@ -44,11 +46,11 @@ export default async function PublicAlbum({ params }: Props) {
     <Link href="/discover/albums" prefetch={false} className="inline-flex items-center gap-2 font-semibold hover:underline">
       <ArrowLeft size={18} aria-hidden /> Albums
     </Link>
-    <article className="mt-6 grid items-start gap-7 md:grid-cols-[36%_minmax(0,1fr)] md:gap-12">
+    <article className="mt-6 grid items-start gap-6 md:grid-cols-[36%_minmax(0,1fr)] md:grid-rows-[auto_1fr] md:gap-x-12">
       <div className="mx-auto w-full max-w-64 md:max-w-none">
         <AlbumCover key={album.artworkUrl} url={album.artworkUrl} title={album.title} />
       </div>
-      <div className="min-w-0 wrap-anywhere">
+      <div className="min-w-0 wrap-anywhere md:col-start-2 md:row-span-2 md:row-start-1">
         <h1 className="text-4xl font-extrabold tracking-tight lg:text-6xl">{album.title}</h1>
         <p className="mt-2 text-xl font-medium text-muted-foreground">{album.artist}
           {album.firstReleaseDate && <> · <time dateTime={album.firstReleaseDate}>{album.firstReleaseDate.slice(0, 4)}</time></>}
@@ -65,16 +67,10 @@ export default async function PublicAlbum({ params }: Props) {
           </Button>
           <ShareLink label="Share album" url={canonical(albumPath(album))} />
         </div>
-        <h2 className="mt-8 border-t pt-5 text-xl font-bold">Find a stream</h2>
-        <div className="mt-2 flex flex-wrap gap-5">
-          {listeningLinks(album).map(link => <a key={link.platform} href={link.url} target="_blank"
-            rel="noopener noreferrer" className="inline-flex items-center gap-1 py-2 font-semibold hover:underline">
-            {{ spotify: "Spotify", youtube: "YouTube", bandcamp: "Bandcamp" }[link.platform]}
-            <ArrowUpRight size={16} aria-hidden />
-          </a>)}
-        </div>
-        {album.credits && <CreditDetails {...album.credits} />}
+        <PublicAlbumOverview album={album} />
       </div>
+      <StreamLinks links={listeningLinks(album)} />
+      {album.credits && <div className="md:col-span-2"><CreditDetails {...album.credits} /></div>}
     </article>
   </DiscoverFrame>;
 }

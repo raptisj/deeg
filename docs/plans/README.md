@@ -18,6 +18,7 @@ Use [product briefs](../product/README.md) for implemented behavior. These plans
 
 | Plan | Next decision |
 | --- | --- |
+| [Shared album interpretations](shared_album_interpretations.md) | Agree on the pilot budget and who reviews public drafts. |
 | [Multiple albums, partial covers and record labels](multi_album_recognition.md) | Decide the three-item review limit and hosted allowance per photo. |
 | [Account deletion](account_deletion.md) | Agree on confirmation, erasure and shared spending safeguards. |
 | [Hosted scan allowance](hosted_scan_allowance.md) | Decide which failures restore quota and set retake and abuse limits. |

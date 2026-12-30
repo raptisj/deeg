@@ -1,3 +1,4 @@
+import { publicDiscoverRepository } from "../../src/server/repositories/public-discover";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
@@ -255,6 +256,9 @@ export function relatedScenarios(db: NodePgDatabase) {
     genres.push({ id: randomUUID(), count: 500 });
     const album = await repo.save({ ...group, genres }, new Date());
     const other = await repo.save({ ...group, musicbrainzId: randomUUID(), genres }, new Date());
+    const catalog = publicDiscoverRepository(db);
+    const publicAlbum = () => catalog.album(group.musicbrainzId);
+    expect((await publicAlbum())?.genres).toEqual([labels[5], ...labels.slice(0, 4)]);
     await a.scan(album.id);
     await a.scan(other.id);
     await a.enrich(album.id, { subgenres: ["legacy"] });
@@ -278,9 +282,13 @@ export function relatedScenarios(db: NodePgDatabase) {
     expect((await b.service.read(album.id))?.insights?.genres).toEqual([labels[1]]);
     const changed = await a.service.edit(album.id, { revision: clear.revision, changes: { genres: [await option("genres", "rock")] } });
     expect(changed).toMatchObject({ genreSource: "personal", genres: ["rock"] });
+    const published = await publicAlbum();
+    expect(published?.genres).toEqual([labels[1]]);
+    expect(JSON.stringify(published)).not.toMatch(/Private|rock|soul|legacy/);
     const restored = await a.service.edit(album.id, { revision: changed.revision, personal: null });
     expect(restored).toMatchObject({ genreSource: "musicbrainz", genres: [labels[1]] });
     await refresh([{ id: ids[6], count: -1 }, { id: ids[7], count: 100 }]);
+    expect((await publicAlbum())?.genres).toEqual([]);
     expect((await a.service.read(album.id))?.insights).toMatchObject({
       genreSource: "ai", genres: ["soul"], subgenres: [], savedTags: { subgenres: ["legacy"] },
     });

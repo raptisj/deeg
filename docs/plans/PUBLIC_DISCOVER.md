@@ -65,8 +65,8 @@ The [read-only repository](../../src/server/repositories/public-discover.ts) use
 | Record | Eligible data | Omitted |
 | --- | --- | --- |
 | Active branch outside the private test branch | Slug, name, neighbourhood, address, city, country and verified contacts | Internal ID, unverified contacts and all listener activity |
-| Shared album with matching MusicBrainz release-group provenance | Release-group ID, title, artist, first release date, MusicBrainz source and confirmed cover when enabled | Provisional albums, internal ID, scan photos, unverified artwork URLs, raw provider payloads and private data |
-| Stored reference edition | Valid credits and tracks when display is enabled, with older results labelled | Missing, disputed or invalid snapshots, refresh controls and connection scores |
+| Shared album with matching MusicBrainz release-group provenance | Release-group ID, title, artist, first release date, MusicBrainz source, saved community genres and confirmed cover when enabled | Provisional albums, internal ID, scan photos, unverified artwork URLs, raw provider payloads and private data |
+| Stored reference edition | Valid credits, instruments and tracks when display is enabled, with older results labelled | Missing, disputed or invalid snapshots, refresh controls and connection scores |
 
 A scan verification deadline does not remove a previously verified album from the catalogue. New scans still follow the existing verification rules. Public eligibility never creates History or Library entries. The release group ID is the stable key for Phase 3.
 
@@ -104,7 +104,7 @@ Use the [guest directory and branch profiles](../product/record_shops.md) for a 
 
 ### Phase 3 · Pilot canonical album pages
 
-All eligible verified albums can be public. Link them from Discover independently of private scan activity. Show artist, title, release year, source links and permitted saved credits with reference-edition attribution. Leave gaps when information is unavailable. Keep personal tags, related discoveries, scans and shop associations private.
+All eligible verified albums can be public. Link them from Discover independently of private scan activity. Show artist, title, release year, source links, a factual overview, saved community genres and permitted saved credits with reference-edition attribution. Leave gaps when information is unavailable. Keep personal tags, related discoveries, scans and shop associations private.
 
 Offer **Open in deeg** for an authorized listener. Everyone else can enter the normal sign-in or search flow. Visiting the page never adds a library item or grants private album access.
 

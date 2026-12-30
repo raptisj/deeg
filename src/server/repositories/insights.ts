@@ -1,3 +1,4 @@
+import { communityGenres } from "./community-genres";
 import "server-only";
 import { normalize } from "../../lib/vocabulary-match.mts";
 import { z } from "zod";
@@ -16,13 +17,7 @@ type Version = Pick<Interpretation, "provider" | "model" | "promptVersion">;
 // Both detail and related queries resolve evidence within their existing owner scope.
 // Filter unknown/retired MBIDs before limiting. Use the same tie-break across accounts.
 const classification = sql<unknown>`jsonb_build_object(
-    'community', array(
-      select jsonb_build_object('id', t.id, 'label', t.vocabulary_label) from album_genres g
-      join tags t on t.category='genres' and t.vocabulary_key=g.genre_id::text
-      where g.album_id=album_insights.album_id and g.support>0 and t.active
-        and t.provenance='musicbrainz'
-      order by g.support desc,g.genre_id limit 5
-    ),
+    'community', ${communityGenres(sql`album_insights.album_id`)},
     'legacy', (select jsonb_build_object('override', v.genre_override, 'keys',
         case when album_insights.personal is null then v.ai else v.personal end)
       from insight_vocabulary v
