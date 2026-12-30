@@ -1,59 +1,121 @@
-# Public Discover and record shop profiles
+# Public Discover · Shops, albums and city guides
 
 **Status** — Proposed for later implementation. Discover and shop pages currently require sign-in.
 
-Extend [the existing signed-in directory](../product/record_shops.md) so anyone can explore record shops before creating an account. Each physical branch keeps one registry entry and one canonical profile URL. Signed-in visitors see their own activity on that same page.
+## Product direction
 
-**Proposed visibility.** Publish branch information only. Keep personal discoveries private by default. Any future sharing of personal activity requires explicit consent.
+Help someone plan a record-shopping trip before they have a deeg account. A visitor can browse shops in a city, check a branch’s address and open directions. Eventually they could explore records discovered there, follow an album to other shops and start a private dig of their own.
 
-## First release
+The directory should be useful even if nobody shares a discovery. Publishing an album or a shop says nothing about who visited, scanned or saved it. A link between the two requires separate evidence and permission.
 
-| Route | Everyone | Signed-in visitors also see |
+## Public shop profiles and visitor scenarios
+
+Imagine a listener planning a Saturday in London. They open **Rough Trade East** from a shared link. The examples below illustrate a possible visit. The artists, genres and album sightings are fictional examples of community activity.
+
+### What the visitor sees
+
+| Profile section | Example | Earliest phase |
 | --- | --- | --- |
-| `/discover` | Record shops from the active registry | Recent shops, last scan dates, discovery counts and Want counts |
-| `/discover/shops/[slug]` | Branch name, neighbourhood, city, address, directions, verified contact links, Share and Start digging | Session controls and **Your discoveries here** with the existing **All** and **Want** filters |
+| **Rough Trade East · London, United Kingdom** | Branch address, directions, website, Instagram, Discogs and Share. Show only verified links. | 2 |
+| **Start digging** | Choose this branch for a private visit after signing in. | 2 |
+| **Other nearby record shops** | Open another reviewed branch or browse the London guide. Use the shop’s location so visitors can plan from home. | 4 |
+| **Discovered here** | Browse a grid of album covers with artist and title. Open *Kind of Blue* by Miles Davis. | 5 |
+| **Most discovered artists** | Miles Davis, Aphex Twin, Radiohead and Brian Eno. | 5, optional |
+| **Genres people discovered here** | Jazz, electronic, experimental and alternative. | 5, optional |
 
-Keep the directory on Discover while shops are its only public category. Preserve existing shop slugs and links. There is no separate public profile route or view switch.
+### What visitors can do
 
-### Getting there
+1. **Plan a record-shopping trip.** A visitor looking for jazz compares the London guide’s shop profiles, shares one with a friend and opens directions. If a branch has no publishable discoveries, its address, contacts and nearby shops remain useful.
+2. **Follow a record to another shop.** From Rough Trade East, the visitor opens *Kind of Blue*. Under **Where people discovered this album**, they see Rough Trade East in London, Rush Hour in Amsterdam and Disk Union Shibuya in Tokyo. They follow Rush Hour to explore more records and open the Amsterdam guide. Both the grid and the album page explain that these are past finds and suggest contacting the shop to check availability.
+3. **Start a private dig.** At the shop, the visitor taps **Start digging**, signs in, returns to the branch and confirms their choice. Their scans stay private. Sharing the shop link with a friend reveals neither their visit nor their Want list.
 
-- Add **Discover** to the public landing page navigation. Let visitors open a shop by name and return to Discover without signing in.
-- Keep the signed-in bottom tabs and existing navigation from **Discovered at** on album details. Make shop names in History and Library lead to the corresponding profile while keeping the album itself accessible.
-- Let anyone share a shop’s canonical URL. Use that same address for search results, external links and future QR codes. Sharing should omit personal filters, return paths and session state.
-- Give Discover and each active profile a distinct page title, description and canonical URL. Render public shop information in the initial HTML so search engines and link previews can read it.
+Treat artist and genre summaries as a separate Phase 5 experiment. Use only qualifying public album–shop pairs and approved catalogue metadata. Rank artists by distinct qualifying albums and explain that measure beside the list. Exclude personal tags and repeat scans. Hide summaries when coverage is too sparse or a privacy review finds that rankings could reveal individual contributions.
 
-### Starting a session
+## Decisions for review
 
-Opening or sharing a profile never changes the active shop.
+| Decision | Recommendation | Why |
+| --- | --- | --- |
+| First public release | Start with reviewed shop listings. Add albums and city guides independently. | A small directory can launch without disclosure of listener activity or new provider traffic. |
+| Addresses | Keep the existing Discover URLs and add public albums under Discover. | Shared links stay stable and the private dashboard needs no migration. |
+| Album ownership | Publish one catalogue page per eligible MusicBrainz release group. | Five hundred listeners scanning the same record still produce one public page. |
+| Community contributions | Pilot explicit sharing of individual finds, off by default. | A listener can contribute one record without publishing a visit or library. |
+| People and libraries | Keep them private throughout this plan. | Public identity, bulk sharing and moderation need a separate decision. |
 
-1. A signed-in visitor chooses **Start digging** on a row or profile. Preserve the existing flow that selects the branch and opens Home.
-2. A signed-out visitor chooses **Start digging**. Explain why sign-in is needed and return them to the selected profile after authentication. Keep the action visible so they can start digging there.
-3. Validate the return destination as a local shop route and check that the branch is still active. If it has closed, offer a return to Discover and leave the current session unchanged.
+### URLs and access
 
-## Implementation order
+| Destination | Proposed address | What the visitor gets |
+| --- | --- | --- |
+| Directory | `/discover` | Public entry point with a shop list |
+| Physical branch | `/discover/shops/[slug]` | One shareable URL with a separate private section for the signed-in listener’s activity |
+| Public album | `/discover/albums/miles-davis-kind-of-blue-a7x3k9` | The same published facts for guests, members and crawlers |
+| Personal album | `/albums/[id]` | Existing authenticated view with access checks, library actions and personal insights |
+| City guide | `/discover/cities/london-uk` | Reviewed branches in one city |
 
-1. **Separate public and private reads.** Reuse the registry. Return only active branches and explicitly selected public fields through a validated public response. Keep scan history, associations, recency, counts, Want status and writes behind authenticated, owner-scoped operations.
-2. **Open the two routes.** Move Discover and shop profiles outside the dashboard’s mandatory sign-in boundary. Preserve authentication for Home, History, Library, albums and account pages. Render the appropriate navigation for each visitor.
-3. **Add personal sections.** Load them only for the signed-in account. Keep private data out of shared caches, metadata and link previews. Clear it on sign-out or account changes. A failed personal request should leave the public profile usable.
-4. **Connect navigation, sign-in and sharing.** Add the landing page link, shop links, return flow, share action and metadata. Reuse existing session behaviour and shop management tools.
+Use an immutable, unique public key to resolve an album and a readable slug for sharing. Redirect old slugs to the canonical address only for published records. Preserve branch identity across renames. Share actions copy only public URLs and appear only when a public destination exists.
 
-## Acceptance checks
+A shorter alternative is `/shops/…`, `/albums/…` and `/cities/…` with private pages under `/app/…`. Decide before indexing. That option needs a migration for existing album IDs and shop bookmarks. Keep one canonical URL per entity and omit a `/public` prefix either way.
 
-- In a signed-out browser, reach a shop from the landing page, reload its direct URL and return to Discover. No sign-in prompt appears until a personal action is selected.
-- Open the same URL as two different users and as a guest. All three see the same public details. Each user sees only their own activity. Verify anonymous HTML, API responses and previews contain no personal data, including counts.
-- Start from a shared link, sign in and return to the correct branch. Confirm that browsing alone never starts a session and that external return URLs cannot redirect visitors away from deeg.
-- Verify inactive or unknown shops are absent from the directory and unavailable publicly. Preserve historical associations for their owners.
-- Check mobile and desktop navigation, including the existing signed-in tabs, shop back arrow, **All** and **Want** filters, session controls and sign-out.
+## Implementation phases
 
-## Later possibilities
+Each phase can stop at its exit check. Phases 3 and 4 can proceed independently after the directory launches. Phase 5 needs both the directory and public albums, plus a separate privacy decision.
 
-As Discover grows, keep it as the public hub. Show **Your recent shops** only to signed-in visitors and add **See all** links when categories need their own pages.
+### Phase 1 · Separate reads while everything stays private
 
-| Possible route or section | Purpose |
-| --- | --- |
-| `/discover/shops` | Full directory once the hub contains more than shops |
-| `/discover/cities/[slug]` | Local record shop guides |
-| `/discover/people/[handle]` | Opt-in curator profiles and voluntarily published collections or Want lists |
-| Community discoveries | Records people explicitly choose to share at a shop |
+- Define an explicit list of publishable fields for branches and albums. Exclude test branches, personal records, provisional matches, private corrections and account-specific AI output. Keep publication eligibility separate from the presence of a database row.
+- Reuse presentation components. Give public pages dedicated server reads that can only load approved stored data. Keep refresh, generation and editing in authorized private workflows. Apply this boundary to every new provider.
+- Keep provider rollout switches independent of access. Even with fetching enabled globally, a public visit must never trigger enrichment, retries, queued work or billable usage. Never accept a client flag as permission to refresh.
+- Review display rights, attribution, retention and expiry for each field. Omit missing or expired data when display is disallowed. The current artwork path can probe the Cover Art Archive and the browser can load a remote image. Use a placeholder until [artwork delivery](image_caching.md) is approved for public traffic.
 
-Defer these features, cross-category search, QR generation, shop galleries, opening hours and reviews. Public profiles for people and community activity require a separate product and privacy review before implementation.
+**Exit check.** With provider calls instrumented, test fresh, stale and missing data with fetching enabled. Public reads make zero provider calls or writes. Existing [album details](../product/album_details.md) and signed-in shop behaviour still work. No routes have opened.
+
+#### Traffic protection before opening public routes
+
+Cache-only enrichment still leaves page rendering and database reads exposed. Put these controls in place before Phase 2 and apply them to each subsequent public surface.
+
+- **Limit repeated requests early.** Prefer a trusted edge or reverse proxy before Next.js. Verify deployment support and protect any direct origin path. If enforcing in the app, check before rendering or querying PostgreSQL. Trust only a client address established by the configured ingress. Keep counters short-lived and bounded, and avoid logging raw IPs.
+- **Pilot a shared budget per IP.** Start with a bucket of 10 requests that refills by one per second across public page and data reads. Count navigations, prefetches and unknown slugs, including requests that vary query strings. Exclude static assets from this budget. Return an uncached HTTP 429 with `Retry-After` when empty. These numbers are provisional. Check shared shop Wi-Fi and normal browsing before tightening them.
+- **Reuse public responses.** Cache only explicitly public content, combine concurrent work for the same cache miss and ignore irrelevant query parameters in cache keys. Keep session-specific responses private. Purge on withdrawal or removal. Never serve a withdrawn result as stale content.
+- **Protect capacity across IPs.** Set a maximum for concurrent uncached public renders based on load tests, reserving database capacity for signed-in work. Shed excess uncached work with a temporary 503 and `Retry-After`. Track cache hits, throttled requests, origin latency and database saturation.
+
+**Launch check.** In a controlled test, send 10 page requests per second from one address for a minute. With a full bucket, roughly 70 of 600 requests should pass the limiter and fewer should need rendering for a repeated URL. Verify recovery after a pause, multiple visitors behind one IP, varied URLs and simultaneous cold requests from many addresses. Confirm private flows stay responsive and public traffic triggers zero enrichment.
+
+### Phase 2 · Launch the shop directory and branch profiles
+
+Open [the existing directory and branch profiles](../product/record_shops.md) to guests. List only active, reviewed public branches. Preserve one URL per branch and keep personal discoveries private by default.
+
+- Link **Discover** from the landing page. Render public branch details, titles, descriptions and canonical links in the initial HTML. Share only the canonical URL.
+- Browsing or sharing never changes the active shop. **Start digging** requires sign-in. After authentication, return to a validated local branch URL and let the visitor confirm. If the branch closed, return to Discover without changing the active shop.
+- Load each listener’s activity separately with owner checks. Keep it out of shared caches and clear it on sign-out or account changes. A failed private request leaves the public profile usable.
+
+**Exit check.** Test the same link as a guest and two different members on mobile and desktop. Verify public browsing, safe sign-in returns and isolation of personal activity across sessions, HTML, APIs and link previews. Closed branches disappear publicly while private history remains available.
+
+### Phase 3 · Pilot canonical album pages
+
+Start with a small reviewed set of verified albums linked from Discover. Select records independently of private scan activity. Show artist, title, release year, source links and permitted saved credits with reference-edition attribution. Leave gaps when information is unavailable. Keep personal tags, related discoveries, scans and shop associations private.
+
+Offer **Open in deeg** for an authorized listener. Everyone else can enter the normal sign-in or search flow. Visiting the page never adds a library item or grants private album access.
+
+**Exit check.** Two accounts with the same album share one public URL. Albums with identical names and different release groups remain distinct. Test guest and member page loads, metadata, previews and browser requests with cold caches. Verify zero provider calls, no private fields and no published page for unapproved records.
+
+### Phase 4 · Publish useful city guides
+
+Pilot one city with enough reviewed branches to offer a meaningful choice. Link the directory, city and branch pages in both directions. Include neighbourhoods, directions and links to nearby reviewed branches on each profile. Keep sparse cities in the directory until a guide is useful. Add a dedicated shop list at `/discover/shops` when Discover needs room for multiple categories.
+
+**Exit check.** A guest can plan a visit on mobile without signing in. Check similarly named cities and branch closures. Only eligible pages appear in navigation, canonical metadata and the sitemap.
+
+### Phase 5 · Test “Discovered here” with consent
+
+Before collecting contributions, review consent wording, retention, withdrawal timing and the minimum number of distinct contributors per album and branch. Use synthetic examples to check whether enough pairs would qualify. Leave the feature off if participation is too sparse.
+
+- Preview exactly what sharing a find contributes. Require a deliberate opt-in for each eligible find. Never import past scans automatically. Keep contribution consent independent of any future profile visibility.
+- Show a deduplicated **Discovered here** album grid on the shop and **Where people discovered this album** on the album. Label both as historical discoveries. Availability and retailer endorsement are unknown.
+- Use the same approved aggregate in both directions. Count each contributor once per pair. Suppress small groups, omit names, exact dates, counts and visit groupings, and review whether changes between releases could identify someone.
+- Allow withdrawal. Recalculate both pages after withdrawal, corrections, deleted scans or account deletion. Remove affected links and invalidate cached output when eligibility changes.
+
+**Exit check.** Test repeated scans by one person, just below and at the approved threshold, withdrawal below it and reassignment to another branch. Verify both directions, cached pages and previews. Turning off community results must leave the directory and album catalogue usable.
+
+## Rollout and review
+
+Pilot each public page type behind an independent release switch. Start with a reviewed list and enable indexing only after checking direct links, metadata and removal. For a privacy incident, disable the affected surface, purge cached responses and remove sitemap entries. Preserve private access and history.
+
+Review aggregate visits from directory to branch, directions clicks, album exploration and completed **Start digging** actions after sign-in. Collect only approved, privacy-preserving measurements. Compare the pilot with the previous period and report sample sizes. Check whether visitors mistake discoveries for current stock. Any exposure of private activity or public-triggered enrichment blocks expansion.

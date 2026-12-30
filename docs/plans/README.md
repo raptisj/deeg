@@ -19,7 +19,7 @@ Use [product briefs](../product/README.md) for implemented behavior. These plans
 | --- | --- |
 | [Multiple albums, partial covers and record labels](multi_album_recognition.md) | Decide the three-item review limit and hosted allowance per photo. |
 | [Account deletion](account_deletion.md) | Agree on confirmation, erasure and shared spending safeguards. |
-| [Public Discover](PUBLIC_DISCOVER.md) | Define signed-out access while keeping personal activity private. |
+| [Public Discover](PUBLIC_DISCOVER.md) | Review a shop-first launch, canonical album URLs, city guides and consent for community discoveries. |
 | [Hosted scan allowance](hosted_scan_allowance.md) | Decide which failures restore quota and set retake and abuse limits. |
 | [Album cover caching](image_caching.md) | Resolve artwork rights, Worker approval and Cloudflare setup. |
 | [Album sound carousel](album_previews.md) | Confirm Apple’s promotional use and URL retention terms before a post-MVP pilot with shared PostgreSQL caching. |
