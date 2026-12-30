@@ -1,6 +1,6 @@
 # Public Discover · Shops, albums and city guides
 
-**Status** — Phase 2 adds [guest browsing](../product/record_shops.md#browse-before-signing-in) behind a disabled-by-default [release switch](../SETUP.md#public-record-shops). Phase 3 adds [public albums](../product/album_details.md#public-albums) behind a [separate switch](../SETUP.md#public-albums). City guides and community contributions remain proposals.
+**Status** — Phase 2 adds [guest browsing](../product/record_shops.md#browse-before-signing-in) behind a disabled-by-default [release switch](../SETUP.md#public-record-shops). Phase 3 adds [public albums](../product/album_details.md#public-albums) behind a [separate switch](../SETUP.md#public-albums). Phase 4 adds [automatic city guides](../SETUP.md#public-city-guides). Community contributions remain a proposal.
 
 ## Product direction
 
@@ -18,7 +18,7 @@ Imagine a listener planning a Saturday in London. They open **Rough Trade East**
 | --- | --- | --- |
 | **Rough Trade East · London, United Kingdom** | Branch address, directions, website, Instagram, Discogs and Share. Show only verified links. | 2 |
 | **Start digging** | Choose this branch for a private visit after signing in. | 2 |
-| **Other nearby record shops** | Open another reviewed branch or browse the London guide. Use the shop’s location so visitors can plan from home. | 4 |
+| **Other shops in London** | Compare walking routes from the current branch across neighbourhoods, open another profile or browse the city guide. | 4 |
 | **Discovered here** | Browse a grid of album covers with artist and title. Open *Kind of Blue* by Miles Davis. | 5 |
 | **Most discovered artists** | Miles Davis, Aphex Twin, Radiohead and Brian Eno. | 5, optional |
 | **Genres people discovered here** | Jazz, electronic, experimental and alternative. | 5, optional |
@@ -45,11 +45,12 @@ Treat artist and genre summaries as a separate Phase 5 experiment. Use only qual
 
 | Destination | Proposed address | What the visitor gets |
 | --- | --- | --- |
-| Directory | `/discover` | Public entry point with a shop list |
+| Directory | `/discover` | Public entry point with a shop list or links to categories |
+| Shop list | `/discover/shops` | All public branches, including cities without a guide |
 | Physical branch | `/discover/shops/[slug]` | One shareable URL with a separate private section for the signed-in listener’s activity |
 | Public album | `/discover/albums/miles-davis-kind-of-blue-[release-group-uuid]` | The same published facts for guests, members and crawlers |
 | Personal album | `/albums/[id]` | Existing authenticated view with access checks, library actions and personal insights |
-| City guide | `/discover/cities/london-uk` | Reviewed branches in one city |
+| City guide | `/discover/cities/thessaloniki-gr` | Reviewed branches in one city |
 
 Use an immutable, unique public key to resolve an album and a readable slug for sharing. Redirect old slugs to the canonical address only for published records. Preserve branch identity across renames. Share actions copy only public URLs and appear only when a public destination exists.
 
@@ -111,7 +112,7 @@ Offer **Open in deeg** for an authorized listener. Everyone else can enter the n
 
 ### Phase 4 · Publish useful city guides
 
-Pilot one city with enough reviewed branches to offer a meaningful choice. Link the directory, city and branch pages in both directions. Include neighbourhoods, directions and links to nearby reviewed branches on each profile. Keep sparse cities in the directory until a guide is useful. Add a dedicated shop list at `/discover/shops` when Discover needs room for multiple categories.
+Publish a guide for every city and country pair with at least three active public branches. Group shops by neighbourhood and link to directions and branch profiles. Include other neighbourhoods in shop suggestions and offer walking routes between branches. Use the same public directory for suggestions and the sitemap. Keep all cities searchable in **Browse record shops** at `/discover/shops`. See [Plan a trip](../product/record_shops.md#plan-a-trip).
 
 **Exit check.** A guest can plan a visit on mobile without signing in. Check similarly named cities and branch closures. Only eligible pages appear in navigation, canonical metadata and the sitemap.
 

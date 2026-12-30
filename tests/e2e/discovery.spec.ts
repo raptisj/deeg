@@ -4,6 +4,8 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { testAuth } from "../test-auth";
 
+const directoryPath = process.env.PUBLIC_DISCOVER_ENABLED === "true" ? "/discover/shops" : "/discover";
+
 test("personal discovery rejects anonymous requests before validation", async ({ request }) => {
   for (const [method, path] of [["GET", "digs?view=home"], ["GET", "shops"], ["GET", "shops/bad/scans"], ["GET", "albums/bad/shops"], ["POST", "albums/bad/shops"], ["PATCH", "scans/bad"], ["GET", "scans"], ["DELETE", "scans/bad"], ["GET", "library"],
     ["POST", "analytics"], ["POST", "library"], ["PATCH", "library/bad"], ["DELETE", "library/bad"]]) {
@@ -496,7 +498,7 @@ async function checkShopFilters(page: Page) {
     lastScan: i < 2 ? new Date().toISOString() : null, discoveries: i < 2 ? 1 : 0, wanted: 0,
   }));
   await page.route("**/api/shops", route => route.fulfill({ json: shops }));
-  await page.goto("/discover");
+  await page.goto(directoryPath);
   const city = page.getByRole("combobox", { name: "Filter by city" });
   const search = page.getByRole("searchbox", { name: "Search shops" });
   const mobile = page.viewportSize()!.width < 768;
@@ -569,7 +571,7 @@ async function checkShopFilters(page: Page) {
   await expect(page.getByRole("button", { name: /North Records/ })).toBeVisible();
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(active).toBeVisible();
-  await page.goto("/discover");
+  await page.goto(directoryPath);
   await expect(city).toHaveText("Thessaloniki");
   await city.click();
   await page.getByRole("option", { name: "All cities" }).click();
@@ -723,6 +725,7 @@ test("Discover opens a branch, restores Want from an album and starts a shop ses
     expect((await page.request.get(path + "?userId=other")).status()).toBe(400);
     const discover = page.getByRole("link", { name: "Discover", exact: true });
     await discover.click();
+    if (process.env.PUBLIC_DISCOVER_ENABLED === "true") await page.getByRole("link", { name: /Browse record shops/ }).click();
     await expect(page.getByRole("heading", { name: "Record shops" })).toBeVisible();
     const banner = page.getByRole("banner");
     const logo = banner.getByRole("link", { name: "deeg", exact: true });
@@ -743,7 +746,7 @@ test("Discover opens a branch, restores Want from an album and starts a shop ses
     await expect(profile).toBeVisible({ visible: desktop });
     await expect(discover).toBeInViewport();
     const shopBack = page.getByRole("link", { name: "Back to Record shops" });
-    await expect(shopBack).toHaveAttribute("href", "/discover");
+    await expect(shopBack).toHaveAttribute("href", directoryPath);
     if (!desktop) {
       const title = (await shopBack.getByText("Record shops").boundingBox())!;
       expect(title.x + title.width / 2).toBeCloseTo(page.viewportSize()!.width / 2, 0);
@@ -791,6 +794,7 @@ test("Discover opens a branch, restores Want from an album and starts a shop ses
     await expect(active).toBeVisible();
     await page.getByRole("button", { name: "Clear", exact: true }).click();
     await discover.click();
+    if (process.env.PUBLIC_DISCOVER_ENABLED === "true") await page.getByRole("link", { name: /Browse record shops/ }).click();
     await expect(page.getByRole("heading", { name: "Record shops" })).toBeVisible();
     await row.getByRole("button", { name: "Start digging" }).click();
     await expect(active).toBeVisible();

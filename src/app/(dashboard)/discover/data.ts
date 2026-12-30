@@ -16,11 +16,12 @@ export const discover = cache(async (slug?: string) => {
     return { signedIn: true, enabled: false, branches: [] };
   }
   const signedIn = !!(await optionalUser());
-  const result = await publicReads().readAdmitted(slug ? { page: "shop", slug } : { page: "directory" });
+  const result = await publicReads().readAdmitted({ page: "directory" });
   if (result.status === 503) return { signedIn, enabled: true, branches: null };
   const data = result.status === 200 ? result.data : null;
-  const branches = Array.isArray(data) ? data : data && "slug" in data ? [data] : [];
-  return { signedIn, enabled: true, branches };
+  const branches = Array.isArray(data) ? data : [];
+  return { signedIn, enabled: true, directory: branches,
+    branches: slug ? branches.filter(branch => branch.slug === slug) : branches };
 });
 
 export function canonical(path: string) {

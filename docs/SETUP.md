@@ -87,7 +87,7 @@ Delivery is best effort. Events share a pseudonymous account ID and omit album, 
 
 ## Public record shops
 
-Guest browsing is off by default. To preview locally, set `PUBLIC_DISCOVER_ENABLED=true` and restart. The directory uses `/discover` and branch profiles use `/discover/shops/[slug]`. No migration or manual ID list is needed. Canonical and shared links use `BETTER_AUTH_URL`.
+Guest browsing is off by default. To preview locally, set `PUBLIC_DISCOVER_ENABLED=true` and restart. Discover uses `/discover`, the shop directory uses `/discover/shops` and branch profiles use `/discover/shops/[slug]`. No migration or manual ID list is needed. Canonical and shared links use `BETTER_AUTH_URL`.
 
 Before production rollout, confirm the ingress overwrites a single client IP header on every access path and blocks direct origin access. Set `DISCOVER_CLIENT_IP_HEADER` to that header name only after verification. Never trust a client-supplied forwarding chain. A missing or invalid value for a configured header returns 503. With no header configured all visitors share one budget, suitable for local testing only.
 
@@ -100,3 +100,11 @@ After checking the public directory and an active branch as a guest, verify sign
 Set `PUBLIC_ALBUMS_ENABLED=true` at runtime alongside `PUBLIC_DISCOVER_ENABLED=true` and restart the web process. Both default to false. The catalogue at `/discover/albums` shares the [Discover rate limit](#public-record-shops). No migration, backfill, ID list or new provider credential is required. Set just `PUBLIC_ALBUMS_ENABLED=false` and restart to remove public album links and return 404 on both album routes while keeping shops public.
 
 Every verified shared release group with matching MusicBrainz provenance is eligible. The index searches artist and title locally, returning up to 24 results per page. URLs include the full release-group UUID. Canonical and preview links use `BETTER_AUTH_URL`. `MUSICBRAINZ_CREDITS_DISPLAY` controls saved credits, including older results labelled as previously saved. Public visits never refresh metadata or probe artwork. With `COVER_ART_ENABLED=true`, visitors’ browsers load previously confirmed covers directly from external hosts. Review [artwork rights and privacy](METADATA.md#optional-album-artwork) before enabling this for public traffic. See the [MusicBrainz data licence](https://musicbrainz.org/doc/About/Data_License) for core catalogue data. That licence excludes cover art.
+
+## Public city guides
+
+With `PUBLIC_DISCOVER_ENABLED=true`, every city with at least three active public branches gets a guide automatically. No additional setting, migration, skill, AI request or scheduled job is required.
+
+Discover groups the public directory by city and country, ignoring case and accents and recognizing the Greek aliases used by shop registration. Use consistent country names and city spellings in the registry. Other aliases such as “PT” and “Portugal” form separate groups. Locations with the same city name and country share a guide because the registry has no state or region field.
+
+The directory, branch pages and `/sitemap.xml` link to eligible guides such as `/discover/cities/thessaloniki-gr`. If a closure leaves fewer than three shops, the guide returns 404 and its links disappear as the directory cache expires (up to 30 seconds). Remaining shops stay searchable. The sitemap shares the Discover rate limit.

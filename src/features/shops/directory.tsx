@@ -71,7 +71,8 @@ function Summary({
   );
 }
 
-export function ShopDirectory({ slug, shareUrl, fallback }: {
+export function ShopDirectory({ listPath = "/discover", slug, shareUrl, fallback }: {
+  listPath?: string;
   slug?: string;
   shareUrl?: string;
   fallback?: React.ReactNode;
@@ -95,7 +96,7 @@ export function ShopDirectory({ slug, shareUrl, fallback }: {
     <div className="space-y-6">
       {slug && (
         <Link
-          href="/discover"
+          href={listPath} prefetch={false}
           aria-label="Back to Record shops"
           className="grid grid-cols-[1fr_auto_1fr] items-center max-md:-mx-2.5 max-md:-mt-4 max-md:mb-3 md:inline-flex md:gap-2 md:py-2 md:font-semibold md:hover:underline"
         >

@@ -8,6 +8,12 @@ When [public browsing](../SETUP.md#public-record-shops) is enabled, open **Disco
 
 Choose **Start digging** on a public profile to sign in. Return to the branch and choose **Start digging** again to begin. Browsing, sharing and signing in leave the active selection unchanged. If the branch closed, use **Record shops** to choose another one. Recent visits, Want counts and discoveries remain private. Private album pages still require sign-in. [Public albums](album_details.md#public-albums) have a separate release switch.
 
+## Plan a trip
+
+Choose **Browse record shops** in Discover to search all cities. Every city with at least three active public shops gets a [guide](../SETUP.md#public-city-guides). Open it from Discover, the directory or a shop in that city. Jump to a neighbourhood, open directions or follow the shop name for its profile. **Share guide** shares the public city URL.
+
+A profile lists other shops in the same city and country. The first three include a different neighbourhood whenever possible. Expand **More shops** to see the rest. Shops follow directory order within each group. Choose **Walking route** to open Google Maps with both shop addresses. Deeg does not estimate distance or request your location.
+
 ## Start a visit
 
 On Home, tap **Choose shop** and select a branch. **Digging at** shows the selection. Tap to switch or use **Clear**. In Discover, tapping a name opens the profile at `/discover/shops/[slug]`. Only **Start digging** selects it and returns to Home. An empty directory still allows ordinary scanning.

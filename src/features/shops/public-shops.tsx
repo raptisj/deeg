@@ -48,14 +48,14 @@ export function ShopContacts({ branch }: { branch: PublicBranch }) {
   );
 }
 
-export function PublicShops({ branches, url, signedIn }: {
-  branches: PublicBranch[]; url?: string; signedIn: boolean;
+export function PublicShops({ listPath = "/discover", branches, url, signedIn }: {
+  listPath?: string; branches: PublicBranch[]; url?: string; signedIn: boolean;
 }) {
   const [query, setQuery] = useState("");
   if (url) {
     const branch = branches[0];
     return <article className="space-y-5">
-      <Link href="/discover" className="inline-flex items-center gap-2 font-semibold hover:underline">
+      <Link href={listPath} prefetch={false} className="inline-flex items-center gap-2 font-semibold hover:underline">
         <ArrowLeft size={18} aria-hidden /> Record shops
       </Link>
       <div className="flex flex-wrap items-center justify-between gap-5 rounded-2xl bg-accent p-6 md:p-9">

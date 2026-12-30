@@ -6,7 +6,7 @@ Use [product briefs](../product/README.md) for implemented behavior. These plans
 
 | Plan | Remaining work |
 | --- | --- |
-| [Public Discover](PUBLIC_DISCOVER.md) | Verify trusted ingress before enabling guest shops. Pilot public albums separately. Review city guides and community contributions later. |
+| [Public Discover](PUBLIC_DISCOVER.md) | Verify trusted ingress before enabling guest shops. Pilot public albums separately. City guides appear automatically for eligible cities. Review community contributions later. |
 | [Record shops v0](PARTNERSHIPS_V0.md) | Verify branch registration and run the return-visit field trial. |
 | [Automatic digs](digs.md) | Check remaining browser scenarios and observe whether listeners understand visit boundaries. |
 | [Saved covers](saved_covers.md) | Test on real phones. Decide whether to support opening the scanner offline in Phase B. |

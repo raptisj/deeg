@@ -1,3 +1,4 @@
+import { normalize, countryKey, greekCity } from "../src/lib/shop-location.ts";
 import { readFile } from "node:fs/promises";
 import { isDeepStrictEqual } from "node:util";
 import { contacts, links } from "../src/lib/shop-links.mjs";
@@ -23,28 +24,14 @@ const greek: Record<string, string> = {
   ρ: "r", σ: "s", ς: "s", τ: "t", υ: "y", φ: "f", χ: "ch", ψ: "ps", ω: "o",
 };
 
-function normalize(value: string) {
-  return value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-}
-
 function slugPart(value: string) {
   return normalize(value).replace(/ου/g, "ou").replace(/αι/g, "ai")
     .replace(/[α-ω]/g, letter => greek[letter])
     .replace(/['’.]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
 
-function countryKey(value: string) {
-  const key = normalize(value);
-  return ["greece", "gr", "ελλαδα", "hellas"].includes(key) ? "gr" : key;
-}
-
-function cityKey({ city, country }: Branch) {
-  const key = normalize(city);
-  if (countryKey(country) === "gr") {
-    if (["thessaloniki", "θεσσαλονικη", "skg"].includes(key)) return "skg";
-    if (["athens", "αθηνα", "athina", "ath"].includes(key)) return "ath";
-  }
-  return slugPart(city);
+function cityKey(branch: Branch) {
+  return greekCity(branch) ?? slugPart(branch.city);
 }
 
 export function planRegistration(data: Branch, rows: Registered[]) {

@@ -1,5 +1,5 @@
 import { canonical, discover } from "./data";
-import { DirectoryPage } from "./view";
+import { DirectoryPage, DiscoverHub } from "./view";
 
 export async function generateMetadata() {
   if (!(await discover()).enabled) return { title: "Discover" };
@@ -11,5 +11,5 @@ export async function generateMetadata() {
 }
 
 export default function Discover() {
-  return <DirectoryPage />;
+  return process.env.PUBLIC_DISCOVER_ENABLED === "true" ? <DiscoverHub /> : <DirectoryPage />;
 }

@@ -21,10 +21,11 @@ test("guest directory, canonical profile and sign-in return keep digs private", 
       if (new URL(req.url()).pathname.startsWith("/api/shops")) privateRequests.push(req.url());
     });
     // A previous test may have warmed the directory before this insert.
-    await expect.poll(async () => (await (await page.request.get("/discover")).text()).includes("Sound Room"),
+    await expect.poll(async () => (await (await page.request.get("/discover/shops")).text()).includes("Sound Room"),
       { timeout: 40000, intervals: [3000] }).toBe(true);
     await page.goto("/");
     await page.getByRole("link", { name: "Discover", exact: true }).click();
+    await page.getByRole("link", { name: /Browse record shops/ }).click();
     await page.getByRole("searchbox").fill("Athens");
     await page.getByRole("link", { name: /Sound Room/ }).click();
     await expect(page).toHaveURL(path);
