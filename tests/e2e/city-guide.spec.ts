@@ -41,6 +41,12 @@ test("city guide links public shops by neighbourhood and retires after closure",
     await expect(page.getByRole("link", { name: "Directions" })).toHaveCount(3);
     await expect(page.getByText(/Other Country|Closed Wax/)).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    const jump = page.getByRole("combobox", { name: "Jump to a neighbourhood" });
+    await jump.click();
+    await page.getByRole("option", { name: "Port" }).click();
+    await expect(page).toHaveURL(path + "#area-1");
+    await expect(page.getByRole("heading", { name: "Port", exact: true })).toBeInViewport();
+    await expect(page.getByRole("heading", { name: "Old Town" })).toBeVisible();
     await page.getByRole("link", { name: "North Wax" }).click();
     await expect(page.getByRole("heading", { name: "Other shops in Thessaloniki" })).toBeVisible();
     await expect(page.getByRole("link", { name: /^Harbour/ })).toBeVisible();
@@ -48,7 +54,7 @@ test("city guide links public shops by neighbourhood and retires after closure",
     await expect(page.getByRole("link", { name: "Walking route to Tower" })).toHaveAttribute("href",
       "https://www.google.com/maps/dir/?api=1&origin=1+Quay%2C+Thessaloniki%2C+Greece&destination=1+Tower%2C+Thessaloniki%2C+Greece&travelmode=walking");
     await page.getByRole("link", { name: /Explore the Thessaloniki guide/ }).click();
-    await page.getByRole("link", { name: "All record shops" }).click();
+    await page.getByRole("link", { name: "All shops", exact: true }).click();
     await expect(page).toHaveURL("/discover/shops");
     await expect(page.getByRole("link", { name: /Explore the Thessaloniki guide/ })).toBeVisible();
     await expect(page.getByRole("link", { name: /Other Country/ })).toBeVisible();
@@ -66,6 +72,7 @@ test("city guide links public shops by neighbourhood and retires after closure",
       await page.getByRole("link", { name: /Porto record shops/ }).click();
       await expect(page.getByRole("heading", { name: "Record shops in Porto" })).toBeVisible();
       await expect(page.getByText("City guide · Portugal")).toBeVisible();
+      await expect(jump).toHaveCount(0);
     }
   } finally {
     await pool.end();
