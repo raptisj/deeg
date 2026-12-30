@@ -24,6 +24,7 @@ Use [product briefs](../product/README.md) for implemented behavior. These plans
 | [Hosted scan allowance](hosted_scan_allowance.md) | Decide which failures restore quota and set retake and abuse limits. |
 | [Album cover caching](image_caching.md) | Resolve artwork rights, Worker approval and Cloudflare setup. |
 | [Album sound carousel](album_previews.md) | Confirm Apple’s promotional use and URL retention terms before a post-MVP pilot with shared PostgreSQL caching. |
+| [Record shop map](record_shop_map.md) | Pilot free coordinate matching in Athens and Thessaloniki before reviewing the full registry and adding the Map view. |
 | [Record shop partnerships](PARTNERSHIPS.md) | Evaluate the private trial before considering a retailer pilot or commercial features. |
 | [deeg for Shops](deeg_for_shops.md) | Pilot CSV and Excel imports with private discovery in phases 1–4. Evaluate Discogs, Google Sheets, OneDrive, direct stock management and labels after the MVP. |
 | [Discogs inventory](discogs_inventory.md) | Phase 5 after the Shops MVP. Test seller exports, verify API permissions and evaluate one-click refresh with removal handling. |
