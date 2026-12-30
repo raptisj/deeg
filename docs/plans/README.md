@@ -25,6 +25,7 @@ Use [product briefs](../product/README.md) for implemented behavior. These plans
 | [Album cover caching](image_caching.md) | Resolve artwork rights, Worker approval and Cloudflare setup. |
 | [Album sound carousel](album_previews.md) | Confirm Apple’s promotional use and URL retention terms before a post-MVP pilot with shared PostgreSQL caching. |
 | [Record shop partnerships](PARTNERSHIPS.md) | Evaluate the private trial before considering a retailer pilot or commercial features. |
-| [deeg for Shops](deeg_for_shops.md) | Test private discovery with imported stock, then decide whether to add phone-based inventory, checkout and optional labels. |
+| [deeg for Shops](deeg_for_shops.md) | Pilot CSV and Excel imports with private discovery in phases 1–4. Evaluate Discogs, Google Sheets, OneDrive, direct stock management and labels after the MVP. |
+| [Discogs inventory](discogs_inventory.md) | Phase 5 after the Shops MVP. Test seller exports, verify API permissions and evaluate one-click refresh with removal handling. |
 
 When a feature lands, move its behavior into a brief, link the relevant tests and leave only unresolved decisions, checks and future scope in its plan.
