@@ -4,7 +4,15 @@
 
 Choose **Open album** after verifying a search, **View album** after a [scan](scanning.md), or a record in History, Library, a dig, a shop or Related discoveries. Repeat encounters with the same MusicBrainz release group open the same album page. Use the back arrow to resume browsing.
 
-## What each section tells you
+## Public albums
+
+When [public albums](../SETUP.md#public-albums) are enabled, open **Discover → Browse albums** to search the verified catalogue by artist or title. **View public album** on a verified private album leads to the same page. **Share album** uses the canonical address for the MusicBrainz release group, even after a title correction.
+
+The public page shows the title, artist, available release year, MusicBrainz source, listening searches and saved reference credits when enabled. Older credits are labelled as previously saved. Missing or disputed editions stay hidden. The catalogue and detail page reuse confirmed covers when artwork is enabled. Opening either page never triggers an availability check, generates insights, refreshes credits, creates a scan or adds anything to Library. Private edits, shop visits and personal connections stay private.
+
+Guests can sign in and return to the same album. **Open in deeg** is available to listeners with a completed scan or Library entry for that record. Others can choose **Search in deeg** to reach Home and use the normal verification flow.
+
+## What each private section tells you
 
 | Section | Source and actions |
 | --- | --- |
@@ -19,13 +27,13 @@ Choose **Open album** after verifying a search, **View album** after a [scan](sc
 
 ## When does opening an album cost anything?
 
-A visible album page can automatically request a missing interpretation from the default provider for any saved album in History or Library. This may incur charges. The provider receives the artist, title and date with a release-group ID only when verified. The description is an interpretation without audio analysis. Prefetching a page, reading a compatible saved interpretation and calculating related matches each avoid new generation.
+A visible private album page can automatically request a missing interpretation from the default provider for any saved album in History or Library. This may incur charges. The provider receives the artist, title and date with a release-group ID only when verified. The description is an interpretation without audio analysis. Prefetching a page, reading a compatible saved interpretation and calculating related matches each avoid new generation.
 
 If generation fails, the saved album and listening searches remain usable. Check [AI settings](ai_settings.md) and choose **Retry insights** to authorize another attempt. Reopening the same failed attempt does not automatically retry it. Switching the default provider can select a different saved interpretation or require a new one.
 
 ## Cover images
 
-When artwork is enabled, deeg checks the Cover Art Archive after confirmation and on album visits. The browser requests the external image directly, which reveals the requested image and IP address to the host. A different edition may be pictured. A record icon covers disabled, missing, loading or failed artwork. Lists can show that icon until a later refresh. Artwork availability never determines whether an album is verified.
+When artwork is enabled, deeg checks the Cover Art Archive after confirmation and on private album visits. The browser requests the external image directly, which reveals the requested image and IP address to the host. A different edition may be pictured. A record icon covers disabled, missing, loading or failed artwork. Lists can show that icon until a later refresh. Artwork availability never determines whether an album is verified.
 
 ## Who can open an album?
 

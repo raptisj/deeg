@@ -11,6 +11,7 @@ type Entry = { value: Promise<Data>; expires: number };
 const request = z.discriminatedUnion("page", [
   z.object({ page: z.literal("directory") }),
   z.object({ page: z.literal("shop"), slug: shopSlug }),
+  z.object({ page: z.literal("catalogue"), query: z.string().trim().max(100).regex(/^[^\p{Cc}]*$/u), after: mbid.optional() }),
   z.object({ page: z.literal("album"), group: mbid }),
 ]);
 
@@ -91,6 +92,7 @@ export function publicDiscover(repo: Repository, maxConcurrent = 4) {
         const value = Promise.resolve().then(async (): Promise<Data> => {
           if (page.page === "directory") return repo.directory();
           if (page.page === "shop") return repo.shop(page.slug);
+          if (page.page === "catalogue") return repo.catalogue(page.query, page.after);
           return repo.album(page.group);
         }).finally(() => { active--; });
         entry = { value, expires: Infinity };

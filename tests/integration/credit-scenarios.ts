@@ -3,12 +3,12 @@ import { randomUUID as id } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { expect, test, vi } from "vitest";
-import { aiUsage, albumCredits, albumInsights, userSettings, albums, albumWorks, libraryItems, snapshots } from "../../src/db/schema/app";
+import { aiUsage, albumCredits, albumInsights, userSettings, albums, albumWorks, libraryItems, scans, snapshots } from "../../src/db/schema/app";
 import { user } from "../../src/db/schema/auth";
 import { readAIConfig } from "../../src/server/ai/config";
 import { roles } from "../../src/server/metadata/credits";
 import { creditRepository } from "../../src/server/repositories/credits";
-import { metadataRepository } from "../../src/server/repositories/metadata";
+import { metadataRepository, privateAlbumId } from "../../src/server/repositories/metadata";
 import { albumService } from "../../src/server/services/albums";
 import { refreshCredits } from "../../src/server/services/credits";
 
@@ -31,6 +31,62 @@ export function creditScenarios(db: NodePgDatabase) {
     return { group, album, artists, repo, expire };
   }
 
+  test("catalogue pagination excludes unverified rows and private destinations require account access", async () => {
+    const artist = "CAT " + id();
+    const groups = Array.from({ length: 25 }, () => id()).sort();
+    const rows = await db.insert(albums).values(groups.map(group => ({
+      title: "Twin", artistCredit: artist, musicbrainzReleaseGroupId: group, metadata: {}, fetchedAt: new Date(),
+      provenance: { source: "musicbrainz", entity: "release-group", url: "https://musicbrainz.org/release-group/" + group },
+    }))).returning();
+    const owners = [{ id: id() }, { id: id() }, { id: id() }];
+    await db.insert(user).values(owners.map(owner => ({ ...owner, name: "Test", email: owner.id + "@example.org" })));
+    const common = { title: "Hidden", artistCredit: artist, metadata: {}, fetchedAt: new Date(), provenance: {} };
+    await db.insert(albums).values([
+      { ...common, provisionalOwner: owners[0].id, verifyAfter: new Date() },
+      { ...common, musicbrainzReleaseGroupId: id() },
+    ]);
+    const repo = publicDiscoverRepository(db);
+    const first = await repo.catalogue(artist.toLowerCase());
+    expect(first.next).toBe(groups[23]);
+    const second = await repo.catalogue(artist, first.next!);
+    expect(second.next).toBeNull();
+    expect([...first.items, ...second.items].map(item => item.musicbrainzId)).toEqual(groups);
+    await db.insert(libraryItems).values({ userId: owners[0].id, albumId: rows[0].id });
+    await db.insert(scans).values({ userId: owners[1].id, albumId: rows[0].id, status: "completed", scannedAt: new Date(), idempotencyKey: id() });
+    expect(await Promise.all(owners.map(owner => privateAlbumId(db, owner, groups[0]))))
+      .toEqual([rows[0].id, rows[0].id, undefined]);
+  });
+
+  test("public list and detail reuse a previously checked cover without probing or changing it", async () => {
+    const { album, group } = await create();
+    const title = "Public cover " + id();
+    const artworkUrl = "https://coverartarchive.org/release-group/" + group.musicbrainzId + "/front-500";
+    const match = eq(albums.id, album.id);
+    await db.update(albums).set({ title, artworkUrl, artworkStatus: "available",
+      artworkSource: "cover-art-archive", artworkCheckedAt: new Date(0) }).where(match);
+    const catalog = publicDiscoverRepository({ select: db.select.bind(db) });
+    const check = async (url: string | null) => {
+      expect((await catalog.album(group.musicbrainzId))?.artworkUrl).toBe(url);
+      expect((await catalog.catalogue(title)).items[0].artworkUrl).toBe(url);
+    };
+    const network = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("unexpected artwork probe"));
+    try {
+      vi.stubEnv("COVER_ART_ENABLED", "true");
+      await check(artworkUrl);
+      vi.stubEnv("COVER_ART_ENABLED", "false");
+      await check(null);
+      vi.stubEnv("COVER_ART_ENABLED", "true");
+      await db.update(albums).set({ artworkStatus: "missing", artworkUrl: null }).where(match);
+      await check(null);
+      await db.update(albums).set({ artworkStatus: "suppressed", artworkCheckedAt: null, artworkSource: null }).where(match);
+      await check(null);
+      expect(network).not.toHaveBeenCalled();
+    } finally {
+      network.mockRestore();
+      vi.unstubAllEnvs();
+    }
+  });
+
   test("public catalogue reads never refresh missing or stale credits or expose private fields", async () => {
     const { group, album, repo, expire } = await create();
     const catalog = publicDiscoverRepository({ select: db.select.bind(db) });
@@ -39,20 +95,28 @@ export function creditScenarios(db: NodePgDatabase) {
     vi.stubEnv("MUSICBRAINZ_CREDITS_DISPLAY", "true");
     vi.stubEnv("COVER_ART_ENABLED", "true");
     try {
-      const expected = { ...group, source: { source: "musicbrainz", entity: "release-group",
+      const expected = { ...group, artworkUrl: null, source: { source: "musicbrainz", entity: "release-group",
         url: "https://musicbrainz.org/release-group/" + group.musicbrainzId }, credits: null };
       const read = () => catalog.album(group.musicbrainzId);
       expect(await catalog.album(id())).toBeNull();
       expect(await read()).toEqual(expected);
       const record = details();
       await repo.finish((await repo.claim()).generation, record, 0);
-      expect(await read()).toEqual({ ...expected, credits: record });
+      expect(await read()).toEqual({ ...expected, credits: { details: record, stale: false } });
       vi.stubEnv("MUSICBRAINZ_CREDITS_DISPLAY", "false");
       expect(await read()).toEqual(expected);
       vi.stubEnv("MUSICBRAINZ_CREDITS_DISPLAY", "true");
       await expire();
-      expect(await read()).toEqual(expected);
+      const saved = { ...expected, credits: { details: record, stale: true } };
+      expect(await read()).toEqual(saved);
       expect((await repo.read()).refresh).toBe(true);
+      const pending = await repo.claim();
+      expect(await read()).toEqual(saved);
+      await repo.finish(pending.generation, "failed", 0);
+      expect(await read()).toEqual(saved);
+      await expire();
+      await repo.finish((await repo.claim()).generation, "ambiguous", 0);
+      expect(await read()).toEqual(expected);
       await db.update(albums).set({ provenance: {} }).where(eq(albums.id, album.id));
       expect(await read()).toBeNull();
       expect(network).not.toHaveBeenCalled();

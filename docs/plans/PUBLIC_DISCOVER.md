@@ -1,6 +1,6 @@
 # Public Discover · Shops, albums and city guides
 
-**Status** — Phase 2 adds [guest browsing](../product/record_shops.md#browse-before-signing-in) behind a disabled-by-default [release switch](../SETUP.md#public-record-shops). Public albums, city guides and community contributions remain proposals.
+**Status** — Phase 2 adds [guest browsing](../product/record_shops.md#browse-before-signing-in) behind a disabled-by-default [release switch](../SETUP.md#public-record-shops). Phase 3 adds [public albums](../product/album_details.md#public-albums) behind a [separate switch](../SETUP.md#public-albums). City guides and community contributions remain proposals.
 
 ## Product direction
 
@@ -47,13 +47,11 @@ Treat artist and genre summaries as a separate Phase 5 experiment. Use only qual
 | --- | --- | --- |
 | Directory | `/discover` | Public entry point with a shop list |
 | Physical branch | `/discover/shops/[slug]` | One shareable URL with a separate private section for the signed-in listener’s activity |
-| Public album | `/discover/albums/miles-davis-kind-of-blue-a7x3k9` | The same published facts for guests, members and crawlers |
+| Public album | `/discover/albums/miles-davis-kind-of-blue-[release-group-uuid]` | The same published facts for guests, members and crawlers |
 | Personal album | `/albums/[id]` | Existing authenticated view with access checks, library actions and personal insights |
 | City guide | `/discover/cities/london-uk` | Reviewed branches in one city |
 
 Use an immutable, unique public key to resolve an album and a readable slug for sharing. Redirect old slugs to the canonical address only for published records. Preserve branch identity across renames. Share actions copy only public URLs and appear only when a public destination exists.
-
-A shorter alternative is `/shops/…`, `/albums/…` and `/cities/…` with private pages under `/app/…`. Decide before indexing. That option needs a migration for existing album IDs and shop bookmarks. Keep one canonical URL per entity and omit a `/public` prefix either way.
 
 ## Implementation phases
 
@@ -66,19 +64,19 @@ The [read-only repository](../../src/server/repositories/public-discover.ts) use
 | Record | Eligible data | Omitted |
 | --- | --- | --- |
 | Active branch outside the private test branch | Slug, name, neighbourhood, address, city, country and verified contacts | Internal ID, unverified contacts and all listener activity |
-| Shared album with matching MusicBrainz release-group provenance | Release-group ID, title, artist, first release date and MusicBrainz source | Provisional albums, internal ID, photos, artwork URLs, raw provider payloads and private data |
-| Stored reference edition | Valid, fresh credits and track details when display is enabled | Missing, disputed or stale snapshots, refresh controls and connection scores |
+| Shared album with matching MusicBrainz release-group provenance | Release-group ID, title, artist, first release date, MusicBrainz source and confirmed cover when enabled | Provisional albums, internal ID, scan photos, unverified artwork URLs, raw provider payloads and private data |
+| Stored reference edition | Valid credits and tracks when display is enabled, with older results labelled | Missing, disputed or invalid snapshots, refresh controls and connection scores |
 
-A scan verification deadline does not remove a previously verified album from the catalogue. New scans still follow the existing verification rules. Public eligibility never creates History or Library entries. The release group ID can serve as the stable key for Phase 3.
+A scan verification deadline does not remove a previously verified album from the catalogue. New scans still follow the existing verification rules. Public eligibility never creates History or Library entries. The release group ID is the stable key for Phase 3.
 
 #### Requirements
 
 - Define an explicit list of publishable fields for branches and albums. Exclude test branches, personal records, provisional matches, private corrections and account-specific AI output. Keep publication eligibility separate from the presence of a database row.
 - Reuse presentation components. Give public pages dedicated server reads that can only load approved stored data. Keep refresh, generation and editing in authorized private workflows. Apply this boundary to every new provider.
 - Keep provider rollout switches independent of access. Even with fetching enabled globally, a public visit must never trigger enrichment, retries, queued work or billable usage. Never accept a client flag as permission to refresh.
-- Review display rights, attribution, retention and expiry for each field. Omit missing or expired data when display is disallowed. The current artwork path can probe the Cover Art Archive and the browser can load a remote image. Use a placeholder until [artwork delivery](image_caching.md) is approved for public traffic.
+- Review display rights, attribution, retention and expiry for each field. Omit missing or expired data when display is disallowed. When artwork is enabled, browsers may load a previously confirmed Cover Art Archive URL for that release group. Use a record icon for missing or failed images. Public servers never probe the archive.
 
-**Exit check.** With provider calls instrumented, test fresh, stale and missing data with fetching enabled. Public reads make zero provider calls or writes. Existing [album details](../product/album_details.md) and signed-in shop behaviour still work. No routes have opened.
+**Exit check.** With provider calls instrumented, test fresh, stale and missing data with fetching enabled. Public server reads make zero provider calls or writes. Existing [album details](../product/album_details.md) and signed-in shop behaviour still work. No routes have opened.
 
 #### Traffic protection before opening public routes
 
@@ -109,7 +107,7 @@ All eligible verified albums can be public. Link them from Discover independentl
 
 Offer **Open in deeg** for an authorized listener. Everyone else can enter the normal sign-in or search flow. Visiting the page never adds a library item or grants private album access.
 
-**Exit check.** Two accounts with the same album share one public URL. Albums with identical names and different release groups remain distinct. Test guest and member page loads, metadata, previews and browser requests with cold caches. Verify zero provider calls, no private fields and no published page for unapproved records.
+**Exit check.** Two accounts with the same album share one public URL. Albums with identical names and different release groups remain distinct. Test guest and member page loads, metadata, previews and browser requests with cold caches. Allow only expected browser cover requests. Verify zero server provider calls, no private fields and no published page for unapproved records.
 
 ### Phase 4 · Publish useful city guides
 

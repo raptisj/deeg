@@ -18,7 +18,8 @@ import { changeView, useAlbumOrigin } from "../discovery/list-navigation";
 import { useShopFilters } from "./filters";
 import { useActiveShop } from "./active-shop";
 import { EditScanShop } from "./picker";
-import { ShopContacts, ShareShop } from "./public-shops";
+import { ShareLink } from "@/components/share-link";
+import { ShopContacts } from "./public-shops";
 import { ShopSummary } from "./shop-summary";
 
 function date(value: string) {
@@ -187,7 +188,7 @@ function ShopDetail({ branch, shareUrl }: { branch: Branch; shareUrl?: string })
         <Start branch={branch} />
       </div>
       <ShopContacts branch={branch} />
-      {shareUrl && <ShareShop url={shareUrl} />}
+      {shareUrl && <ShareLink label="Share shop" url={shareUrl} />}
       <div>
         <h2 id="discoveries" className="text-xl font-bold">
           Your discoveries here

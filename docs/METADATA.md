@@ -45,7 +45,7 @@ Only positive counts with active MusicBrainz genre MBIDs qualify. Take up to fiv
 
 The [Cover Art Archive](https://coverartarchive.org/) may show a different edition. The browser requests artwork directly, exposing the visitor’s IP address and requested cover to external hosts.
 
-When enabled, deeg checks artwork after a scan completes and on album detail visits. Checks reuse confirmed results for 24 hours. Recent scans, History and Library use the last saved URL without checking availability. A list opened before a check finishes can show the record icon until the next refresh. Temporary failures preserve the last confirmed state. To hide an album’s cover permanently, set its status to `suppressed` and clear the source, URL and check time together. Refreshes respect suppression.
+When enabled, deeg checks artwork after a scan completes and on private album detail visits. Public album pages only reuse an available, saved Cover Art Archive URL matching the release group, even after the check expires. Checks reuse confirmed results for 24 hours. Recent scans, History and Library use the last saved URL without checking availability. A list opened before a check finishes can show the record icon until the next refresh. Temporary failures preserve the last confirmed state. To hide an album’s cover permanently, set its status to `suppressed` and clear the source, URL and check time together. Refreshes respect suppression.
 
 ## Optional MusicBrainz credits
 

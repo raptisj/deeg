@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowUpRight, MapPin, Share2 } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ShareLink } from "@/components/share-link";
 import { Input } from "@/components/ui/input";
 import type { PublicBranch } from "@/lib/shops";
 
@@ -47,27 +48,6 @@ export function ShopContacts({ branch }: { branch: PublicBranch }) {
   );
 }
 
-export function ShareShop({ url }: { url: string }) {
-  const [message, setMessage] = useState("");
-  async function share() {
-    try {
-      if (navigator.share) await navigator.share({ url });
-      else {
-        await navigator.clipboard.writeText(url);
-        setMessage("Link copied");
-      }
-    } catch (error) {
-      if (!(error instanceof Error && error.name === "AbortError")) setMessage(url);
-    }
-  }
-  return <div className="flex flex-wrap items-center gap-3">
-    <Button variant="action" size="auto" onClick={share}>
-      <Share2 size={16} aria-hidden /> Share shop
-    </Button>
-    <span role="status" className="text-sm wrap-anywhere select-all">{message}</span>
-  </div>;
-}
-
 export function PublicShops({ branches, url, signedIn }: {
   branches: PublicBranch[]; url?: string; signedIn: boolean;
 }) {
@@ -88,7 +68,7 @@ export function PublicShops({ branches, url, signedIn }: {
         </Button>}
       </div>
       <ShopContacts branch={branch} />
-      <ShareShop url={url} />
+      <ShareLink label="Share shop" url={url} />
     </article>;
   }
   if (!branches.length) return <p className="mt-4">No record shops listed yet.</p>;

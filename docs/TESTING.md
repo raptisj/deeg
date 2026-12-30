@@ -122,3 +122,9 @@ Lint, typecheck, Turbopack build, Drizzle check, vocabulary validation and offli
 Run the browser suite against the local production build with `PUBLIC_DISCOVER_ENABLED=true pnpm test:e2e` and leave `DISCOVER_CLIENT_IP_HEADER` unset. The guest tests seed disposable branches, inspect the initial HTML and canonical URL, verify private branches and unverified contacts stay hidden, and check sign-in returns, private API failure and throttling. Repeat with the flag off to check the original dashboard redirect. Do not send test traffic to production.
 
 In a local production build with a simulated trusted header, a one-minute check sent 600 requests to Discover with varying query strings from one test address. The server returned 69 successful responses and 531 HTTP 429 responses. A second address could still browse. The first recovered after a pause and an invalid configured IP value returned HTTP 503. Real ingress header handling and production capacity still need verification.
+
+## Public album catalogue
+
+Use the disposable browser suite with `PUBLIC_DISCOVER_ENABLED=true PUBLIC_ALBUMS_ENABLED=true TEST_COVER_ART=true pnpm test:e2e`. The album scenario follows a search result, checks canonical and preview metadata, follows a renamed URL, checks a saved thumbnail and cover, simulates a failed image, opens older credits with a freshness notice and verifies the sign-in return. It checks for unexpected browser traffic, new scans, insights and Library changes. Repeat with `TEST_COVER_ART=false` to check that no cover is requested. With only the shop flag enabled, the public catalogue and detail routes must return 404.
+
+The integration suite covers release-group pagination, provenance, read-only credit snapshots and access via completed scans or Library entries. Unit tests cover stable URLs, malformed input and cache separation between searches.

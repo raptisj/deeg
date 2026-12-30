@@ -5,6 +5,7 @@ const ip = "192.0.2.1";
 const directory = { page: "directory" };
 function fixture() {
   const repo = {
+    catalogue: vi.fn(async () => ({ items: [], next: null })),
     directory: vi.fn(async () => []),
     shop: vi.fn(async () => null),
     album: vi.fn(async () => null),
@@ -63,4 +64,30 @@ test("sign-in returns only to a validated local shop slug", async () => {
   for (const value of ["https://example.com", "//example.com", "../home", "shop?status=want", null]) {
     expect(shopReturn(value)).toBe("/home");
   }
+});
+
+test("album names can change without losing the stable group or colliding with other groups", async () => {
+  const { albumGroup, albumSlug } = await import("../src/lib/public-album");
+  const musicbrainzId = crypto.randomUUID();
+  const album = { artist: "Björk", title: "Debut", musicbrainzId };
+  expect(albumSlug(album)).toBe("bjork-debut-" + musicbrainzId);
+  expect(albumSlug({ ...album, musicbrainzId: crypto.randomUUID() })).not.toBe(albumSlug(album));
+  for (const title of ["Changed title", "東京", "a".repeat(500), "☀"]) {
+    expect(albumGroup(albumSlug({ ...album, title }))).toBe(musicbrainzId);
+  }
+  expect(albumGroup(musicbrainzId)).toBe(musicbrainzId);
+  expect(albumGroup("../" + musicbrainzId)).toBeUndefined();
+  expect(albumGroup("invalid")).toBeUndefined();
+});
+
+test("catalogue cache isolates searches and cursors and rejects malformed inputs", async () => {
+  const { service, repo } = fixture();
+  const request = { page: "catalogue", query: "Debut" };
+  await service.read(ip, request);
+  await service.read(ip, { ...request, query: " Debut " });
+  await service.read(ip, { ...request, after: crypto.randomUUID() });
+  await service.read(ip, { ...request, query: "Other" });
+  expect((await service.read(ip, { ...request, after: "bad" })).status).toBe(404);
+  expect(repo.catalogue).toHaveBeenCalledTimes(3);
+  expect(repo.album).not.toHaveBeenCalled();
 });

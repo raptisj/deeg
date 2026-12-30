@@ -1,3 +1,5 @@
+import { publicAlbumsEnabled } from "@/server/public-albums";
+import { albumPath } from "@/lib/public-album";
 import { analyticsEnabled } from "@/server/analytics";
 import { AlbumShopSummary, DiscoveredAt } from "@/features/shops/directory";
 import { AlbumCredits } from "@/features/discovery/album-credits";
@@ -120,6 +122,12 @@ export default async function AlbumDetails({
               </>
             )}
           </p>
+          {publicAlbumsEnabled() && album.musicbrainzId && album.provenance && (
+            <Link href={albumPath({ artist: album.artist, title: album.title, musicbrainzId: album.musicbrainzId })}
+              prefetch={false} className="mb-4 inline-flex items-center gap-1 text-sm font-semibold hover:underline">
+              View public album <ArrowUpRight size={16} aria-hidden />
+            </Link>
+          )}
           <AlbumShopSummary albumId={album.id} />
           {album.provenance ? insights : (
             <ProvisionalAlbum key={album.id} id={album.id} hasInsights={!!album.insights}

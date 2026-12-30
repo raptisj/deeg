@@ -6,7 +6,7 @@
 
 When [public browsing](../SETUP.md#public-record-shops) is enabled, open **Discover** from the landing page. Search by shop name, street, neighbourhood, city or country. Open a branch to get directions and verified contact links. **Share shop** shares the branch URL without filters or personal activity.
 
-Choose **Start digging** on a public profile to sign in. Return to the branch and choose **Start digging** again to begin. Browsing, sharing and signing in leave the active selection unchanged. If the branch closed, use **Record shops** to choose another one. Recent visits, Want counts and discoveries remain private. Album pages still require sign-in.
+Choose **Start digging** on a public profile to sign in. Return to the branch and choose **Start digging** again to begin. Browsing, sharing and signing in leave the active selection unchanged. If the branch closed, use **Record shops** to choose another one. Recent visits, Want counts and discoveries remain private. Private album pages still require sign-in. [Public albums](album_details.md#public-albums) have a separate release switch.
 
 ## Start a visit
 

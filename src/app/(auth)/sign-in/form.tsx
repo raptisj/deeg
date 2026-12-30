@@ -1,5 +1,6 @@
 "use client";
 
+import { mbid } from "@/lib/metadata";
 import { shopReturn } from "@/lib/shops";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -41,10 +42,11 @@ export function AuthForm({
 }) {
   const email = mail || skipEmailVerification;
   const params = useSearchParams();
-  const destination = shopReturn(params.get("shop"));
-  const shop = destination === "/home" ? "" : "?shop=" + params.get("shop");
-  const signIn = "/sign-in" + shop;
-  const callback = signIn + (shop ? "&" : "?");
+  const album = mbid.safeParse(params.get("album")).data;
+  const destination = album ? "/discover/albums/" + album : shopReturn(params.get("shop"));
+  const shop = !album && destination !== "/home";
+  const signIn = "/sign-in" + (album ? "?album=" + album : shop ? "?shop=" + params.get("shop") : "");
+  const callback = signIn + (shop || album ? "&" : "?");
   const token = z
     .string()
     .regex(/^[\w-]{1,512}$/)

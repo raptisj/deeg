@@ -24,6 +24,18 @@ function album(row: typeof albums.$inferSelect) {
   };
 }
 
+// Only resolve a private destination for the current listener. Never cache this with public data.
+export async function privateAlbumId(db: NodePgDatabase, owner: { id: string }, group: string) {
+  const scope = ownedBy(owner);
+  const [record] = await db.select({ id: albums.id }).from(albums).where(and(
+    eq(albums.musicbrainzReleaseGroupId, group),
+    sql`(exists (select 1 from ${libraryItems} where ${scope.library} and ${libraryItems.albumId} = ${albums.id})
+      or exists (select 1 from ${scans} where ${scope.scans} and ${scans.albumId} = ${albums.id}
+        and ${scans.status} = 'completed'))`,
+  ));
+  return record?.id;
+}
+
 export async function confirmedAlbum(db: NodePgDatabase, owner: { id: string }, albumId: string) {
   const scope = ownedBy(owner);
   // Prefer a photo scan so its existing hosted allowance covers same-day insights.
