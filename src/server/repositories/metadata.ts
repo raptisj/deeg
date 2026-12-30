@@ -48,11 +48,16 @@ export function fromOwnedRow(row: typeof albums.$inferSelect, owner: { id: strin
     musicbrainzId: null, provenance: null, updatedAt: row.updatedAt, links: listeningLinks(details), fetchedAt: row.fetchedAt };
 }
 
+export function verifiedSource(group: string, value: unknown) {
+  const expected = provenance(group);
+  const source = value as Partial<typeof expected> | null;
+  if (source?.source !== expected.source || source.entity !== expected.entity || source.url !== expected.url) return null;
+  return expected;
+}
+
 export function fromVerifiedRow(row: typeof albums.$inferSelect) {
   if (!row.musicbrainzReleaseGroupId || row.provisionalOwner) return null;
-  const expected = provenance(row.musicbrainzReleaseGroupId);
-  const source = row.provenance as Partial<typeof expected> | null;
-  if (source?.source !== expected.source || source.entity !== expected.entity || source.url !== expected.url) return null;
+  if (!verifiedSource(row.musicbrainzReleaseGroupId, row.provenance)) return null;
   return album(row);
 }
 

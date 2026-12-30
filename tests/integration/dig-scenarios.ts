@@ -1,3 +1,4 @@
+import { publicDiscoverRepository } from "../../src/server/repositories/public-discover";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
@@ -29,6 +30,19 @@ export function digScenarios(db: NodePgDatabase) {
       read: (query: DigQuery) => readDigs(db, owner, query) };
   }
 
+  test("public directory and profile share only active branch facts and checked contacts", async () => {
+    const id = randomUUID();
+    const facts = { slug: id, name: "Records", address: "Road", neighbourhood: "Centre", city: "City", country: "GR" };
+    await db.insert(shops).values({ ...facts, id, phone: "+302123456789" });
+    const catalog = publicDiscoverRepository(db);
+    expect(await catalog.shop(id)).toEqual({ ...facts, contacts: {} });
+    await db.update(shops).set({ verifiedAt: new Date() }).where(eq(shops.id, id));
+    expect(await catalog.directory()).toContainEqual({ ...facts, contacts: { phone: "+302123456789", email: null } });
+    await db.update(shops).set({ active: false }).where(eq(shops.id, id));
+    expect(await catalog.shop(id)).toBeNull();
+    expect((await catalog.directory()).some(shop => shop.slug === id)).toBe(false);
+  });
+
   test("the test shop is private even for direct assignments and earlier encounters", async () => {
     const john = await fixture();
     await db.update(user).set({ email: "john@doe.com" }).where(eq(user.id, john.owner.id));
@@ -36,6 +50,9 @@ export function digScenarios(db: NodePgDatabase) {
     const id = randomUUID();
     await db.insert(shops).values({ id, slug: "johns-test-shop-skg", name: "John's Test Shop",
       address: "Road", city: "City", neighbourhood: "North", country: "GR" });
+    const catalog = publicDiscoverRepository(db);
+    expect(await catalog.shop("johns-test-shop-skg")).toBeNull();
+    expect((await catalog.directory()).some(shop => shop.slug === "johns-test-shop-skg")).toBe(false);
     const allowed = shopRepository(db, john.owner);
     const denied = shopRepository(db, owner);
     expect((await allowed.list()).some(shop => shop.id === id)).toBe(true);

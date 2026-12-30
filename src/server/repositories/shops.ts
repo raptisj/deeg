@@ -1,11 +1,11 @@
 import "server-only";
-import { visibleShop } from "./shop-visibility";
+import { verifiedContacts, visibleShop } from "./shop-visibility";
 import { randomUUID } from "node:crypto";
 import { fromOwnedRow } from "./metadata";
 import { latestScanId, scanTime } from "./scan-time";
 import { and, asc, count, countDistinct, desc, eq, max, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import { aiUsage, albums, libraryItems, scans, shopLinks, shops } from "../../db/schema/app";
+import { aiUsage, albums, libraryItems, scans, shops } from "../../db/schema/app";
 import { albumShops, shopList } from "../../lib/shops";
 import { AIError } from "../ai/errors";
 import { digTimeline } from "./digs";
@@ -31,10 +31,7 @@ export function shopRepository(db: NodePgDatabase, owner: { id: string }) {
       const rows = await db.select({
         ...shopFields, slug: shops.slug, latest, country: shops.country,
         // Aggregate separately so a branch with multiple links never multiplies scans.
-        contacts: sql`case when ${shops.verifiedAt} is null then '{}'::jsonb else
-          jsonb_build_object('phone', ${shops.phone}, 'email', ${shops.email}) ||
-          coalesce((select jsonb_object_agg(${shopLinks.platform}, ${shopLinks.url})
-            from ${shopLinks} where ${shopLinks.shopId} = ${shops.id}), '{}'::jsonb) end`,
+        contacts: verifiedContacts,
         discoveries: count(scans.id), wanted: countDistinct(libraryItems.albumId),
       }).from(shops)
         .leftJoin(scans, and(eq(scans.shopId, shops.id), scope.scans, eq(scans.status, "completed")))

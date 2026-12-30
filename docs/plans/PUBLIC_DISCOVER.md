@@ -1,6 +1,6 @@
 # Public Discover · Shops, albums and city guides
 
-**Status** — Proposed for later implementation. Discover and shop pages currently require sign-in.
+**Status** — Phase 1 has server-side reads and traffic controls for local testing. No public routes are enabled. Discover, shops and personal albums still require sign-in.
 
 ## Product direction
 
@@ -61,6 +61,18 @@ Each phase can stop at its exit check. Phases 3 and 4 can proceed independently 
 
 ### Phase 1 · Separate reads while everything stays private
 
+The [read-only repository](../../src/server/repositories/public-discover.ts) uses existing eligibility rules. No production query, ID list or migration is required.
+
+| Record | Eligible data | Omitted |
+| --- | --- | --- |
+| Active branch outside the private test branch | Slug, name, neighbourhood, address, city, country and verified contacts | Internal ID, unverified contacts and all listener activity |
+| Shared album with matching MusicBrainz release-group provenance | Release-group ID, title, artist, first release date and MusicBrainz source | Provisional albums, internal ID, photos, artwork URLs, raw provider payloads and private data |
+| Stored reference edition | Valid, fresh credits and track details when display is enabled | Missing, disputed or stale snapshots, refresh controls and connection scores |
+
+A scan verification deadline does not remove a previously verified album from the catalogue. New scans still follow the existing verification rules. Public eligibility never creates History or Library entries. The release group ID can serve as the stable key for Phase 3.
+
+#### Requirements
+
 - Define an explicit list of publishable fields for branches and albums. Exclude test branches, personal records, provisional matches, private corrections and account-specific AI output. Keep publication eligibility separate from the presence of a database row.
 - Reuse presentation components. Give public pages dedicated server reads that can only load approved stored data. Keep refresh, generation and editing in authorized private workflows. Apply this boundary to every new provider.
 - Keep provider rollout switches independent of access. Even with fetching enabled globally, a public visit must never trigger enrichment, retries, queued work or billable usage. Never accept a client flag as permission to refresh.
@@ -70,7 +82,9 @@ Each phase can stop at its exit check. Phases 3 and 4 can proceed independently 
 
 #### Traffic protection before opening public routes
 
-Cache-only enrichment still leaves page rendering and database reads exposed. Put these controls in place before Phase 2 and apply them to each subsequent public surface.
+The [public read service](../../src/server/services/public-discover.ts) has a process-local limiter, a 128-entry cache with a 30-second lifetime, shared in-flight reads and a provisional limit of four concurrent database loads. Successful public results alone are cached. Call `invalidate()` on removal. The service reports hits, loads, throttling, active loads and unavailable responses.
+
+**Before opening routes**, share one service instance per server process. Verify trusted client IP handling at ingress, map service statuses and headers to HTTP, connect invalidation to administrative changes and check provider display rights. Validate render capacity and latency under real HTTP load. The local service only bounds reads. Multiple replicas need coordinated limits and invalidation.
 
 - **Limit repeated requests early.** Prefer a trusted edge or reverse proxy before Next.js. Verify deployment support and protect any direct origin path. If enforcing in the app, check before rendering or querying PostgreSQL. Trust only a client address established by the configured ingress. Keep counters short-lived and bounded, and avoid logging raw IPs.
 - **Pilot a shared budget per IP.** Start with a bucket of 10 requests that refills by one per second across public page and data reads. Count navigations, prefetches and unknown slugs, including requests that vary query strings. Exclude static assets from this budget. Return an uncached HTTP 429 with `Retry-After` when empty. These numbers are provisional. Check shared shop Wi-Fi and normal browsing before tightening them.
@@ -91,7 +105,7 @@ Open [the existing directory and branch profiles](../product/record_shops.md) to
 
 ### Phase 3 · Pilot canonical album pages
 
-Start with a small reviewed set of verified albums linked from Discover. Select records independently of private scan activity. Show artist, title, release year, source links and permitted saved credits with reference-edition attribution. Leave gaps when information is unavailable. Keep personal tags, related discoveries, scans and shop associations private.
+All eligible verified albums can be public. Link them from Discover independently of private scan activity. Show artist, title, release year, source links and permitted saved credits with reference-edition attribution. Leave gaps when information is unavailable. Keep personal tags, related discoveries, scans and shop associations private.
 
 Offer **Open in deeg** for an authorized listener. Everyone else can enter the normal sign-in or search flow. Visiting the page never adds a library item or grants private album access.
 
@@ -116,6 +130,6 @@ Before collecting contributions, review consent wording, retention, withdrawal t
 
 ## Rollout and review
 
-Pilot each public page type behind an independent release switch. Start with a reviewed list and enable indexing only after checking direct links, metadata and removal. For a privacy incident, disable the affected surface, purge cached responses and remove sitemap entries. Preserve private access and history.
+Pilot each public page type behind an independent release switch. Use the eligibility rules above and enable indexing only after checking direct links, metadata and removal. For a privacy incident, disable the affected surface, purge cached responses and remove sitemap entries. Preserve private access and history.
 
 Review aggregate visits from directory to branch, directions clicks, album exploration and completed **Start digging** actions after sign-in. Collect only approved, privacy-preserving measurements. Compare the pilot with the previous period and report sample sizes. Check whether visitors mistake discoveries for current stock. Any exposure of private activity or public-triggered enrichment blocks expansion.

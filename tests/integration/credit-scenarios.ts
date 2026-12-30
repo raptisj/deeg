@@ -1,3 +1,4 @@
+import { publicDiscoverRepository } from "../../src/server/repositories/public-discover";
 import { randomUUID as id } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
@@ -29,6 +30,37 @@ export function creditScenarios(db: NodePgDatabase) {
     const expire = () => db.update(snapshots).set({ retryAt: new Date(0) }).where(eq(snapshots.albumId, album.id));
     return { group, album, artists, repo, expire };
   }
+
+  test("public catalogue reads never refresh missing or stale credits or expose private fields", async () => {
+    const { group, album, repo, expire } = await create();
+    const catalog = publicDiscoverRepository({ select: db.select.bind(db) });
+    const network = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("unexpected provider call"));
+    vi.stubEnv("MUSICBRAINZ_CREDITS_FETCH", "true");
+    vi.stubEnv("MUSICBRAINZ_CREDITS_DISPLAY", "true");
+    vi.stubEnv("COVER_ART_ENABLED", "true");
+    try {
+      const expected = { ...group, source: { source: "musicbrainz", entity: "release-group",
+        url: "https://musicbrainz.org/release-group/" + group.musicbrainzId }, credits: null };
+      const read = () => catalog.album(group.musicbrainzId);
+      expect(await catalog.album(id())).toBeNull();
+      expect(await read()).toEqual(expected);
+      const record = details();
+      await repo.finish((await repo.claim()).generation, record, 0);
+      expect(await read()).toEqual({ ...expected, credits: record });
+      vi.stubEnv("MUSICBRAINZ_CREDITS_DISPLAY", "false");
+      expect(await read()).toEqual(expected);
+      vi.stubEnv("MUSICBRAINZ_CREDITS_DISPLAY", "true");
+      await expire();
+      expect(await read()).toEqual(expected);
+      expect((await repo.read()).refresh).toBe(true);
+      await db.update(albums).set({ provenance: {} }).where(eq(albums.id, album.id));
+      expect(await read()).toBeNull();
+      expect(network).not.toHaveBeenCalled();
+    } finally {
+      network.mockRestore();
+      vi.unstubAllEnvs();
+    }
+  });
 
   test("newer generations win, re-verification and transient failures preserve the last good release", async () => {
     const { group, album, artists, repo, expire } = await create();

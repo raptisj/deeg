@@ -11,14 +11,7 @@ const version = 1;
 export function creditRepository(db: NodePgDatabase, albumId: string, groupId: string) {
   const match = and(eq(snapshots.albumId, albumId), eq(snapshots.groupId, groupId));
   return {
-    async read(): Promise<CreditView> {
-      const [row] = await db.select().from(snapshots).where(match);
-      const refresh = !row || row.retryAt.getTime() <= Date.now();
-      const saved = row?.version === version && row.status !== "ambiguous"
-        ? projection.safeParse(row.projection).data : null;
-      const details = saved && saved.releaseId === row?.releaseId ? saved : null;
-      return { details, stale: !!details && (row.status !== "complete" || refresh), refresh };
-    },
+    read: () => readCredits(db, albumId, groupId),
     async claim() {
       const generation = randomUUID();
       const fields = { generation, attemptedAt: new Date(), status: "pending", retryAt: new Date(Date.now() + 60000) };
@@ -67,4 +60,14 @@ export function creditRepository(db: NodePgDatabase, albumId: string, groupId: s
       });
     },
   };
+}
+
+export async function readCredits(db: Pick<NodePgDatabase, "select">, albumId: string, groupId: string): Promise<CreditView> {
+  const match = and(eq(snapshots.albumId, albumId), eq(snapshots.groupId, groupId));
+  const [row] = await db.select().from(snapshots).where(match);
+  const refresh = !row || row.retryAt.getTime() <= Date.now();
+  const saved = row?.version === version && row.status !== "ambiguous"
+    ? projection.safeParse(row.projection).data : null;
+  const details = saved && saved.releaseId === row?.releaseId ? saved : null;
+  return { details, stale: !!details && (row.status !== "complete" || refresh), refresh };
 }
