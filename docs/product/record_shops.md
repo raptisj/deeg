@@ -10,7 +10,7 @@ Choose **Start digging** on a public profile to sign in. Return to the branch an
 
 ## Plan a trip
 
-Choose **Browse record shops** in Discover to search all cities. Every city with at least three active public shops gets a [guide](../SETUP.md#public-city-guides). Open it from Discover, the directory or a shop in that city. In guides with several neighbourhoods, use the **Jump to a neighbourhood** dropdown to move to a section. Open directions or follow the shop name for its profile. **Share guide** shares the public city URL.
+Choose **Browse record shops** in Discover to search all cities. Every city with at least three active public shops gets a [guide](../SETUP.md#public-city-guides). Search **City guides** by city or country on Discover. Clear the search to see all guides. You can also open a guide from the directory or a shop in that city. In guides with several neighbourhoods, use the **Jump to a neighbourhood** dropdown to move to a section. Open directions or follow the shop name for its profile. **Share guide** shares the public city URL.
 
 A profile lists other shops in the same city and country. The first three include a different neighbourhood whenever possible. Expand **More shops** to see the rest. Shops follow directory order within each group. Choose **Walking route** to open Google Maps with both shop addresses. Deeg does not estimate distance or request your location.
 

@@ -1,7 +1,8 @@
 import { publicAlbumsEnabled } from "@/server/public-albums";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Disc3, MapPin, Store } from "lucide-react";
+import { ArrowLeft, Disc3, MapPin, Store } from "lucide-react";
 import { notFound } from "next/navigation";
+import { CityGuideSearch } from "@/features/shops/city-guide-search";
 import { ShopDirectory } from "@/features/shops/directory";
 import { PublicShops } from "@/features/shops/public-shops";
 import type { PublicBranch } from "@/lib/shops";
@@ -88,30 +89,10 @@ export async function DiscoverHub() {
         <p className="mt-1 text-muted-foreground">Search by artist or album title.</p>
       </Link>}
     </div>
-    {guides.length > 0 && <section className="mt-8">
-      <h2 className="mb-4 text-xl font-bold">City guides</h2>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {guides.map(guide => <Link key={guide.slug} href={guide.path} prefetch={false}
-          className="group relative isolate flex items-center justify-between gap-3 overflow-hidden rounded-2xl bg-[#e6ece2] px-5 py-5 transition-colors hover:bg-[#dbe6d6] sm:p-6">
-          <svg aria-hidden viewBox="0 0 170 120" className="absolute inset-y-0 right-0 -z-10 h-full w-40 mask-l-from-40% mask-l-to-100%" preserveAspectRatio="xMaxYMid slice">
-            <g fill="none" stroke="#fffefa" strokeWidth="2" opacity=".8">
-              <path d="M25 0l44 120M62 0l46 120M93 0l77 47M0 70l96-37 74 68M0 97l91-34M128 0L82 39M139 120l31-31M144 0l26 16" />
-              <path strokeWidth="5" d="M0 20l64 25 36 50 70-76M52 120l48-25 70 24" />
-            </g>
-          </svg>
-          <div className="min-w-0 wrap-anywhere">
-            <h3 className="text-2xl font-bold tracking-tight">{guide.name}<span className="sr-only"> record shops</span></h3>
-            <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-[#465443]">
-              <MapPin aria-hidden size={15} className="shrink-0" />
-              <span>{guide.country} · {guide.branches.length} shops</span>
-            </p>
-          </div>
-          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-card text-foreground group-hover:bg-foreground group-hover:text-card">
-            <ArrowRight aria-hidden size={19} />
-          </span>
-        </Link>)}
-      </div>
-    </section>}
+    {guides.length > 0 && <CityGuideSearch guides={guides.map(({ path, name, country, branches }) => ({
+      path, name, country, count: branches.length,
+      aliases: [...new Set(branches.flatMap(shop => [shop.city, shop.country]))],
+    }))} />}
   </DiscoverFrame>;
 }
 
