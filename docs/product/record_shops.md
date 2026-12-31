@@ -10,9 +10,7 @@ Choose **Start digging** on a public profile to sign in. Return to the branch an
 
 ## Browse the map
 
-Choose **Map** beside **Record shops**. Search and city filters carry across views. Numbered circles zoom in to nearby shops. Choose a shop from the list if several still overlap. Select a record to see the branch, get directions or open **View shop**. Returning from the profile restores the map position. **Show all results** fits the current matches.
-
-Some pins mark a building or nearby street. Use the listed address for directions. **List** includes shops without pins and remains available if tiles fail. Opening Map shares your IP and viewed area with the tile provider. The map never asks for your GPS location.
+Choose **Map** beside **Record shops** to explore branches by location. Switching between **List** and **Map** keeps your search and city filters. See the [record shop map guide](record_shop_map.md) for overlapping pins, directions, missing locations and privacy.
 
 ## Plan a trip
 

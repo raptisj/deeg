@@ -24,6 +24,7 @@ Start with [How deeg works](../PRODUCT.md) for a walkthrough. These briefs expla
 | --- | --- |
 | How do I find, correct or delete an individual scan? | [History](history.md) |
 | Which albums did I save for later or mark as Have? | [Library, Want and Have](library.md) |
+| How do I find shops on a map and get directions? | [Record shop map](record_shop_map.md) |
 | Where did I see this record? | [Record shops and Discover](record_shops.md) |
 | What else did I find on that visit? | [Automatic digs](digs.md) |
 
