@@ -17,7 +17,7 @@ Open **Discover** and choose **Browse record shops** if you see city guides. The
 
 ## Missing pins and loading problems
 
-- **Fewer pins than matches.** For example, **8 of 10 on the map** means two matching shops lack verified locations. Choose **See all 10 in List** to browse all ten addresses.
+- **Fewer pins than matches.** When some shops lack verified locations, use the **See all** link to browse every matching address in **List**.
 - **No verified locations for these shops.** Your filters matched shops, but none have pins. Switch to **List** to see them. If the search itself has no matches, try clearing the search or choosing **All cities**.
 - **Map unavailable.** Check your connection and choose **Retry**. If your browser lacks WebGL support or the map still fails to load, choose **Show List** to keep browsing.
 

@@ -23,13 +23,12 @@ export function ShopMap(props: Props) {
   const points = shopPoints(props.branches);
   const mapped = points.features.length;
   return <section aria-label="Record shop map" className="space-y-3">
-    <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-      <p role="status">{mapped ? <><strong>{mapped} of {total}</strong> on the map</> :
-        "No verified locations for these shops."}</p>
-      {mapped < total && <Button variant="link" size="auto" onClick={() => switchTo(false)}>
+    {mapped < total && <div className="flex flex-wrap items-center justify-end gap-2 text-sm">
+      {mapped === 0 && <p role="status" className="mr-auto">No verified locations for these shops.</p>}
+      <Button variant="link" size="auto" onClick={() => switchTo(false)}>
         See all {total} in List
-      </Button>}
-    </div>
+      </Button>
+    </div>}
     {!!mapped && <>
       <MapCanvas key={attempt} {...props} styleUrl={styleUrl} points={points} retry={() => retry(n => n + 1)} />
       <div className="flex flex-wrap justify-between gap-x-5 gap-y-2 text-xs text-muted-foreground">

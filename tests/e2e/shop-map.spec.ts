@@ -50,6 +50,7 @@ test("filtered record shop map, overlapping pins, profile return and tile failur
     expect(traffic).toEqual([]);
     await page.getByRole("combobox", { name: "Filter by city" }).click();
     await page.getByRole("option", { name: "Athens", exact: true }).click();
+    await expect(page.getByRole("combobox", { name: "Filter by city" })).toBeFocused();
     const requests: string[] = [];
     page.on("request", req => {
       if (new URL(req.url()).pathname.startsWith("/api/shops")) requests.push(req.url());
@@ -73,7 +74,8 @@ test("filtered record shop map, overlapping pins, profile return and tile failur
     const toggle = page.getByRole("group", { name: "Shop view" });
     await toggle.getByText("Map").click();
     await expect(page).toHaveURL(path + "?view=map");
-    await expect(page.getByText("2 of 3")).toBeVisible();
+    await expect(page.getByRole("button", { name: "See all 3 in List" })).toBeVisible();
+    await expect(page.getByText("2 of 3")).toHaveCount(0);
     await page.getByRole("button", { name: "Show all results" }).click();
     const cluster = page.getByRole("button", { name: "2 shops together" });
     await cluster.click();
@@ -96,6 +98,7 @@ test("filtered record shop map, overlapping pins, profile return and tile failur
     await expect(suggestions).toHaveCount(0);
     expect(requests).toEqual([]);
     const pin = page.getByRole("button", { name: "Wax First", exact: true });
+    await expect(page.getByText("1 of 1", { exact: true })).toHaveCount(0);
     await pin.press("Enter");
     await expect(dialog).toBeFocused();
     if (guest) await expect(dialog).not.toContainText("Last dig");
@@ -109,7 +112,7 @@ test("filtered record shop map, overlapping pins, profile return and tile failur
     await expect(search).toHaveValue("Wax First");
     await expect(pin).toBeVisible();
     await search.fill("Wax");
-    await expect(page.getByText("2 of 3")).toBeVisible();
+    await expect(page.getByRole("button", { name: "See all 3 in List" })).toBeVisible();
     await search.fill("Wax Missing");
     await expect(page.getByText("No verified locations for these shops.")).toBeVisible();
     await toggle.getByText("List").click();
