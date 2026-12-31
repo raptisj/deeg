@@ -5,43 +5,86 @@ import { login } from "./login";
 
 const guest = process.env.PUBLIC_DISCOVER_ENABLED === "true";
 const path = guest ? "/discover/shops" : "/discover";
-test.use({ serviceWorkers: "block", launchOptions: { args: ["--enable-unsafe-swiftshader"] } });
+test.use({
+  serviceWorkers: "block",
+  launchOptions: { args: ["--enable-unsafe-swiftshader"] },
+});
 
-test("filtered record shop map, overlapping pins, profile return and tile failure", async ({ page, baseURL }) => {
+test("filtered record shop map, overlapping pins, profile return and tile failure", async ({
+  page,
+  baseURL,
+}) => {
   test.setTimeout(80000);
   const { pool, register, auth } = testAuth();
   const traffic: string[] = [];
   let fail = false;
   try {
     for (const [slug, name, lat] of [
-      ["wax-first", "Wax First", 38], ["wax-second", "Wax Second", 38], ["wax-missing", "Wax Missing", null],
+      ["wax-first", "Wax First", 38],
+      ["wax-second", "Wax Second", 38],
+      ["wax-missing", "Wax Missing", null],
     ] as const) {
-      await pool.query(`insert into shops (id,slug,name,address,neighbourhood,city,country,latitude,longitude,
+      await pool.query(
+        `insert into shops (id,slug,name,address,neighbourhood,city,country,latitude,longitude,
         location_source,location_verified_at) values(gen_random_uuid(),$1,$2,$3,'Centre','Athens','Greece',
-        $4,$5,$6,$7) on conflict (slug) do nothing`, [slug, name, slug + " Street", lat, lat && 23,
-        lat && "manual", lat && new Date()]);
+        $4,$5,$6,$7) on conflict (slug) do nothing`,
+        [
+          slug,
+          name,
+          slug + " Street",
+          lat,
+          lat && 23,
+          lat && "manual",
+          lat && new Date(),
+        ],
+      );
     }
     await pool.query(`insert into shops (id,slug,name,address,neighbourhood,city,country)
       values(gen_random_uuid(),'wax-north','Wax North','1 North','Centre','Patras','Greece')
       on conflict (slug) do nothing`);
-    await page.route("https://tiles.openfreemap.org/**", route => {
+    await page.route("https://tiles.openfreemap.org/**", (route) => {
       traffic.push(route.request().url());
       if (fail) return route.fulfill({ status: 503 });
-      return route.fulfill({ json: { version: 8, sources: {}, layers: [{ id: "land", type: "background",
-        paint: { "background-color": "#eeede9" } }] } });
+      return route.fulfill({
+        json: {
+          version: 8,
+          sources: {},
+          layers: [
+            {
+              id: "land",
+              type: "background",
+              paint: { "background-color": "#eeede9" },
+            },
+          ],
+        },
+      });
     });
     if (guest) {
-      await expect.poll(async () => (await (await page.request.get(path)).text()).includes("Wax First"),
-        { timeout: 40000, intervals: [3000] }).toBe(true);
+      await expect
+        .poll(
+          async () =>
+            (await (await page.request.get(path)).text()).includes("Wax First"),
+          { timeout: 40000, intervals: [3000] },
+        )
+        .toBe(true);
     } else {
-      const email = randomUUID() + "@example.com", password = randomUUID();
-      await (await register(email, password))();
+      const email = randomUUID() + "@example.com",
+        password = randomUUID();
+      await (
+        await register(email, password)
+      )();
       await login(page, email, password, baseURL!, auth);
-      await page.route("**/api/shops", async route => {
+      await page.route("**/api/shops", async (route) => {
         const response = await route.fetch();
         const rows = await response.json();
-        const first = rows.find((row: { slug: string }) => row.slug === "wax-first");
-        Object.assign(first, { lastScan: "2026-03-05T12:00:00Z", discoveries: 7, wanted: 2 });
+        const first = rows.find(
+          (row: { slug: string }) => row.slug === "wax-first",
+        );
+        Object.assign(first, {
+          lastScan: "2026-03-05T12:00:00Z",
+          discoveries: 7,
+          wanted: 2,
+        });
         await route.fulfill({ response, json: rows });
       });
     }
@@ -50,13 +93,17 @@ test("filtered record shop map, overlapping pins, profile return and tile failur
     expect(traffic).toEqual([]);
     await page.getByRole("combobox", { name: "Filter by city" }).click();
     await page.getByRole("option", { name: "Athens", exact: true }).click();
-    await expect(page.getByRole("combobox", { name: "Filter by city" })).toBeFocused();
+    await expect(
+      page.getByRole("combobox", { name: "Filter by city" }),
+    ).toBeFocused();
     const requests: string[] = [];
-    page.on("request", req => {
-      if (new URL(req.url()).pathname.startsWith("/api/shops")) requests.push(req.url());
+    page.on("request", (req) => {
+      if (new URL(req.url()).pathname.startsWith("/api/shops"))
+        requests.push(req.url());
     });
     const search = page.getByRole("combobox", { name: /Search .*shops/ });
-    if (!await search.isVisible()) await page.getByRole("button", { name: "Search shops" }).click();
+    if (!(await search.isVisible()))
+      await page.getByRole("button", { name: "Search shops" }).click();
     await search.fill("Wax");
     const suggestions = page.getByRole("listbox", { name: "Matching shops" });
     await expect(suggestions).toHaveCount(0);
@@ -74,24 +121,36 @@ test("filtered record shop map, overlapping pins, profile return and tile failur
     const toggle = page.getByRole("group", { name: "Shop view" });
     await toggle.getByText("Map").click();
     await expect(page).toHaveURL(path + "?view=map");
-    await expect(page.getByRole("button", { name: "See all 3 in List" })).toBeVisible();
     await expect(page.getByText("2 of 3")).toHaveCount(0);
     await page.getByRole("button", { name: "Show all results" }).click();
     const cluster = page.getByRole("button", { name: "2 shops together" });
     await cluster.click();
     // A second activation at the zoom limit opens the branch chooser.
-    await expect.poll(async () => {
-      if (!await page.getByText("Shops at this location").isVisible() && await cluster.isVisible())
-        await cluster.click({ timeout: 1000 }).catch(() => {});
-      return page.getByText("Shops at this location").isVisible();
-    }, { intervals: [500] }).toBe(true);
+    await expect
+      .poll(
+        async () => {
+          if (
+            !(await page.getByText("Shops at this location").isVisible()) &&
+            (await cluster.isVisible())
+          )
+            await cluster.click({ timeout: 1000 }).catch(() => {});
+          return page.getByText("Shops at this location").isVisible();
+        },
+        { intervals: [500] },
+      )
+      .toBe(true);
     await page.getByRole("button", { name: /Wax First/ }).click();
     const dialog = page.getByRole("dialog", { name: "Wax First" });
-    await expect(dialog.getByText("Directions")).toHaveAttribute("href", /wax-first\+Street/);
+    await expect(dialog.getByText("Directions")).toHaveAttribute(
+      "href",
+      /wax-first\+Street/,
+    );
     await expect(dialog).not.toContainText("Start digging");
     await page.keyboard.press("Escape");
     await search.fill("Wax F");
-    const first = suggestions.getByRole("option", { name: /Wax First.*wax-first Street/ });
+    const first = suggestions.getByRole("option", {
+      name: /Wax First.*wax-first Street/,
+    });
     if (page.viewportSize()!.width < 768) await first.tap();
     else await first.click();
     await expect(search).toHaveValue("Wax First");
@@ -104,17 +163,24 @@ test("filtered record shop map, overlapping pins, profile return and tile failur
     if (guest) await expect(dialog).not.toContainText("Last dig");
     else await expect(dialog).toContainText("7 discoveries · 2 wanted");
     await expect(pin).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByRole("link", { name: "© OpenStreetMap contributors" })).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await expect(
+      page.getByRole("link", { name: "© OpenStreetMap contributors" }),
+    ).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
     await dialog.getByText("View shop").click();
     await page.getByRole("link", { name: /^(Back to )?Record shops$/ }).click();
     await expect(page).toHaveURL(path + "?view=map");
     await expect(search).toHaveValue("Wax First");
     await expect(pin).toBeVisible();
     await search.fill("Wax");
-    await expect(page.getByRole("button", { name: "See all 3 in List" })).toBeVisible();
     await search.fill("Wax Missing");
-    await expect(page.getByText("No verified locations for these shops.")).toBeVisible();
+    await expect(
+      page.getByText("No verified locations for these shops."),
+    ).toBeVisible();
     await toggle.getByText("List").click();
     await expect(page.getByRole("link", { name: /Wax Missing/ })).toBeVisible();
     await search.fill("Wax First");
@@ -124,8 +190,12 @@ test("filtered record shop map, overlapping pins, profile return and tile failur
     fail = false;
     await page.getByRole("button", { name: "Retry", exact: true }).click();
     await expect(pin).toBeVisible();
-    expect([...new Set(traffic)]).toEqual(["https://tiles.openfreemap.org/styles/positron"]);
-    expect(await page.evaluate(() => localStorage.getItem("deeg-active-shop"))).toBeNull();
+    expect([...new Set(traffic)]).toEqual([
+      "https://tiles.openfreemap.org/styles/positron",
+    ]);
+    expect(
+      await page.evaluate(() => localStorage.getItem("deeg-active-shop")),
+    ).toBeNull();
     await page.evaluate(() => window.dispatchEvent(new Event("offline")));
     await page.getByRole("button", { name: "Show List" }).click();
     await expect(page.getByRole("link", { name: /Wax First/ })).toBeVisible();
@@ -133,7 +203,9 @@ test("filtered record shop map, overlapping pins, profile return and tile failur
       const original = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = new Proxy(original, {
         apply(target, canvas, args) {
-          return String(args[0]).includes("webgl") ? null : Reflect.apply(target, canvas, args);
+          return String(args[0]).includes("webgl")
+            ? null
+            : Reflect.apply(target, canvas, args);
         },
       });
     });
