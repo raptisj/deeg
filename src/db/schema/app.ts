@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
-  boolean, check, foreignKey, index, integer, jsonb, numeric, pgEnum, pgTable,
+  boolean, check, doublePrecision, foreignKey, index, integer, jsonb, numeric, pgEnum, pgTable,
   text, timestamp, unique, uuid,
 } from "drizzle-orm/pg-core";
 import { user } from "./auth.ts";
@@ -128,9 +128,22 @@ export const shops = pgTable("shops", {
   phone: text("phone"),
   email: text("email"),
   verifiedAt: time("verified_at"),
+  latitude: doublePrecision("latitude"),
+  longitude: doublePrecision("longitude"),
+  locationSource: text("location_source"),
+  locationVerifiedAt: time("location_verified_at"),
   updatedAt: updated(),
   createdAt: created(),
-});
+}, t => [
+  check("shops_verified_location", sql`
+    (${t.latitude} is null and ${t.longitude} is null
+      and ${t.locationSource} is null and ${t.locationVerifiedAt} is null)
+    or (${t.latitude} is not null and ${t.longitude} is not null
+      and ${t.locationSource} is not null and ${t.locationVerifiedAt} is not null
+      and ${t.latitude} between -90 and 90 and ${t.longitude} between -180 and 180
+      and (${t.latitude} <> 0 or ${t.longitude} <> 0)
+      and ${t.locationSource} in ('openstreetmap', 'official_website', 'manual'))`),
+]);
 
 export const shopLinks = pgTable("shop_links", {
   id: id(),

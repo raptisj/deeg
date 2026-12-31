@@ -12,9 +12,11 @@ Use the operator CLI for branches and public business contacts. The test branch 
 
 Both registration shortcuts also accept `--file PATH`. Use a terminal from the repository root. Each invocation performs one action. No branch is installed automatically.
 
-**Local** — Follow [setup](../SETUP.md) and apply migrations through `0010_shop_contacts` with `pnpm db:migrate`. The CLI uses the Compose password at 127.0.0.1 port 5433. Type **y** at each confirmation to save.
+**Local** — Follow [setup](../SETUP.md) and apply migrations through `0017_shop_locations` with `pnpm db:migrate`. The CLI uses the Compose password at 127.0.0.1 port 5433. Type **y** at each confirmation to save.
 
-**Production** — Follow [operator setup](database-migrations.md#production-setup-on-macos), [temporary network access](database-migrations.md#manual-network-access) and [migration review](database-migrations.md#manual-production-execution). Apply 0009 and 0010 if pending before releasing schema-dependent code. Run from a trusted checkout. The command uses the configured host, pinned CA and Keychain migration credential. Check the displayed production host and role. Review each preview and type **y** or **Y** to confirm. Pressing Enter or giving any other answer cancels the entire operation. Remove temporary network access afterwards. Never share credentials with the research skill.
+**Production** — Follow [operator setup](database-migrations.md#production-setup-on-macos), [temporary network access](database-migrations.md#manual-network-access) and [migration review](database-migrations.md#manual-production-execution). Apply migrations through 0017 if pending before releasing schema-dependent code. Run from a trusted checkout. The command uses the configured host, pinned CA and Keychain migration credential. Check the displayed production host and role. Review each preview and type **y** or **Y** to confirm. Pressing Enter or giving any other answer cancels the entire operation. Remove temporary network access afterwards. Never share credentials with the research skill.
+
+Changes to address, city or country clear any previous coordinates. Deactivation preserves coordinates. Reactivation clears them for fresh review. Renames and contact changes preserve them. Coordinate entry and review are pending.
 
 Local and production registries are independent. Use the UUID from the intended database for every update.
 

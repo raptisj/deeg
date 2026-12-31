@@ -1,7 +1,7 @@
 import { devSeedScenario } from "./seed-dev";
 import { snapshot, synchronize } from "../../scripts/vocabulary.mjs";
 import { digScenarios } from "./dig-scenarios";
-import { manageShops, registerShop } from "../../scripts/register-shop.mjs";
+import { manageShops, registerShop, verifyShopLocation } from "../../scripts/register-shop.mjs";
 import { creditScenarios } from "./credit-scenarios";
 import { relatedScenarios } from "./related-scenarios";
 import { discoveryScenarios } from "./discovery-scenarios";
@@ -93,6 +93,13 @@ beforeAll(async () => {
     await migrate(db, { migrationsFolder: dir });
     await pool.query(`insert into album_insights (album_id,user_id,summary,genres,provider,model,prompt_version)
       select id,'fixture','Pre-migration','["Shoe gaze","shoegaze"]','openai','test-model','enrich_v1' from albums`);
+    const beforeLocations = journal.entries.slice(0, 17);
+    writeFileSync(join(dir, "meta/_journal.json"), JSON.stringify({ ...journal, entries: beforeLocations }));
+    for (const { tag } of beforeLocations.slice(6))
+      copyFileSync("drizzle/" + tag + ".sql", join(dir, tag + ".sql"));
+    await migrate(db, { migrationsFolder: dir });
+    await pool.query(`INSERT INTO shops (id,slug,name,address,neighbourhood,city,country,active)
+      VALUES (gen_random_uuid(),'legacy-pin','Legacy','Old Road','Centre','City','GR',false)`);
     await migrate(db, { migrationsFolder: "drizzle" });
     await migrate(db, { migrationsFolder: "drizzle" });
     // Exercise the same active genre dictionary used by Related discoveries.
@@ -238,6 +245,67 @@ test("shop management previews, cancels and applies atomic changes while keeping
       ),
     ).rejects.toThrow("registry changed");
     expect((await branch()).name).toBe("Concurrent");
+  } finally {
+    client.release();
+  }
+});
+
+const missingLocation = {
+  latitude: null, longitude: null, location_source: null, location_verified_at: null,
+};
+
+test("existing branches migrate without pins and PostgreSQL rejects invalid location writes", async () => {
+  const branch = (await pool.query("SELECT * FROM shops WHERE slug='legacy-pin'")).rows[0];
+  expect(branch).toMatchObject({ ...missingLocation, active: false, name: "Legacy" });
+  for (const values of [
+    [null, 1, "manual", new Date()], [1, null, "manual", new Date()],
+    [1, 1, null, new Date()], [1, 1, "manual", null], [null, null, null, new Date()],
+    [NaN, 1, "manual", new Date()], [1, Infinity, "manual", new Date()],
+    [91, 1, "manual", new Date()], [1, -181, "manual", new Date()],
+    [0, 0, "manual", new Date()], [1, 1, "guess", new Date()],
+  ]) {
+    await expect(pool.query(`UPDATE shops SET latitude=$1, longitude=$2, location_source=$3,
+      location_verified_at=$4 WHERE slug='legacy-pin'`, values))
+      .rejects.toMatchObject({ constraint: "shops_verified_location" });
+  }
+});
+
+test("location verification is independent of contacts and follows branch moves and status", async () => {
+  const client = await pool.connect();
+  try {
+    const input = { name: "Pins", address: "4 Avenue", city: "City", neighbourhood: "Centre",
+      country: "GR", website: "https://pins.example.org" };
+    const point = { latitude: 40, longitude: 22, locationSource: "manual" } as const;
+    const { id } = await registerShop(client, input, "pins-city", point);
+    const read = async () => (await client.query(`SELECT s.*, s.updated_at::text AS version,
+      l.verified_at AS link_time FROM shops s JOIN shop_links l ON s.id=l.shop_id WHERE s.id=$1`, [id])).rows[0];
+    const run = (answers: string[], entries?: unknown) => manageShops(client,
+      { question: async () => answers.shift() ?? "" }, { menu: true, production: false, entries });
+    const first = await read();
+    expect(first).toMatchObject({ latitude: 40, longitude: 22, location_source: "manual",
+      location_verified_at: expect.any(Date) });
+    await run(["y"], { id, name: "New Pins", phone: "+302100000000" });
+    const renamed = await read();
+    expect(renamed.location_verified_at).toEqual(first.location_verified_at);
+    const corrected = { ...point, longitude: 23, locationSource: "openstreetmap" };
+    await expect(verifyShopLocation(client, { id, updatedAt: first.version }, corrected)).rejects.toThrow("changed");
+    await verifyShopLocation(client, { id, updatedAt: renamed.version }, corrected);
+    const pinned = await read();
+    expect(pinned).toMatchObject({ verified_at: renamed.verified_at, link_time: renamed.link_time,
+      longitude: 23, location_source: "openstreetmap" });
+    expect(pinned.version).not.toBe(renamed.version);
+    expect(pinned.location_verified_at.getTime()).toBeGreaterThan(first.location_verified_at.getTime());
+    for (const edit of [{ address: "5 Avenue" }, { city: "Town" }, { country: "Italy" }]) {
+      await run(["y"], { id, ...edit });
+      const moved = await read();
+      expect(moved).toMatchObject(missingLocation);
+      await verifyShopLocation(client, { id, updatedAt: moved.version, address: "New " + moved.address }, point);
+      expect(await read()).toMatchObject({ address: "New " + moved.address, longitude: 22 });
+    }
+    await run(["5", id, "y"]);
+    expect(await read()).toMatchObject({ active: false, latitude: 40 });
+    await run(["6", id, "y"]);
+    expect(await read()).toMatchObject({ active: true, ...missingLocation });
   } finally {
     client.release();
   }

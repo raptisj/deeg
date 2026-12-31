@@ -1,6 +1,6 @@
 # Record shop map
 
-**Status** — Proposed. MapLibre GL JS and OpenFreeMap are the selected mapping tools. Implementation, database changes and rollout are pending.
+**Status** — Phase 1 adds database and validation support in migration `0017_shop_locations`. The migration has been applied locally and in production. Operator tools, coordinate research and the map are pending.
 
 Add **List / Map** to **Discover → Record shops** for guests and signed-in listeners. Someone planning a trip can choose a city, see where shops cluster, zoom to a street and open a branch profile or directions. Keep List as the default and preserve the [existing shop experience](../product/record_shops.md).
 

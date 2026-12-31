@@ -1,3 +1,4 @@
+import { shopCoordinates, type ShopCoordinates } from "../src/lib/shop-coordinates.ts";
 import { normalize, countryKey, greekCity } from "../src/lib/shop-location.ts";
 import { readFile } from "node:fs/promises";
 import { isDeepStrictEqual } from "node:util";
@@ -72,7 +73,7 @@ const batch = z.array(entry).min(1).max(100);
 type Details = z.infer<typeof details>;
 type RecordRow = Registered & Details & { updated_at: string; verified_at: string | null };
 type Action = "register" | "update" | "activate" | "deactivate" | "verify";
-type Change = { action: Action; id: string; slug: string; data: Details; before?: RecordRow };
+type Change = { action: Action | "location"; location?: ShopCoordinates | null; id: string; slug: string; data: Details; before?: RecordRow };
 
 export function parseImport(input: unknown) {
   return batch.parse(Array.isArray(input) ? input : [input]);
@@ -100,7 +101,9 @@ function update(row: RecordRow, data: Details, rows: Registered[]): Change | und
   const conflicts = rows.filter(other => other.id !== row.id);
   if (planRegistration(data, conflicts).existingId) throw new RegistrationError("Conflicting branch.");
   if (!fields.some(key => (data[key] ?? null) !== (row[key] ?? null))) return;
-  return { action: "update", id: row.id, slug: row.slug, before: row, data };
+  const moved = data.address !== row.address || data.city !== row.city || data.country !== row.country;
+  return { action: "update", id: row.id, slug: row.slug, before: row, data,
+    location: moved ? null : undefined };
 }
 
 function registration(data: Details, rows: RecordRow[]): Change | undefined {
@@ -146,7 +149,13 @@ export function prepareImport(input: unknown, rows: RecordRow[]) {
   return changes;
 }
 
-async function writeChange(client: pg.PoolClient, change: Change) {
+async function writeLocation(client: pg.PoolClient, id: string, location: ShopCoordinates | null) {
+  await client.query(`UPDATE public.shops SET latitude=$2, longitude=$3, location_source=$4,
+    location_verified_at=CASE WHEN $4::text IS NULL THEN NULL ELSE now() END, updated_at=now()
+    WHERE id=$1`, [id, location?.latitude ?? null, location?.longitude ?? null, location?.locationSource ?? null]);
+}
+
+async function writeDetails(client: pg.PoolClient, change: Change) {
   const { id, slug, action, data } = change;
   if (action === "activate" || action === "deactivate") {
     await client.query("UPDATE public.shops SET active=$2, updated_at=now() WHERE id=$1", [id, action === "activate"]);
@@ -183,7 +192,10 @@ async function save(client: pg.PoolClient, snapshot: RecordRow[], changes: Chang
     if (!isDeepStrictEqual(snapshot, await registry(client))) {
       throw new RegistrationError("The registry changed. Review the current data and try again.");
     }
-    for (const change of changes) await writeChange(client, change);
+    for (const change of changes) {
+      if (change.action !== "location") await writeDetails(client, change);
+      if (change.location !== undefined) await writeLocation(client, change.id, change.location);
+    }
     await client.query("COMMIT");
   } catch (error) {
     await client.query("ROLLBACK");
@@ -191,14 +203,31 @@ async function save(client: pg.PoolClient, snapshot: RecordRow[], changes: Chang
   }
 }
 
-export async function registerShop(client: pg.PoolClient, input: unknown, confirmedSlug: string) {
+export async function registerShop(client: pg.PoolClient, input: unknown, confirmedSlug: string,
+  coordinates?: ShopCoordinates) {
+  const location = shopCoordinates.optional().parse(coordinates);
   const data = details.parse(input);
   const rows = await registry(client);
   const change = registration(data, rows);
   const id = change?.id ?? rows.find(row => row.slug === confirmedSlug)?.id;
   if (!id || planRegistration(data, rows).slug !== confirmedSlug) throw new RegistrationError("The registry changed.");
-  if (change) await save(client, rows, [change]);
+  if (!change && location) throw new RegistrationError("Supply the existing UUID to verify a location.");
+  if (change) await save(client, rows, [{ ...change, location }]);
   return { id, created: !!change };
+}
+
+// A reviewed location may accompany a move in the same transaction.
+export async function verifyShopLocation(client: pg.PoolClient, target: unknown, coordinates: unknown) {
+  const { updatedAt, ...item } = patch.extend({ updatedAt: field }).parse(target);
+  const location = shopCoordinates.parse(coordinates);
+  const rows = await registry(client);
+  const row = rows.find(candidate => candidate.id === item.id);
+  if (!row || row.updated_at !== updatedAt) throw new RegistrationError("The registry changed.");
+  const [edit] = prepareImport(item, rows);
+  const change: Change = edit ?? {
+    action: "location", id: row.id, slug: row.slug, before: row, data: values(row),
+  };
+  await save(client, rows, [{ ...change, location }]);
 }
 
 type Prompt = { question: (message: string) => Promise<string> };
@@ -217,7 +246,8 @@ async function manual(prompt: Prompt, rows: RecordRow[], action: Action, quick: 
     if (!row) throw new RegistrationError("Unknown branch.");
     if (action !== "update") {
       if (action !== "verify" && row.active === (action === "activate")) return [];
-      return [{ action, id: row.id, slug: row.slug, before: row, data: values(row) }];
+      return [{ action, id: row.id, slug: row.slug, before: row, data: values(row),
+        location: action === "activate" ? null : undefined }];
     }
     console.log("Enter keeps the current value. Type - to clear an optional field.");
   }
@@ -235,6 +265,7 @@ async function manual(prompt: Prompt, rows: RecordRow[], action: Action, quick: 
 function preview(change: Change) {
   const { action, slug, id, data, before } = change;
   console.log(action, slug, id);
+  if (change.location === null) console.log("Any previous pin will be cleared pending location review.");
   if (action === "activate" || action === "deactivate") {
     console.table([{ name: data.name, address: data.address, active: action === "activate" }]);
     return;

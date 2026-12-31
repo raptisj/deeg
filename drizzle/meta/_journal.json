@@ -120,6 +120,13 @@
       "when": 1798574462478,
       "tag": "0016_provisional_albums",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798724996520,
+      "tag": "0017_shop_locations",
+      "breakpoints": true
     }
   ]
 }
