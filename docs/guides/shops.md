@@ -65,7 +65,9 @@ Use the [repository skill](../../.agents/skills/deeg-shop-research/SKILL.md) in 
 
 > $deeg-shop-research Refresh the attached branch list. Keep the UUIDs, propose only verified changes and identify stale contacts separately.
 
-For refreshes, supply the relevant rows from **List**. The skill prepares JSON and separate Markdown notes in the Git-ignored `shop-reviews/` directory. It does not import, approve or publish anything. Review the sources, shop identity and contacts. Avoid private addresses, personal contact details, unconfirmed seller identities and unverified redirects.
+> $deeg-shop-research Check missing pins in this local registry export and independently recheck the moved shop at its new address. Keep the same UUID and include only supported changes.
+
+Location research is included for new shops, city batches and refreshes. Supply the original **option 8** export for the target environment and relevant **List** rows for contact comparisons. The skill uses the [location tools](shop-locations.md#choose-a-research-command) and prepares JSON and Markdown evidence in Git-ignored `shop-reviews/`. Check the notes for approximate positions, moves and gaps. Only the normal CLI batch confirmation is required. The skill does not import, approve or publish anything.
 
 Check a file without connecting to any database or opening Keychain.
 

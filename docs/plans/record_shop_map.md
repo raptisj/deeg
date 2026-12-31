@@ -1,6 +1,6 @@
 # Record shop map
 
-**Status** — Phase 1 adds database and validation support in migration `0017_shop_locations`. The migration has been applied locally and in production. Phase 2 adds [operator tools](../guides/shops.md#location-coverage-and-review) for coverage, exports and reviewed imports. Phases 3A and 3B cover [local matching and operator review](../guides/shop-locations.md). Migration `0018_overture_shop_locations` adds Overture as a source. The local and production exports confirm the Phase 3 selections and Phase 5 imports. The research skill update and public map are pending.
+**Status** — Phase 1 adds database and validation support in migration `0017_shop_locations`. The migration has been applied locally and in production. Phase 2 adds [operator tools](../guides/shops.md#location-coverage-and-review) for coverage, exports and reviewed imports. Phases 3A and 3B cover [local matching and operator review](../guides/shop-locations.md). Migration `0018_overture_shop_locations` adds Overture as a source. The local and production exports confirm the Phase 3 selections and Phase 5 imports. Phase 4 adds location research to the shop skill. The public map is pending.
 
 Add **List / Map** to **Discover → Record shops** for guests and signed-in listeners. Someone planning a trip can choose a city, see where shops cluster, zoom to a street and open a branch profile or directions. Keep List as the default and preserve the [existing shop experience](../product/record_shops.md).
 
@@ -129,7 +129,7 @@ The Git-ignored `shop-reviews/locations/phase-3c.md` links to the three `propose
 
 ## Phase 4 — Update the shop research skill
 
-Extend [deeg-shop-research](../../.agents/skills/deeg-shop-research/SKILL.md) so new registrations, refreshes and city batches always include location research. Support new registrations, missing-location batches, independent verification of existing points and relocations.
+The [deeg-shop-research skill](../../.agents/skills/deeg-shop-research/SKILL.md) includes location research for registrations, refreshes and city batches. The [local workflows](../guides/shop-locations.md#choose-a-research-command) cover missing locations, independent checks of existing pins and relocations.
 
 1. Confirm the physical branch and current address using local-language and Latin spellings. Continue existing contact checks when relevant.
 2. Compare OSM and Overture Places with official branch evidence. Record a confidence assessment with reasons, choose the best supported point using Phase 3C and document disagreements.
@@ -202,7 +202,7 @@ Start with the map disabled. After the local pilot and tests, check current cove
 - [x] Every existing branch assessed and every unresolved location documented.
 - [ ] Verified active public branches appear at the selected positions.
 - [ ] Local and production updates checked independently with unrelated data preserved.
-- [ ] CLI supports correction and the research skill covers future shops.
+- [x] CLI supports correction and the research skill covers future shops.
 - [ ] List and Map work for both audiences with correct visibility and private activity.
 - [ ] Clusters, popovers, sheets, navigation and failure handling verified.
 - [ ] Automated checks and real-device review completed.

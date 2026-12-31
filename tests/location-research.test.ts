@@ -1,7 +1,8 @@
 import { placeSchema, prepareComparison } from "../scripts/location-research/overture.mts";
 import { assessDraft } from "../scripts/location-research/draft.mts";
 import { expect, test } from "vitest";
-import { assess, attachNotes, render } from "../scripts/location-research/research.mts";
+import { recheck } from "../scripts/location-research/recheck.mts";
+import { assess, attachNotes, readIndex, render } from "../scripts/location-research/research.mts";
 import { makeMatcher } from "../scripts/location-research/match.mts";
 import { privateShopSlug } from "../src/lib/private-shop";
 
@@ -119,4 +120,25 @@ test("Overture compares aliases and numbered premises without changing OSM evide
   expect(check({ sources: [] }).results[0].kind).toBe("withheld");
   expect(placeSchema.safeParse({ ...place, latitude: 91 }).success).toBe(false);
   expect(placeSchema.safeParse({ ...place, confidence: -1 }).success).toBe(false);
+});
+
+test("rechecks a verified branch independently and looks up a proposed move against the original UUID", () => {
+  const saved = { ...branch, latitude: 38, longitude: 24, locationSource: "manual", locationVerifiedAt: "2026-12-30" };
+  const registry = { ...snapshot, branches: [saved] };
+  const lookup = readIndex(index);
+  const request = { id: branch.id };
+  const result = recheck(registry, [request], lookup);
+  expect(result).toMatchObject({ environment: snapshot.environment, exportedAt: snapshot.exportedAt,
+    rows: [{ id: branch.id, candidates: [{ evidence: shop }] }] });
+  expect(result.rows[0]).not.toHaveProperty("latitude");
+  const move = recheck(registry, [{ ...request, city: "Patras", address: "New Road 9" }], lookup);
+  expect(move.rows[0]).toMatchObject({ current: { address: branch.address }, city: "Patras",
+    address: "New Road 9", candidates: [] });
+  expect(saved.address).toBe(branch.address);
+  for (const invalid of [[request, request], [{ id: crypto.randomUUID() }], [{ ...request, latitude: 38 }]]) {
+    expect(() => recheck(registry, invalid, lookup)).toThrow();
+  }
+  for (const row of [{ ...saved, active: false }, { ...saved, slug: privateShopSlug }]) {
+    expect(() => recheck({ ...snapshot, branches: [row] }, [request], lookup)).toThrow("active public branch");
+  }
 });

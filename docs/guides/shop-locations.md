@@ -2,6 +2,37 @@
 
 These operator scripts work from [option 8 exports](shops.md#location-coverage-and-review). They read files locally and have no database connection. Run them from the repository root. Keep the unmodified exports, working files, review notes and approved files in Git-ignored `shop-reviews/locations/`. Separate local and production work. Never substitute a historical registration draft for a registry export.
 
+## Choose a research command
+
+The [shop research skill](../../.agents/skills/deeg-shop-research/SKILL.md) checks locations during registration and refresh. Use the dated local indexes below for Greece. Keep the original option 8 export unchanged.
+
+| Task | Local workflow |
+| --- | --- |
+| New shops or city batch | [Draft matching](#research-unregistered-branches) with no IDs or coordinates in the initial draft. Compare against active and inactive branches. |
+| All missing pins | [Registry matching](#run-a-pilot-and-review-the-full-registry) with `--all`. Already verified and inactive branches are skipped. |
+| Selected branches, independent checks or moves | Use `recheck.mts` below. This includes already verified branches. |
+
+For the first two workflows, append [`--places`](#compare-overture-places) to compare Overture and OSM. The map is optional. Choose the best supported position using the [location criteria](../plans/record_shop_map.md#phase-3c--investigate-remaining-gaps-individually) and document precision in the batch notes. The CLI confirms the entire import once.
+
+For an independent check, create a UTF-8 array of 1–100 requests using real UUIDs from one export. Use just `id` to check the current listing. For a confirmed move or rename, include the changed fields from `name`, `address`, `neighbourhood`, `city` and `country`. Keep saved coordinates out of the request.
+
+```json
+[
+  { "id": "550e8400-e29b-41d4-a716-446655440000" },
+  { "id": "550e8400-e29b-41d4-a716-446655440001", "address": "New Street 14" }
+]
+```
+
+Replace the example paths and choose a new output filename for each run.
+
+```sh
+root=shop-reviews/locations
+node scripts/location-research/recheck.mts "$root/local/registry-LOCAL.json" \
+  "$root/requests.json" "$root/extracts/places-RELEASE.ndjson" > "$root/recheck-local.json"
+```
+
+The output preserves each UUID, original address, proposed listing, extract versions and candidate evidence. Compare this evidence with the saved point before preparing a [minimal import](shops.md#json-contract). Keep a good existing pin if the new evidence is weaker. Never import the requests or evidence directly. A change to address, city or country clears the old pin unless the same patch supplies a replacement.
+
 ## Prepare the Greek data
 
 The Python tools and browser assets are separate from the application. This workflow uses Python 3.12, [pyosmium](https://docs.osmcode.org/pyosmium/latest/reference/File-Processing/) for OpenStreetMap objects and [Shapely](https://shapely.readthedocs.io/en/stable/manual.html#object.representative_point) for interior building points. Download the [Greece extract](https://download.geofabrik.de/europe/greece.html) once for both registries. No directory data goes to a geocoder. Keep the HTTP headers and dated extract for the review.
