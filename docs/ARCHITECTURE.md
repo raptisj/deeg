@@ -16,6 +16,10 @@
 - Only a visible album page requests missing insights. Server rendering and prefetching never trigger generation. Concurrent requests for the same interpretation share one provider call.
 - The server computes [related discoveries](AI.md#similarity) across the account’s eligible library on each read. It stores neither scores nor recommendations.
 
+## Shop directory map
+
+The [map renderer](../src/features/shops/shop-map-layers.ts) loads [MapLibre GL JS](https://maplibre.org/maplibre-gl-js/docs/) only when opening a map with pinned results. The existing public directory and signed-in shop reads select verified coordinates. Filtered results become GeoJSON in the browser with a local index per branch. Clustering runs in the MapLibre worker. React resolves selected indices to branch details and owner activity. The street map uses [OpenFreeMap](https://openfreemap.org/quick_start/) by default. The application does no runtime geocoding.
+
 ## Dashboard and offline behavior
 
 - PostgreSQL is the source of truth. [TanStack Query](../src/lib/queries.ts) keeps a separate in-memory cache per account. Active lists refresh on focus. Writes invalidate affected lists and related discoveries.

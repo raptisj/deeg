@@ -1,5 +1,5 @@
 import "server-only";
-import { verifiedContacts, visibleShop } from "./shop-visibility";
+import { verifiedContacts, verifiedLocation, visibleShop } from "./shop-visibility";
 import { randomUUID } from "node:crypto";
 import { fromOwnedRow } from "./metadata";
 import { latestScanId, scanTime } from "./scan-time";
@@ -31,7 +31,7 @@ export function shopRepository(db: NodePgDatabase, owner: { id: string }) {
       const rows = await db.select({
         ...shopFields, slug: shops.slug, latest, country: shops.country,
         // Aggregate separately so a branch with multiple links never multiplies scans.
-        contacts: verifiedContacts,
+        contacts: verifiedContacts, location: verifiedLocation,
         discoveries: count(scans.id), wanted: countDistinct(libraryItems.albumId),
       }).from(shops)
         .leftJoin(scans, and(eq(scans.shopId, shops.id), scope.scans, eq(scans.status, "completed")))

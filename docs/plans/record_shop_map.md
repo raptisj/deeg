@@ -1,6 +1,6 @@
 # Record shop map
 
-**Status** — Phase 1 adds database and validation support in migration `0017_shop_locations`. The migration has been applied locally and in production. Phase 2 adds [operator tools](../guides/shops.md#location-coverage-and-review) for coverage, exports and reviewed imports. Phases 3A and 3B cover [local matching and operator review](../guides/shop-locations.md). Migration `0018_overture_shop_locations` adds Overture as a source. The local and production exports confirm the Phase 3 selections and Phase 5 imports. Phase 4 adds location research to the shop skill. The public map is pending.
+**Status** — Phase 1 adds database and validation support in migration `0017_shop_locations`. The migration has been applied locally and in production. Phase 2 adds [operator tools](../guides/shops.md#location-coverage-and-review) for coverage, exports and reviewed imports. Phases 3A and 3B cover [local matching and operator review](../guides/shop-locations.md). Migration `0018_overture_shop_locations` adds Overture as a source. The local and production exports confirm the Phase 3 selections and Phase 5 imports. Phase 4 adds location research to the shop skill. Phase 6 adds a directory map available by default. Wider verification and rollout remain pending.
 
 Add **List / Map** to **Discover → Record shops** for guests and signed-in listeners. Someone planning a trip can choose a city, see where shops cluster, zoom to a street and open a branch profile or directions. Keep List as the default and preserve the [existing shop experience](../product/record_shops.md).
 
@@ -151,7 +151,7 @@ For future batches, start locally and use fresh exports for each environment.
 
 ## Phase 6 — Interactive directory
 
-Share a lazy-loaded map between the [signed-in directory](../../src/features/shops/directory.tsx) and [guest directory](../../src/features/shops/public-shops.tsx). Respect the existing Discover release switch and directory routes. Reuse the current filtered results, shop profiles and Directions links. Add verified coordinates to the existing directory responses through explicit field selection. No separate map API is needed.
+The [map](../../src/features/shops/shop-map.tsx) loads on demand when someone opens Map. It is shared between the [signed-in directory](../../src/features/shops/directory.tsx) and [guest directory](../../src/features/shops/public-shops.tsx). Respect the existing Discover release switch and directory routes. Reuse the current filtered results, shop profiles and Directions links. Add verified coordinates to the existing directory responses through explicit field selection. No separate map API is needed.
 
 ### Interaction
 
@@ -166,7 +166,7 @@ Share a lazy-loaded map between the [signed-in directory](../../src/features/sho
 
 Load map resources only on opening Map. Explain that tile requests expose the browser IP and viewed area to the provider. Request no GPS permission. Keep shop identifiers, search text and private activity out of provider requests. Keep private statistics in authenticated React state and enforce existing visibility rules on the server.
 
-Suggested files under `src/features/shops/` are `shop-view-switch.tsx`, `shop-map.tsx`, `shop-map-popup.tsx`, `shop-map-sheet.tsx` and `shop-map-layers.ts`. Put reusable validation and GeoJSON helpers in `src/lib/shop-coordinates.ts` and `src/lib/shop-map.ts`. Check current official documentation before pinning dependencies and updating the pnpm lockfile.
+The [view switch](../../src/features/shops/shop-view-switch.tsx) keeps return state within Discover. The [MapLibre renderer](../../src/features/shops/shop-map-layers.ts) clusters [anonymous GeoJSON points](../../src/lib/shop-map.ts) and shares one responsive details panel across screen sizes.
 
 ## Phase 7 — Verification
 
@@ -193,9 +193,9 @@ PUBLIC_DISCOVER_ENABLED=true pnpm test:e2e
 
 ## Phase 8 — Documentation and rollout
 
-Update [Product](../PRODUCT.md), [record shops](../product/record_shops.md), [operator instructions](../guides/shops.md), [Database](../DATABASE.md), [API](../API.md), [Security](../SECURITY.md), [Architecture](../ARCHITECTURE.md) and [Testing](../TESTING.md) as the corresponding work lands. Document the independent map release switch and configurable style URL in [Setup](../SETUP.md).
+Update [Product](../PRODUCT.md), [record shops](../product/record_shops.md), [operator instructions](../guides/shops.md), [Database](../DATABASE.md), [API](../API.md), [Security](../SECURITY.md), [Architecture](../ARCHITECTURE.md) and [Testing](../TESTING.md) as the corresponding work lands. Document the configurable map style URL in [Setup](../SETUP.md).
 
-Start with the map disabled. After the local pilot and tests, check current coverage, then enable the map and verify both directories. Disable the map independently if it fails. Keep the directory and verified locations intact.
+After the local pilot and tests, check current coverage and verify both directories. Confirm List remains available if Map fails. Keep the directory and verified locations intact.
 
 ## Completion checklist
 

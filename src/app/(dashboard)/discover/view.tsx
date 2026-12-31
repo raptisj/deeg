@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowLeft, Disc3, MapPin, Store } from "lucide-react";
 import { notFound } from "next/navigation";
 import { CityGuideSearch } from "@/features/shops/city-guide-search";
+import { ShopViewSwitch } from "@/features/shops/shop-view-switch";
 import { ShopDirectory } from "@/features/shops/directory";
 import { PublicShops } from "@/features/shops/public-shops";
 import type { PublicBranch } from "@/lib/shops";
@@ -23,15 +24,15 @@ export async function DirectoryPage({ slug }: { slug?: string }) {
     : (!slug || url) && <PublicShops listPath={listPath} branches={branches} url={url} signedIn={signedIn} />;
   const content = <>
     {!slug && <>
-      {enabled ? <>
+      {enabled ? (
         <Link href="/discover" prefetch={false} className="inline-flex items-center gap-2 font-semibold hover:underline">
           <ArrowLeft size={18} aria-hidden /> Discover
         </Link>
-        <h1 className="my-5">Record shops</h1>
-      </> : <>
-        <h1>Discover</h1>
-        <h2 className="mt-7 text-xl font-bold">Record shops</h2>
-      </>}
+      ) : <h1>Discover</h1>}
+      <div className={`flex flex-wrap items-center justify-between gap-3 ${enabled ? "my-5" : "mt-7 mb-4"}`}>
+        {enabled ? <h1 className="max-sm:text-2xl">Record shops</h1> : <h2 className="text-xl font-bold">Record shops</h2>}
+        <ShopViewSwitch />
+      </div>
       {guides.length > 0 && <nav aria-label="City guides" className="flex flex-wrap gap-x-6">
         {guides.map(guide => <GuideLink key={guide.slug} guide={guide} />)}
       </nav>}

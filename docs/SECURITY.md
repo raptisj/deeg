@@ -28,6 +28,8 @@
 
 Only register public business contacts. The [operator workflow](guides/shops.md) requires human confirmation of destinations before display. Validate HTTPS URLs and platform hosts, keep research notes out of the database and use external links without referrers. The browser sends the public destination address to Google Maps when Directions is opened.
 
+Opening Map loads the configured style and tiles in the browser. The provider receives the IP and viewed area. Requests use no referrer and contain no registry IDs, search terms or activity fields. No GPS permission is requested. Only verified coordinate pairs are selected for the directory. Location source, verification time and operator evidence stay out of responses. Map uses the same access rules as List.
+
 The server restricts the test branch to one account on reads and assignments. With public Discover enabled, guests can read active branches and verified contacts through an explicit field list. The private test branch stays excluded. Only public facts enter the shared in-process cache. The authenticated shop API continues to require a session. See [ingress and rollout](SETUP.md#public-record-shops). Registration is an operator command with no browser write endpoint. Shop recency, counts, Want results and album associations use only the authenticated account’s completed scans, assigned manual discoveries and Library status. Keep shop identifiers out of provider requests. Clearing a scan association preserves the scan. Ending an active selection leaves earlier associations intact.
 
 ## Public albums

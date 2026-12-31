@@ -15,6 +15,8 @@ import {
   type Branch,
 } from "@/lib/shops";
 import { changeView, useAlbumOrigin } from "../discovery/list-navigation";
+import { ShopMap } from "./shop-map";
+import { useShopView } from "./shop-view-switch";
 import { useShopFilters } from "./filters";
 import { useActiveShop } from "./active-shop";
 import { EditScanShop } from "./picker";
@@ -82,7 +84,8 @@ export function ShopDirectory({ listPath = "/discover", slug, shareUrl, fallback
     queryFn: ({ signal }) => request("/api/shops", shopList, { signal }),
   });
   const selected = list.data?.find((branch) => branch.slug === slug);
-  const { controls, recent, others } = useShopFilters(list.data);
+  const view = useShopView(slug);
+  const { controls, recent, others, search, city } = useShopFilters(list.data, view.restore);
   if (fallback && (list.isPending || list.isError)) {
     return <>
       {fallback}
@@ -96,7 +99,7 @@ export function ShopDirectory({ listPath = "/discover", slug, shareUrl, fallback
     <div className="space-y-6">
       {slug && (
         <Link
-          href={listPath} prefetch={false}
+          href={listPath + view.back} prefetch={false}
           aria-label="Back to Record shops"
           className="grid grid-cols-[1fr_auto_1fr] items-center max-md:-mx-2.5 max-md:-mt-4 max-md:mb-3 md:inline-flex md:gap-2 md:py-2 md:font-semibold md:hover:underline"
         >
@@ -137,7 +140,8 @@ export function ShopDirectory({ listPath = "/discover", slug, shareUrl, fallback
       ) : (
         <>
           {controls}
-          {[recent, others].map((group, i) =>
+          {view.map ? <ShopMap branches={[...recent, ...others]} search={search} city={city} /> :
+          [recent, others].map((group, i) =>
             group.length ? (
               <section key={i} className="mt-5">
                 <h3 className="mb-3 font-semibold">

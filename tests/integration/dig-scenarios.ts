@@ -35,9 +35,14 @@ export function digScenarios(db: NodePgDatabase) {
     const facts = { slug: id, name: "Records", address: "Road", neighbourhood: "Centre", city: "City", country: "GR" };
     await db.insert(shops).values({ ...facts, id, phone: "+302123456789" });
     const catalog = publicDiscoverRepository(db);
-    expect(await catalog.shop(id)).toEqual({ ...facts, contacts: {} });
-    await db.update(shops).set({ verifiedAt: new Date() }).where(eq(shops.id, id));
-    expect(await catalog.directory()).toContainEqual({ ...facts, contacts: { phone: "+302123456789", email: null } });
+    expect(await catalog.shop(id)).toEqual({ ...facts, contacts: {}, location: null });
+    const location = { latitude: 38, longitude: 23 };
+    await db.update(shops).set({ verifiedAt: new Date(), ...location, locationSource: "manual",
+      locationVerifiedAt: new Date() }).where(eq(shops.id, id));
+    const { owner } = await fixture();
+    const personal = await shopRepository(db, owner).list();
+    expect(personal.find(row => row.id === id)?.location).toEqual(location);
+    expect(await catalog.directory()).toContainEqual({ ...facts, location, contacts: { phone: "+302123456789", email: null } });
     await db.update(shops).set({ active: false }).where(eq(shops.id, id));
     expect(await catalog.shop(id)).toBeNull();
     expect((await catalog.directory()).some(shop => shop.slug === id)).toBe(false);

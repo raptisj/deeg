@@ -58,6 +58,7 @@ Open **About**, **Contact**, **Privacy** or **Terms** from the landing page foot
 - When a [city guide](product/record_shops.md#plan-a-trip) is available, choose it to explore shops by neighbourhood, get directions or share the guide. Choose **Browse record shops** to search the full directory. You can plan a trip without signing in.
 - On a shop page, choose **Directions** to open Google Maps. Verified websites, Instagram, Facebook, Discogs seller profiles, phone and email appear when available.
 
+- Switch between **List** and [**Map**](product/record_shops.md#browse-the-map) without losing your search. Choose a pin for directions or a shop profile. Shops without pins remain in List.
 - Open **Discover** to browse record shops. Recent shops show your last dig, discovery count and number of different albums currently on your Want list. If the directory is empty, you can still scan on Home.
 - Tap **Start digging** on a row or shop page to select that branch and return to Home. Opening a shop by name leaves your selection alone.
 - **Your discoveries here** groups visits by their local start date. Tap a visit heading for the whole dig or a preview cover for an album. **All** includes repeat scans. **Want** shows each currently wanted album once under its latest scan at this branch. Tap an album to open it and use the back arrow to return to the same view.

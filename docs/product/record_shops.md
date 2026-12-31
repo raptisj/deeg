@@ -8,6 +8,12 @@ When [public browsing](../SETUP.md#public-record-shops) is enabled, open **Disco
 
 Choose **Start digging** on a public profile to sign in. Return to the branch and choose **Start digging** again to begin. Browsing, sharing and signing in leave the active selection unchanged. If the branch closed, use **Record shops** to choose another one. Recent visits, Want counts and discoveries remain private. Private album pages still require sign-in. [Public albums](album_details.md#public-albums) have a separate release switch.
 
+## Browse the map
+
+Choose **Map** beside **Record shops**. Search and city filters carry across views. Numbered circles zoom in to nearby shops. Choose a shop from the list if several still overlap. Select a record to see the branch, get directions or open **View shop**. Returning from the profile restores the map position. **Show all results** fits the current matches.
+
+Some pins mark a building or nearby street. Use the listed address for directions. **List** includes shops without pins and remains available if tiles fail. Opening Map shares your IP and viewed area with the tile provider. The map never asks for your GPS location.
+
 ## Plan a trip
 
 Choose **Browse record shops** in Discover to search all cities. Every city with at least three active public shops gets a [guide](../SETUP.md#public-city-guides). Search **City guides** by city or country on Discover. Clear the search to see all guides. You can also open a guide from the directory or a shop in that city. In guides with several neighbourhoods, use the **Jump to a neighbourhood** dropdown to move to a section. Open directions or follow the shop name for its profile. **Share guide** shares the public city URL.

@@ -53,6 +53,8 @@ The browser harness enables the three credit switches with an empty MusicBrainz 
 
 ## Record shops
 
+Exercise [the map scenario](../tests/e2e/shop-map.spec.ts) in the disposable browser suite with the default style URL. Run with public Discover both on and off. Playwright intercepts the style request and supplies a local background. Check real-device gestures, Greek labels and production tile attribution separately before rollout.
+
 Check coordinate bounds, incomplete pairs, invalid sources and placeholders in Zod and PostgreSQL. Integration tests upgrade an existing branch, correct a pin without refreshing contacts, reject stale writes and exercise moves, deactivation and reactivation.
 
 Check coverage across Greek city aliases, inactive branches and the private test branch. Exercise menu exports and coordinate-only imports with stale addresses, mismatched environments, unchanged coordinates, concurrent edits and cancelled batches.

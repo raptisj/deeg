@@ -22,9 +22,9 @@ function savedCity() {
   }
 }
 
-export function useShopFilters(branches: Branch[] = []) {
-  const [preferredCity, setPreferredCity] = useState(savedCity);
-  const [search, setSearch] = useState("");
+export function useShopFilters(branches: Branch[] = [], initial?: { search: string; city: string } | null) {
+  const [preferredCity, setPreferredCity] = useState(() => initial?.city ?? savedCity());
+  const [search, setSearch] = useState(initial?.search ?? "");
   const { cities, city, recent, others } = filterShops(branches, preferredCity, search);
 
   const input = useRef<HTMLInputElement>(null);
@@ -115,5 +115,5 @@ export function useShopFilters(branches: Branch[] = []) {
     </div>
   );
 
-  return { controls, recent, others };
+  return { controls, recent, others, search, city };
 }

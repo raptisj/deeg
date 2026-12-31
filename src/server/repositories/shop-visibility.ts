@@ -13,6 +13,10 @@ export function visibleShop(owner: { id: string }) {
   ))`;
 }
 
+// Only the public point belongs in directory payloads. Keep provenance in the registry.
+export const verifiedLocation = sql`case when ${shops.locationVerifiedAt} is not null then
+  jsonb_build_object('latitude', ${shops.latitude}, 'longitude', ${shops.longitude}) end`;
+
 export const verifiedContacts = sql`case when ${shops.verifiedAt} is null then '{}'::jsonb else
   jsonb_build_object('phone', ${shops.phone}, 'email', ${shops.email}) ||
   coalesce((select jsonb_object_agg(${shopLinks.platform}, ${shopLinks.url})

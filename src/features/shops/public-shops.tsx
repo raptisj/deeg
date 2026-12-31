@@ -6,16 +6,16 @@ import { ArrowLeft, ArrowUpRight, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ShareLink } from "@/components/share-link";
 import { Input } from "@/components/ui/input";
+import { directions } from "@/lib/shop-map";
+import { MenuSelect } from "@/components/ui/select";
+import { ShopMap } from "./shop-map";
+import { useShopView } from "./shop-view-switch";
 import type { PublicBranch } from "@/lib/shops";
 
 export function ShopContacts({ branch }: { branch: PublicBranch }) {
-  const { address, city, country, contacts } = branch;
-  const params = new URLSearchParams({
-    api: "1",
-    destination: [address, city, country].join(", "),
-  });
+  const { contacts } = branch;
   const actions = [
-    ["Directions", "https://www.google.com/maps/dir/?" + params],
+    ["Directions", directions(branch)],
     ["Website", contacts.website],
     ["Instagram", contacts.instagram],
     ["Facebook", contacts.facebook],
@@ -51,11 +51,13 @@ export function ShopContacts({ branch }: { branch: PublicBranch }) {
 export function PublicShops({ listPath = "/discover", branches, url, signedIn }: {
   listPath?: string; branches: PublicBranch[]; url?: string; signedIn: boolean;
 }) {
-  const [query, setQuery] = useState("");
+  const view = useShopView(url ? branches[0]?.slug : undefined);
+  const [query, setQuery] = useState(view.restore?.search ?? "");
+  const [city, setCity] = useState(view.restore?.city ?? "");
   if (url) {
     const branch = branches[0];
     return <article className="space-y-5">
-      <Link href={listPath} prefetch={false} className="inline-flex items-center gap-2 font-semibold hover:underline">
+      <Link href={listPath + view.back} prefetch={false} className="inline-flex items-center gap-2 font-semibold hover:underline">
         <ArrowLeft size={18} aria-hidden /> Record shops
       </Link>
       <div className="flex flex-wrap items-center justify-between gap-5 rounded-2xl bg-accent p-6 md:p-9">
@@ -72,12 +74,18 @@ export function PublicShops({ listPath = "/discover", branches, url, signedIn }:
     </article>;
   }
   if (!branches.length) return <p className="mt-4">No record shops listed yet.</p>;
-  const matches = branches.filter(b => [b.name, b.address, b.neighbourhood, b.city, b.country]
+  const cities = [...new Set(branches.map(b => b.city))].sort((a,b) => a.localeCompare(b));
+  const matches = branches.filter(b => (!city || b.city === city) && [b.name, b.address, b.neighbourhood, b.city, b.country]
     .join(" ").toLowerCase().includes(query.trim().toLowerCase()));
   return <div className="mt-4 space-y-4">
-    <Input type="search" aria-label="Search record shops" placeholder="Search by shop, neighbourhood or city"
+    <div className="flex flex-wrap gap-2">
+      {view.styleUrl && cities.length > 1 && <MenuSelect aria-label="Filter by city" className="w-full sm:w-48"
+        value={city || "*"} onValueChange={value => setCity(value === "*" ? "" : value)}
+        options={[{ value: "*", label: "All cities" }, ...cities.map(name => ({ value: name, label: name }))]} />}
+      <Input type="search" maxLength={200} aria-label="Search record shops" placeholder="Search by shop, neighbourhood or city"
       value={query} onChange={event => setQuery(event.target.value)} className="w-full max-w-md rounded-xl border p-3" />
-    {matches.length ? <ul className="divide-y rounded-2xl border bg-card">
+    </div>
+    {matches.length ? view.map ? <ShopMap branches={matches} search={query} city={city} /> : <ul className="divide-y rounded-2xl border bg-card">
       {matches.map(branch => <li key={branch.slug}>
         <Link href={"/discover/shops/" + branch.slug} prefetch={false}
           className="group flex items-center justify-between gap-4 p-5 wrap-anywhere sm:p-6">

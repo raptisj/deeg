@@ -9,10 +9,10 @@ import { shopList } from "../../lib/shops";
 import { coverUrl } from "../metadata/cover-art";
 import { readCredits } from "./credits";
 import { verifiedSource } from "./metadata";
-import { publicBranch, verifiedContacts } from "./shop-visibility";
+import { publicBranch, verifiedContacts, verifiedLocation } from "./shop-visibility";
 
 const branch = shopList.element.pick({
-  slug: true, name: true, neighbourhood: true, address: true, city: true, country: true, contacts: true,
+  slug: true, name: true, neighbourhood: true, address: true, city: true, country: true, contacts: true, location: true,
 });
 
 // Use the last confirmed archive URL even when the private check is due.
@@ -32,7 +32,7 @@ export function publicDiscoverRepository(db: Pick<NodePgDatabase, "select">) {
   async function branches(slug?: string) {
     const rows = await db.select({
       slug: shops.slug, name: shops.name, neighbourhood: shops.neighbourhood,
-      address: shops.address, city: shops.city, country: shops.country, contacts: verifiedContacts,
+      address: shops.address, city: shops.city, country: shops.country, contacts: verifiedContacts, location: verifiedLocation,
     }).from(shops).where(and(publicBranch, eq(shops.active, true),
       slug === undefined ? undefined : eq(shops.slug, slug)))
       .orderBy(asc(shops.name), asc(shops.address));

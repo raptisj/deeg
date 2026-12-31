@@ -87,6 +87,10 @@ Delivery is best effort. Events share a pseudonymous account ID and omit album, 
 
 ## Public record shops
 
+The shop directory opens in List view by default. Map is available without extra configuration. Open `/discover?view=map` for signed-in browsing when public Discover is off, or `/discover/shops?view=map` when public Discover is on.
+
+`SHOP_MAP_STYLE_URL` defaults to `https://tiles.openfreemap.org/styles/positron`. Use a trusted public HTTPS MapLibre style with no secrets. A malformed URL disables the switch. Check all style resources and attribution before changing providers. [OpenFreeMap setup](https://openfreemap.org/quick_start/)
+
 Guest browsing is off by default. To preview locally, set `PUBLIC_DISCOVER_ENABLED=true` and restart. Discover uses `/discover`, the shop directory uses `/discover/shops` and branch profiles use `/discover/shops/[slug]`. No migration or manual ID list is needed. Canonical and shared links use `BETTER_AUTH_URL`.
 
 Before production rollout, confirm the ingress overwrites a single client IP header on every access path and blocks direct origin access. Set `DISCOVER_CLIENT_IP_HEADER` to that header name only after verification. Never trust a client-supplied forwarding chain. A missing or invalid value for a configured header returns 503. With no header configured all visitors share one budget, suitable for local testing only.
