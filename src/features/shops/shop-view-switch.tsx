@@ -1,12 +1,13 @@
 "use client";
 
+import type { ShopQuery } from "./shop-search";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { List, Map as MapIcon } from "lucide-react";
 import type { Camera } from "@/lib/shop-map";
 import { Button } from "@/components/ui/button";
 
-type MapReturn = { slug: string; camera: Camera; search: string; city: string };
+type MapReturn = ShopQuery & { slug: string; camera: Camera; city: string };
 const views = [{ name: "List", Icon: List, map: false }, { name: "Map", Icon: MapIcon, map: true }];
 const Context = createContext<{
   styleUrl: string | null;

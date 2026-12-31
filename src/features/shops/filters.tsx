@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Search, X } from "lucide-react";
+import { ShopSearch, type ShopQuery } from "./shop-search";
 import { Input } from "@/components/ui/input";
 import { MenuSelect } from "@/components/ui/select";
 import { filterShops, type Branch } from "@/lib/shops";
@@ -22,9 +23,12 @@ function savedCity() {
   }
 }
 
-export function useShopFilters(branches: Branch[] = [], initial?: { search: string; city: string } | null) {
+export function useShopFilters(branches: Branch[] = [], directory?: { restore: (ShopQuery & { city: string }) | null }) {
+  const initial = directory?.restore;
   const [preferredCity, setPreferredCity] = useState(() => initial?.city ?? savedCity());
-  const [search, setSearch] = useState(initial?.search ?? "");
+  const [{ search, selectedSlug }, setQuery] = useState<ShopQuery>({
+    search: initial?.search ?? "", selectedSlug: initial?.selectedSlug,
+  });
   const { cities, city, recent, others } = filterShops(branches, preferredCity, search);
 
   const input = useRef<HTMLInputElement>(null);
@@ -33,7 +37,7 @@ export function useShopFilters(branches: Branch[] = [], initial?: { search: stri
 
   function toggleSearch() {
     if (showSearch) {
-      setSearch("");
+      setQuery({ search: "" });
       setSearchOpen(false);
     } else {
       // Focus during the tap so mobile browsers open the keyboard.
@@ -43,6 +47,7 @@ export function useShopFilters(branches: Branch[] = [], initial?: { search: stri
   }
 
   function chooseCity(value: string) {
+    setQuery({ search });
     setPreferredCity(value);
     try {
       if (value) localStorage.setItem(cityKey, value);
@@ -70,22 +75,20 @@ export function useShopFilters(branches: Branch[] = [], initial?: { search: stri
             onValueChange={(value) => chooseCity(value === "all" ? "" : value.slice(cityPrefix.length))}
           />
         )}
-        <label className={cn(
-          "flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border bg-card px-3 focus-within:ring-2",
+        <div className={cn(
+          "relative flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border bg-card px-3 focus-within:ring-2",
           !showSearch && "max-md:hidden",
         )}>
           <Search size={16} aria-hidden className="shrink-0 text-muted-foreground" />
-          <Input
-            ref={input}
-            type="search"
-            aria-label="Search shops"
-            placeholder="Search shops"
-            maxLength={200}
-            className="w-full text-base outline-none"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-        </label>
+          {directory ? (
+            <ShopSearch input={input} label="Search shops" className="w-full text-base outline-none"
+              search={search} matches={[...recent, ...others]} onChange={setQuery} />
+          ) : (
+            <Input ref={input} type="search" aria-label="Search shops" placeholder="Search shops"
+              maxLength={200} className="w-full text-base outline-none" value={search}
+              onChange={event => setQuery({ search: event.target.value })} />
+          )}
+        </div>
         {cities.length > 1 && (
           <Button
             type="button"
@@ -107,7 +110,7 @@ export function useShopFilters(branches: Branch[] = [], initial?: { search: stri
       {!recent.length && !others.length && (
         <p role="status" className="mt-4 text-sm">
           No matching shops.{" "}
-          <button type="button" className="font-semibold underline" onClick={() => setSearch("")}>
+          <button type="button" className="font-semibold underline" onClick={() => setQuery({ search: "" })}>
             Clear search
           </button>
         </p>
@@ -115,5 +118,9 @@ export function useShopFilters(branches: Branch[] = [], initial?: { search: stri
     </div>
   );
 
-  return { controls, recent, others, search, city };
+  const selected = (branch: Branch) => branch.slug === selectedSlug;
+  return { controls, search, city, selectedSlug,
+    recent: selectedSlug ? recent.filter(selected) : recent,
+    others: selectedSlug ? others.filter(selected) : others,
+  };
 }

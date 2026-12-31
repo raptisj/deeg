@@ -8,6 +8,10 @@ When [public browsing](../SETUP.md#public-record-shops) is enabled, open **Disco
 
 Choose **Start digging** on a public profile to sign in. Return to the branch and choose **Start digging** again to begin. Browsing, sharing and signing in leave the active selection unchanged. If the branch closed, use **Record shops** to choose another one. Recent visits, Want counts and discoveries remain private. Private album pages still require sign-in. [Public albums](album_details.md#public-albums) have a separate release switch.
 
+## Search for a branch
+
+In **List** or **Map**, type at least four characters to see suggestions from the shops already loaded for the selected city. Check the address and choose a branch to show just that shop. You can also use the arrow keys and **Enter**. **Escape** dismisses suggestions without clearing your search. Edit or clear the text to see other matches. Choosing a suggestion leaves your active shop unchanged.
+
 ## Browse the map
 
 Choose **Map** beside **Record shops** to explore branches by location. Switching between **List** and **Map** keeps your search and city filters. See the [record shop map guide](record_shop_map.md) for overlapping pins, directions, missing locations and privacy.

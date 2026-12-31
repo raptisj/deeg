@@ -1,5 +1,6 @@
 "use client";
 
+import type { ShopQuery } from "./shop-search";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, LocateFixed, MapPin, X } from "lucide-react";
@@ -10,7 +11,7 @@ import type { mountMap } from "./shop-map-layers";
 import { useShopView } from "./shop-view-switch";
 
 type MapBranch = PublicBranch & Partial<Pick<Branch, "lastScan" | "discoveries" | "wanted">>;
-type Props = { branches: MapBranch[]; search: string; city: string };
+type Props = ShopQuery & { branches: MapBranch[]; city: string };
 const emptySelection: number[] = [];
 type Controller = ReturnType<typeof mountMap>;
 
@@ -48,7 +49,7 @@ export function ShopMap(props: Props) {
   </section>;
 }
 
-function MapCanvas({ branches, search, city, points, styleUrl, retry }: Props & {
+function MapCanvas({ branches, search, city, selectedSlug, points, styleUrl, retry }: Props & {
   points: ReturnType<typeof shopPoints>; styleUrl: string; retry: () => void;
 }) {
   const { switchTo, remember, restore } = useShopView();
@@ -158,7 +159,7 @@ function MapCanvas({ branches, search, city, points, styleUrl, retry }: Props & 
           <Button size="sm" asChild><Link prefetch={false} href={"/discover/shops/" + branch.slug}
             onNavigate={() => {
               const camera = controller.current?.camera();
-              if (camera) remember({ slug: branch.slug, camera, search, city });
+              if (camera) remember({ slug: branch.slug, camera, search, city, selectedSlug });
             }}>View shop</Link></Button>
           <a className="inline-flex items-center gap-1 font-semibold hover:underline" target="_blank"
             rel="noopener noreferrer" href={directions(branch)}>Directions <ArrowUpRight size={15} aria-hidden /></a>

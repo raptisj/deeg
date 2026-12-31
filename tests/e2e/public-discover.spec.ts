@@ -26,7 +26,8 @@ test("guest directory, canonical profile and sign-in return keep digs private", 
     await page.goto("/");
     await page.getByRole("link", { name: "Discover", exact: true }).click();
     await page.getByRole("link", { name: /Browse record shops/ }).click();
-    await page.getByRole("searchbox").fill("Athens");
+    await page.getByRole("combobox", { name: "Search record shops" }).fill("Athens");
+    await page.getByRole("option", { name: /Sound Room/ }).click();
     await page.getByRole("link", { name: /Sound Room/ }).click();
     await expect(page).toHaveURL(path);
     await expect(page.getByRole("heading", { name: "Sound Room" })).toBeVisible();
@@ -57,7 +58,12 @@ test("guest directory, canonical profile and sign-in return keep digs private", 
     await expect(page.getByRole("heading", { name: "Your discoveries here" })).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem("deeg-active-shop"))).toBeNull();
     await page.route("**/api/shops", route => route.fulfill({ status: 503 }));
-    await page.reload();
+    // The guest journey and signed-in reload share the Discover request budget.
+    const reloadResponse = await page.reload();
+    if (reloadResponse?.status() === 429) {
+      await new Promise(resolve => setTimeout(resolve, 1000 * Number(reloadResponse.headers()["retry-after"])));
+      await page.reload();
+    }
     await expect(page.getByText("Couldn’t load your activity. Retry")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Sound Room" })).toBeVisible();
   } finally {

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ShareLink } from "@/components/share-link";
-import { Input } from "@/components/ui/input";
+import { ShopSearch, type ShopQuery } from "./shop-search";
 import { directions } from "@/lib/shop-map";
 import { MenuSelect } from "@/components/ui/select";
 import { ShopMap } from "./shop-map";
@@ -52,7 +52,9 @@ export function PublicShops({ listPath = "/discover", branches, url, signedIn }:
   listPath?: string; branches: PublicBranch[]; url?: string; signedIn: boolean;
 }) {
   const view = useShopView(url ? branches[0]?.slug : undefined);
-  const [query, setQuery] = useState(view.restore?.search ?? "");
+  const [{ search, selectedSlug }, setQuery] = useState<ShopQuery>({
+    search: view.restore?.search ?? "", selectedSlug: view.restore?.selectedSlug,
+  });
   const [city, setCity] = useState(view.restore?.city ?? "");
   if (url) {
     const branch = branches[0];
@@ -75,17 +77,20 @@ export function PublicShops({ listPath = "/discover", branches, url, signedIn }:
   }
   if (!branches.length) return <p className="mt-4">No record shops listed yet.</p>;
   const cities = [...new Set(branches.map(b => b.city))].sort((a,b) => a.localeCompare(b));
-  const matches = branches.filter(b => (!city || b.city === city) && [b.name, b.address, b.neighbourhood, b.city, b.country]
-    .join(" ").toLowerCase().includes(query.trim().toLowerCase()));
+  const suggestions = branches.filter(b => (!city || b.city === city) && [b.name, b.address, b.neighbourhood, b.city, b.country]
+    .join(" ").toLowerCase().includes(search.trim().toLowerCase()));
+  const matches = selectedSlug ? suggestions.filter(b => b.slug === selectedSlug) : suggestions;
   return <div className="mt-4 space-y-4">
     <div className="flex flex-wrap gap-2">
       {view.styleUrl && cities.length > 1 && <MenuSelect aria-label="Filter by city" className="w-full sm:w-48"
-        value={city || "*"} onValueChange={value => setCity(value === "*" ? "" : value)}
+        value={city || "*"} onValueChange={value => { setQuery({ search }); setCity(value === "*" ? "" : value); }}
         options={[{ value: "*", label: "All cities" }, ...cities.map(name => ({ value: name, label: name }))]} />}
-      <Input type="search" maxLength={200} aria-label="Search record shops" placeholder="Search by shop, neighbourhood or city"
-      value={query} onChange={event => setQuery(event.target.value)} className="w-full max-w-md rounded-xl border p-3" />
+      <div className="relative w-full max-w-md">
+        <ShopSearch label="Search record shops" placeholder="Search by shop, neighbourhood or city"
+          search={search} matches={suggestions} onChange={setQuery} className="w-full rounded-xl border p-3" />
+      </div>
     </div>
-    {matches.length ? view.map ? <ShopMap branches={matches} search={query} city={city} /> : <ul className="divide-y rounded-2xl border bg-card">
+    {matches.length ? view.map ? <ShopMap branches={matches} search={search} city={city} selectedSlug={selectedSlug} /> : <ul className="divide-y rounded-2xl border bg-card">
       {matches.map(branch => <li key={branch.slug}>
         <Link href={"/discover/shops/" + branch.slug} prefetch={false}
           className="group flex items-center justify-between gap-4 p-5 wrap-anywhere sm:p-6">

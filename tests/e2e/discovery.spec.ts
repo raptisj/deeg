@@ -500,7 +500,7 @@ async function checkShopFilters(page: Page) {
   await page.route("**/api/shops", route => route.fulfill({ json: shops }));
   await page.goto(directoryPath);
   const city = page.getByRole("combobox", { name: "Filter by city" });
-  const search = page.getByRole("searchbox", { name: "Search shops" });
+  const search = page.getByLabel("Search shops", { exact: true }).and(page.locator("input"));
   const mobile = page.viewportSize()!.width < 768;
   const open = page.getByRole("button", { name: "Search shops", exact: true });
   async function startSearch() {

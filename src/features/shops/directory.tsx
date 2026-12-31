@@ -85,7 +85,7 @@ export function ShopDirectory({ listPath = "/discover", slug, shareUrl, fallback
   });
   const selected = list.data?.find((branch) => branch.slug === slug);
   const view = useShopView(slug);
-  const { controls, recent, others, search, city } = useShopFilters(list.data, view.restore);
+  const { controls, recent, others, search, city, selectedSlug } = useShopFilters(list.data, view);
   if (fallback && (list.isPending || list.isError)) {
     return <>
       {fallback}
@@ -140,7 +140,7 @@ export function ShopDirectory({ listPath = "/discover", slug, shareUrl, fallback
       ) : (
         <>
           {controls}
-          {view.map ? <ShopMap branches={[...recent, ...others]} search={search} city={city} /> :
+          {view.map ? <ShopMap branches={[...recent, ...others]} search={search} city={city} selectedSlug={selectedSlug} /> :
           [recent, others].map((group, i) =>
             group.length ? (
               <section key={i} className="mt-5">
@@ -155,7 +155,7 @@ export function ShopDirectory({ listPath = "/discover", slug, shareUrl, fallback
                       className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6"
                     >
                       <Link
-                        href={"/discover/shops/" + branch.slug}
+                        prefetch={false} href={"/discover/shops/" + branch.slug}
                         className="group min-w-0 flex-[1_1_16rem] wrap-anywhere"
                       >
                         <span className="text-lg font-bold group-hover:underline">
