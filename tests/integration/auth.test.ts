@@ -1,3 +1,4 @@
+import { locationImportScenario } from "./shop-locations";
 import { devSeedScenario } from "./seed-dev";
 import { snapshot, synchronize } from "../../scripts/vocabulary.mjs";
 import { digScenarios } from "./dig-scenarios";
@@ -221,6 +222,7 @@ test("shop management previews, cancels and applies atomic changes while keeping
       "",
       "",
       "",
+      "", // Keep location
       "y",
     ]);
     expect(await links()).toEqual([{ platform: "instagram" }]);
@@ -249,6 +251,8 @@ test("shop management previews, cancels and applies atomic changes while keeping
     client.release();
   }
 });
+
+test("shop location exports, reviews, corrections and atomic imports", () => locationImportScenario(pool));
 
 const missingLocation = {
   latitude: null, longitude: null, location_source: null, location_verified_at: null,

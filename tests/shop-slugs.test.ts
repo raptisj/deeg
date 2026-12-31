@@ -52,7 +52,7 @@ test("validate platform profiles, website and contacts before database access", 
 test("UUID patches preserve unspecified contacts, reject duplicates and reserve proposed slugs", () => {
   const id = "550e8400-e29b-41d4-a716-446655440000";
   const old = { ...branch, id, slug: "original", active: true, verified_at: null, updated_at: "initial",
-    website: "https://shop.example.org" };
+    latitude: null, longitude: null, locationSource: null, locationVerifiedAt: null, website: "https://shop.example.org" };
   expect(prepareImport({ id, website: null, name: "New" }, [old])[0]).toMatchObject({
     slug: "original", id, data: { name: "New", website: old.website },
   });

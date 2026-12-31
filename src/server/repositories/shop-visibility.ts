@@ -3,8 +3,9 @@ import { ne, sql } from "drizzle-orm";
 import { shopLinks, shops } from "../../db/schema/app";
 import { user } from "../../db/schema/auth";
 
-// The stable slug identifies the same branch in both registries, even after a rename.
-export const publicBranch = ne(shops.slug, 'johns-test-shop-skg');
+import { privateShopSlug } from "../../lib/private-shop";
+
+export const publicBranch = ne(shops.slug, privateShopSlug);
 
 export function visibleShop(owner: { id: string }) {
   return sql`(${publicBranch} or exists (

@@ -9,15 +9,12 @@ import pg from "pg";
 import { productionConnection, verifyProductionSession } from "./production-db.mjs";
 import { z } from "zod";
 
-const field = z.string().trim().min(1).max(200).regex(/^[^\p{Cc}]+$/u);
-const branch = z.strictObject({
-  name: field, address: field, neighbourhood: field, city: field, country: field,
-});
+import {
+  branch, checkExport, coverage, field, locationFields, RegistrationError, researchExport, saveExport,
+} from "./shop-locations.mts";
 
 type Branch = z.infer<typeof branch>;
 type Registered = Branch & { id: string; slug: string; active: boolean };
-
-class RegistrationError extends Error {}
 
 const greek: Record<string, string> = {
   α: "a", β: "v", γ: "g", δ: "d", ε: "e", ζ: "z", η: "i", θ: "th",
@@ -67,11 +64,20 @@ const optional = contacts.keyof().options;
 const platforms = Object.keys(links) as (keyof typeof links)[];
 const fields = [...required, ...optional];
 const details = branch.extend(contacts.shape);
-const patch = details.partial().extend({ id: z.uuid() });
-const entry = z.union([details, patch]);
-const batch = z.array(entry).min(1).max(100);
+const patch = details.partial().extend({ id: z.uuid().toLowerCase() });
+const coordinatePatch = shopCoordinates.safeExtend({ id: patch.shape.id });
+const entry = z.union([details, patch, shopCoordinates.safeExtend(details.shape), shopCoordinates.safeExtend(patch.shape)]);
+const batch = z.array(entry).min(1).max(100).refine(items => {
+  const ids = items.flatMap(item => "id" in item ? [item.id] : []);
+  return new Set(ids).size === ids.length;
+}, "Unknown or repeated shop UUID.");
+const stored = branch.extend({
+  id: z.uuid(), slug: field, active: z.boolean(), updated_at: field, verified_at: field.nullable(),
+  ...locationFields, phone: contacts.shape.phone, email: contacts.shape.email,
+  links: contacts.omit({ phone: true, email: true }),
+});
 type Details = z.infer<typeof details>;
-type RecordRow = Registered & Details & { updated_at: string; verified_at: string | null };
+type RecordRow = Omit<z.infer<typeof stored>, "links"> & Details;
 type Action = "register" | "update" | "activate" | "deactivate" | "verify";
 type Change = { action: Action | "location"; location?: ShopCoordinates | null; id: string; slug: string; data: Details; before?: RecordRow };
 
@@ -82,68 +88,81 @@ export function parseImport(input: unknown) {
 async function registry(client: pg.PoolClient) {
   const result = await client.query(`
     SELECT s.id, s.slug, s.name, s.address, s.neighbourhood, s.city, s.country, s.active,
+      s.latitude, s.longitude, s.location_source AS "locationSource", s.location_verified_at::text AS "locationVerifiedAt",
       s.phone, s.email, s.updated_at::text, s.verified_at::text,
       coalesce((SELECT jsonb_object_agg(platform, url) FROM public.shop_links WHERE shop_id=s.id), '{}') AS links
     FROM public.shops s ORDER BY s.name, s.address, s.id`);
-  const row = branch.extend({
-    id: z.uuid(), slug: field, active: z.boolean(), updated_at: field, verified_at: field.nullable(),
-    phone: contacts.shape.phone, email: contacts.shape.email,
-    links: contacts.omit({ phone: true, email: true }),
-  });
-  return row.array().parse(result.rows).map(({ links, ...shop }) => ({ ...shop, ...links }));
+  return stored.array().parse(result.rows).map(({ links, ...shop }) => ({ ...shop, ...links }));
+}
+
+function sameLocation(row: RecordRow, point: ShopCoordinates | null) {
+  return row.latitude === (point?.latitude ?? null) && row.longitude === (point?.longitude ?? null)
+    && row.locationSource === (point?.locationSource ?? null);
 }
 
 function values(row: Details) {
   return details.parse(Object.fromEntries(fields.map(key => [key, row[key] ?? null])));
 }
 
-function update(row: RecordRow, data: Details, rows: Registered[]): Change | undefined {
-  const conflicts = rows.filter(other => other.id !== row.id);
-  if (planRegistration(data, conflicts).existingId) throw new RegistrationError("Conflicting branch.");
-  if (!fields.some(key => (data[key] ?? null) !== (row[key] ?? null))) return;
+function update(row: RecordRow, data: Details, rows: Registered[], point?: ShopCoordinates | null): Change | undefined {
+  const edited = fields.some(key => (data[key] ?? null) !== (row[key] ?? null));
+  if (edited && planRegistration(data, rows.filter(other => other.id !== row.id)).existingId) {
+    throw new RegistrationError("Conflicting branch.");
+  }
   const moved = data.address !== row.address || data.city !== row.city || data.country !== row.country;
-  return { action: "update", id: row.id, slug: row.slug, before: row, data,
-    location: moved ? null : undefined };
+  let location = point;
+  if (moved) location ??= null;
+  else if (location !== undefined && sameLocation(row, location)) location = undefined;
+  if (!edited && location === undefined) return;
+  return { action: edited ? "update" : "location", id: row.id, slug: row.slug, before: row, data, location };
 }
 
-function registration(data: Details, rows: RecordRow[]): Change | undefined {
+function registration(data: Details, rows: RecordRow[], location?: ShopCoordinates): Change | undefined {
   const { existingId, slug } = planRegistration(data, rows);
   if (existingId) {
     const old = rows.find(row => row.id === existingId)!;
+    if (location && !sameLocation(old, location)) throw new RegistrationError("Supply the existing UUID to edit a location.");
     if (optional.some(key => data[key] != null && data[key] !== old[key])) {
       throw new RegistrationError("Branch already exists. Supply its UUID to edit contacts.");
     }
     return;
   }
-  return { action: "register", id: randomUUID(), slug, data };
+  return { action: "register", id: randomUUID(), slug, data, location };
 }
 
 export function prepareImport(input: unknown, rows: RecordRow[]) {
+  return planImport(parseImport(input), rows);
+}
+
+function planImport(items: z.infer<typeof batch>, rows: RecordRow[]) {
   const planned = [...rows];
   const changes: Change[] = [];
-  const seen = new Set<string>();
-  for (const item of parseImport(input)) {
+
+  for (const item of items) {
+    const point = "latitude" in item ? {
+      latitude: item.latitude, longitude: item.longitude, locationSource: item.locationSource,
+    } : undefined;
     let change: Change | undefined;
     if ("id" in item) {
       const row = rows.find(row => row.id === item.id);
-      if (!row || seen.has(item.id)) throw new RegistrationError("Unknown or repeated shop UUID.");
-      seen.add(item.id);
+      if (!row) throw new RegistrationError("Unknown or repeated shop UUID.");
       const data = values(row);
       for (const key of fields) {
         const value = item[key];
         if (value != null) data[key] = value;
       }
-      change = update(row, data, planned);
+      change = update(row, data, planned, point);
     } else {
-      change = registration(item, planned);
+      change = registration(values(item), planned, point);
     }
     if (!change) continue;
     changes.push(change);
     if (change.before) {
       const index = planned.findIndex(row => row.id === change.id);
-      planned[index] = { ...change.before, ...change.data };
+      planned[index] = { ...change.before, ...change.data, ...change.location };
     } else {
-      planned.push({ ...change.data, id: change.id, slug: change.slug, active: true, updated_at: "", verified_at: null });
+      planned.push({ ...change.data, id: change.id, slug: change.slug, active: true, updated_at: "", verified_at: null,
+        latitude: null, longitude: null, locationSource: null, locationVerifiedAt: null, ...point });
     }
   }
   return changes;
@@ -208,11 +227,10 @@ export async function registerShop(client: pg.PoolClient, input: unknown, confir
   const location = shopCoordinates.optional().parse(coordinates);
   const data = details.parse(input);
   const rows = await registry(client);
-  const change = registration(data, rows);
+  const change = registration(data, rows, location);
   const id = change?.id ?? rows.find(row => row.slug === confirmedSlug)?.id;
   if (!id || planRegistration(data, rows).slug !== confirmedSlug) throw new RegistrationError("The registry changed.");
-  if (!change && location) throw new RegistrationError("Supply the existing UUID to verify a location.");
-  if (change) await save(client, rows, [{ ...change, location }]);
+  if (change) await save(client, rows, [change]);
   return { id, created: !!change };
 }
 
@@ -223,11 +241,7 @@ export async function verifyShopLocation(client: pg.PoolClient, target: unknown,
   const rows = await registry(client);
   const row = rows.find(candidate => candidate.id === item.id);
   if (!row || row.updated_at !== updatedAt) throw new RegistrationError("The registry changed.");
-  const [edit] = prepareImport(item, rows);
-  const change: Change = edit ?? {
-    action: "location", id: row.id, slug: row.slug, before: row, data: values(row),
-  };
-  await save(client, rows, [{ ...change, location }]);
+  await save(client, rows, prepareImport({ ...item, ...location }, rows));
 }
 
 type Prompt = { question: (message: string) => Promise<string> };
@@ -235,10 +249,13 @@ type Prompt = { question: (message: string) => Promise<string> };
 async function readFileEntries(path: string) {
   const file = await readFile(path, "utf8");
   if (file.length > 1_000_000) throw new RegistrationError("Import exceeds one million characters.");
-  return parseImport(JSON.parse(file));
+  return JSON.parse(file) as unknown;
 }
 
 async function manual(prompt: Prompt, rows: RecordRow[], action: Action, quick: boolean) {
+  console.log("Check for alternate spellings and inactive branches first.");
+  console.table(rows.map(({ id, slug, name, address, city, active, verified_at, locationVerifiedAt }) =>
+    ({ id, slug, name, address, city, active, verified_at, locationVerifiedAt })));
   let row: RecordRow | undefined;
   if (action !== "register") {
     const target = (await prompt.question("Shop UUID or slug: ")).trim();
@@ -257,15 +274,39 @@ async function manual(prompt: Prompt, rows: RecordRow[], action: Action, quick: 
     if (answer) input[key] = answer === "-" && !required.some(field => field === key) ? null : answer;
   }
   const data = details.parse(input);
-  const change = row ? update(row, data, rows) : registration(data, rows);
+  const point = quick ? undefined : await manualLocation(prompt, row);
+  const change = row ? update(row, data, rows, point) : registration(data, rows, point ?? undefined);
   if (!row && !change) console.log("Already registered", planRegistration(data, rows).existingId);
   return change ? [change] : [];
+}
+
+function describeLocation(row: Partial<ShopCoordinates> | RecordRow) {
+  return row.latitude == null ? "none" : [row.latitude, row.longitude, row.locationSource].join(", ");
+}
+
+async function manualLocation(prompt: Prompt, row?: RecordRow) {
+  const answer = (await prompt.question(row
+    ? "Latitude [" + describeLocation(row) + "] (Enter keeps unless moved, - removes): "
+    : "Verified latitude (Enter skips): ")).trim();
+  if (!answer) return;
+  if (row && answer === "-") return null;
+  const decimal = z.string().trim().regex(/^[+-]?(?:\d+\.?\d*|\.\d+)$/).transform(Number);
+  return shopCoordinates.parse({
+    latitude: decimal.parse(answer),
+    longitude: decimal.parse(await prompt.question("Longitude: ")),
+    locationSource: (await prompt.question("Source (openstreetmap, official_website, manual): ")).trim(),
+  });
 }
 
 function preview(change: Change) {
   const { action, slug, id, data, before } = change;
   console.log(action, slug, id);
-  if (change.location === null) console.log("Any previous pin will be cleared pending location review.");
+  if (change.location !== undefined) {
+    console.table([{ name: data.name, address: data.address, city: data.city, country: data.country,
+      from: before ? describeLocation(before) : "none",
+      to: change.location ? describeLocation(change.location) : "remove pin" }]);
+    if (action === "location") return;
+  }
   if (action === "activate" || action === "deactivate") {
     console.table([{ name: data.name, address: data.address, active: action === "activate" }]);
     return;
@@ -278,23 +319,50 @@ function preview(change: Change) {
   console.log("Confirm only after checking the full branch and its public links. This records verification today.");
 }
 
+async function reviewImport(input: unknown, rows: RecordRow[], prompt: Prompt,
+  production: boolean, coordinatesOnly = false) {
+  const items = parseImport(input);
+  const ids = items.flatMap(item => "id" in item && "latitude" in item ? [item.id] : []);
+  if (coordinatesOnly && !coordinatePatch.array().safeParse(items).success) {
+    throw new RegistrationError("Provide only id, latitude, longitude and locationSource for each branch.");
+  }
+  const changes = planImport(items, rows);
+  if (ids.length) {
+    await checkExport((await prompt.question("Original registry export path: ")).trim(), production, rows, ids);
+  }
+  return changes;
+}
+
 export async function manageShops(client: pg.PoolClient, prompt: Prompt,
   { production, menu, entries }: { production: boolean; menu: boolean; entries?: unknown }) {
   const rows = await registry(client);
-  console.log("Check for alternate spellings and inactive branches first.");
-  console.table(rows.map(({ id, slug, name, address, city, active, verified_at }) =>
-    ({ id, slug, name, address, city, active, verified_at })));
+
   let changes: Change[];
-  if (entries) changes = prepareImport(entries, rows);
+  if (entries !== undefined) changes = await reviewImport(entries, rows, prompt, production);
   else if (!menu) changes = await manual(prompt, rows, "register", true);
   else {
     const choice = (await prompt.question(
-      "1 List  2 Register  3 Edit  4 Import JSON  5 Deactivate  6 Reactivate  7 Verify  0 Exit\nAction: ",
+      "1 List  2 Register  3 Edit  4 Import JSON  5 Deactivate  6 Reactivate  7 Verify\n8 Location coverage report  9 Review and import coordinates  0 Exit\nAction: ",
     )).trim();
     if (choice === "0") return;
     if (choice === "1") return console.log(JSON.stringify(rows, null, 2));
-    if (choice === "4") changes = prepareImport(await readFileEntries((await prompt.question("JSON path: ")).trim()), rows);
-    else {
+    if (choice === "8") {
+      const data = researchExport(rows, production);
+      const report = coverage(data.branches);
+      console.table([report.total]);
+      console.table(report.cities);
+      console.log("Missing locations (active public branches)");
+      console.table(data.branches.filter(row => row.active && !row.locationVerifiedAt)
+        .map(({ id, name, address, city, country }) => ({ id, name, address, city, country })));
+      if ((await prompt.question("Export public registry for research? [y/N] ")).trim().toLowerCase() === "y") {
+        console.log("Saved research export:", await saveExport(data));
+      }
+      return;
+    }
+    if (choice === "4" || choice === "9") {
+      const input = await readFileEntries((await prompt.question("JSON path: ")).trim());
+      changes = await reviewImport(input, rows, prompt, production, choice === "9");
+    } else {
       const actions = new Map<string, Action>([["2","register"],["3","update"],["5","deactivate"],["6","activate"],["7","verify"]]);
       const action = actions.get(choice);
       if (!action) throw new RegistrationError("Invalid action.");
@@ -321,14 +389,14 @@ export async function runRegistration(args: string[]) {
   const menu = flags[0] === "--menu";
   if (menu) flags.shift();
   if (!production && flags.length === 2 && flags[0] === "--check") {
-    console.log("Valid entries:", (await readFileEntries(flags[1])).length);
+    console.log("Valid entries:", parseImport(await readFileEntries(flags[1])).length);
     return;
   }
   const file = flags.length === 2 && flags[0] === "--file" ? flags[1] : undefined;
   if ((flags.length && !file) || !process.stdin.isTTY || !process.stdout.isTTY) {
     throw new RegistrationError("Use an interactive terminal and optionally --file PATH.");
   }
-  const entries = file ? await readFileEntries(file) : undefined;
+  const entries = file ? parseImport(await readFileEntries(file)) : undefined;
   const config = production ? productionConnection() : {
     host: "127.0.0.1", port: 5433, database: "deeg", user: "deeg",
     password: z.string().min(1).parse(process.env.POSTGRES_PASSWORD), ssl: false,

@@ -1,6 +1,6 @@
 # Record shop map
 
-**Status** — Phase 1 adds database and validation support in migration `0017_shop_locations`. The migration has been applied locally and in production. Operator tools, coordinate research and the map are pending.
+**Status** — Phase 1 adds database and validation support in migration `0017_shop_locations`. The migration has been applied locally and in production. Phase 2 adds [operator tools](../guides/shops.md#location-coverage-and-review) for coverage, exports and reviewed imports. Coordinate research and the map are pending.
 
 Add **List / Map** to **Discover → Record shops** for guests and signed-in listeners. Someone planning a trip can choose a city, see where shops cluster, zoom to a street and open a branch profile or directions. Keep List as the default and preserve the [existing shop experience](../product/record_shops.md).
 
@@ -128,7 +128,7 @@ Run the local pass first. Defer production writes until the map and backfill che
 4. Compare coverage and before/after values. Verify that UUIDs, slugs, contacts, contact verification dates, active status, scan associations, digs, Want and Have data and visibility are unchanged.
 5. For production, follow the existing temporary access and host verification procedure. Remove temporary access afterwards. Retain the protected snapshot for a reviewed location-only rollback, including restoration of previously null locations.
 
-Proposed local commands after CLI support lands
+Local commands after reviewing the points (supply the original export when prompted)
 
 ```sh
 pnpm shops --check shop-reviews/locations/approved-local.json
