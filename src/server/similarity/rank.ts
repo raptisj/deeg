@@ -1,7 +1,7 @@
 import { relatedResponse } from "../../lib/related";
 import { compare, prepare, type Profile } from "./score";
 
-// Provisional midpoint of the best-performing cutoffs on the synthetic calibration set.
+// Keep the existing cutoff when removing the release decade bonus.
 export const cutoff = 33;
 
 type Prior = Profile & {
@@ -47,7 +47,7 @@ export function rank(
       scannedAt: item.scannedAt,
       savedAt: item.savedAt,
       sharedTags: match.sharedTags,
-      decade: match.decade,
+      decade: null, // Preserve the response shape for older clients.
       sameCredit: match.sameCredit,
     })),
   });

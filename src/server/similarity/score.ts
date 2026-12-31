@@ -37,20 +37,18 @@ function tags(values: (string | TagOption)[], labels: Map<string, string>) {
   return result;
 }
 
-export function prepare({ artist, firstReleaseDate, insights }: Profile, capGenres = false) {
+export function prepare({ artist, insights }: Profile, capGenres = false) {
   const labels = new Map<string, string>();
   const union = capGenres ? insights.genres.flatMap((genre, i) =>
     [genre, ...insights.subgenres.slice(i, i + 1)] as (string | TagOption)[])
     .concat(insights.subgenres.slice(insights.genres.length)) : [...insights.genres, ...insights.subgenres];
   const genres = tags(union, labels);
   const credit = normalize(artist);
-  const year = Number(firstReleaseDate?.slice(0, 4));
   return {
     labels, genres: capGenres ? new Set([...genres].slice(0, 5)) : genres,
     moods: tags(insights.moods, labels),
     characteristics: tags(insights.characteristics, labels),
     instrumentation: tags(insights.instrumentation, labels),
-    decade: year >= 1000 ? Math.floor(year / 10) * 10 : null,
     credit: unknown.has(credit) || genericCredits.has(credit) || /^\[.*\]$/.test(credit) ? null : credit,
   };
 }
@@ -74,12 +72,9 @@ export function compare(left: Prepared, right: Prepared) {
     sharedTags.push({ category: label, name: common[0] });
   }
   const enoughEvidence = sharedTags.length >= 2;
-  const sameDecade = left.decade !== null && left.decade === right.decade;
   const sameCredit = left.credit !== null && left.credit === right.credit;
-  if (sameDecade) score += 10;
   if (sameCredit) score += 5;
 
   // Round away arithmetic noise at exact cutoff boundaries, without rescaling sparse inputs.
-  return { score: Math.round(score * 1e6) / 1e6, enoughEvidence, sharedTags, sameCredit,
-    decade: sameDecade ? left.decade : null };
+  return { score: Math.round(score * 1e6) / 1e6, enoughEvidence, sharedTags, sameCredit };
 }

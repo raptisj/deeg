@@ -138,12 +138,8 @@ export function Related({
                       </ul>
                     </>
                   )}
-                  {(item.decade || item.sameCredit) && (
-                    <p className="text-sm">
-                      {item.decade &&
-                        `Both were first released in the ${item.decade}s. `}
-                      {item.sameCredit && "The artist credits match."}
-                    </p>
+                  {item.sameCredit && (
+                    <p className="text-sm">The artist credits match.</p>
                   )}
                 </div>
                 <div className="mt-auto flex items-center gap-2 text-sm text-muted-foreground">

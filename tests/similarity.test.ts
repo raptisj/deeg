@@ -17,7 +17,7 @@ test("case, Unicode, whitespace, spelling and duplicate tags normalize consisten
     ...full, artist: " THE  example ", firstReleaseDate: "1989",
     insights: { ...full.insights, genres: [" SOUL ", "rhythm  and blues", "soul"], subgenres: [], instrumentation: ["saxophone"] },
   };
-  expect(compare(prepare(full), prepare(alternate)).score).toBe(100);
+  expect(compare(prepare(full), prepare(alternate)).score).toBe(90);
   expect(prepare({ ...full, artist: "café" }).credit).toBe(prepare({ ...full, artist: "cafe\u0301" }).credit);
 });
 
@@ -36,24 +36,37 @@ test("weighted Jaccard uses unions, zero for missing inputs and no rescaling", (
 
 test("metadata, unknowns and a single musical category cannot force a match", () => {
   const sparse = { ...full, insights: { ...blank.insights, moods: [" N/A "], genres: ["soul"], characteristics: ["unknown"] } };
-  expect(compare(prepare(sparse), prepare(sparse))).toMatchObject({ score: 45, enoughEvidence: false });
+  expect(compare(prepare(sparse), prepare(sparse))).toMatchObject({ score: 35, enoughEvidence: false });
   for (const artist of ["Various Artists", "[unknown]", "Anonymous", "Unknown Artist", ""]) {
     const item = prepare({ ...blank, artist });
     expect(compare(item, item).score).toBe(0);
   }
 });
 
-test("cutoff is the median best integer by F1 on labeled calibration pairs only", () => {
-  const pairs = calibration.map(([, label, a, b]) => ({ label, ...compare(prepare(a), prepare(b)) }));
-  const scores = Array.from({ length: 101 }, (_, threshold) => {
-    const predicted = pairs.filter((pair) => pair.enoughEvidence && pair.score >= threshold);
-    return 2 * predicted.filter((pair) => pair.label).length /
-      (predicted.length + pairs.filter((pair) => pair.label).length);
+test("release dates cannot lift a 30-point sound match over the cutoff", () => {
+  const target = { ...full, artist: "A", albumId: "a" };
+  for (const firstReleaseDate of ["1989", "2001", null]) {
+    const candidate = {
+      ...blank, artist: "B", firstReleaseDate,
+      insights: { ...blank.insights, characteristics: ["syncopated"], instrumentation: ["sax"] },
+      albumId: "00000000-0000-4000-8000-000000000001", title: "Test",
+      scannedAt: "2026-01-01T00:00:00Z", savedAt: null,
+    };
+    expect(compare(prepare(target), prepare(candidate))).toMatchObject({ score: 30, enoughEvidence: true });
+    expect(rank(target, [candidate]).items).toEqual([]);
+  }
+});
+
+test("the 33-point cutoff excludes two previously decade-dependent pairs without adding false positives", () => {
+  expect(cutoff).toBe(33);
+  const errors = calibration.filter(([, label, a, b]) => {
+    const match = compare(prepare(a), prepare(b));
+    return label !== (match.enoughEvidence && match.score >= cutoff);
   });
-  const best = scores.flatMap((f1, index) => f1 === Math.max(...scores) ? [index] : []);
-  expect(best).toEqual([31, 32, 33, 34, 35]);
-  expect(cutoff).toBe(best[Math.floor(best.length / 2)]);
-  expect(scores[cutoff]).toBe(1);
+  expect(errors.map(([name]) => name)).toEqual([
+    "style and period with partial mood overlap",
+    "matching rhythm and percussion from one decade",
+  ]);
 });
 
 test.each(validation)("separate synthetic check — %s", (_, expected, left, right) => {
@@ -73,7 +86,7 @@ test("rank excludes self and sorts by score, latest activity then stable ID with
   expect(result.items.map((row) => row.title)).toEqual(["Test 4", "Test 2", "Test 3"]);
   expect(rank(current, candidates.reverse())).toEqual(result);
   expect(result.items[0]).toMatchObject({
-    decade: 1980, sameCredit: true,
+    decade: null, sameCredit: true,
     sharedTags: [
       { category: "genre", name: "rhythm and blues" },
       { category: "mood", name: "warm" },

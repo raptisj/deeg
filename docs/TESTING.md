@@ -22,8 +22,8 @@ Run `pnpm exec vitest run tests/genre-cap.test.ts --reporter verbose` to reprodu
 
 | Genre policy | Expected matches retained | Missed | False positives |
 | --- | ---: | ---: | ---: |
-| Distinct union | 13 | 0 | 0 |
-| Alternating five | 12 | 1 | 0 |
+| Distinct union | 11 | 2 | 0 |
+| Alternating five | 10 | 3 | 0 |
 
 Keep the union. The capped variant lost a match relying on later shared styles. These fixtures test behavior and do not estimate real-world relevance.
 
@@ -47,7 +47,7 @@ Keep the union. The capped variant lost a match relying on later shared styles. 
 
 ## Related discoveries
 
-Run `pnpm exec vitest run tests/similarity.test.ts` to check the cutoff, missing tags, duplicate matches and tie-breaking. The [synthetic examples](../tests/similarity-examples.ts) cannot establish listener preferences.
+Run `pnpm exec vitest run tests/similarity.test.ts` to check the cutoff, missing tags, duplicate matches and tie-breaking. Without the decade bonus, the rhythm and percussion pair falls below 33 in all modes. The partial bebop and mood match also falls below 33 in legacy mode. The [synthetic examples](../tests/similarity-examples.ts) cannot establish listener preferences.
 
 The browser harness enables the three credit switches with an empty MusicBrainz User-Agent, preventing external requests. It exercises seeded Library-only credits and related links in both viewports. Integration tests start with the switches off and opt in per scenario. See [credit tests](../tests/credits.test.ts) for edition selection, queue priority, role and work matching, sound parity and deterministic ordering. Synthetic evidence cannot establish real catalogue coverage or recommendation quality.
 
@@ -89,16 +89,16 @@ The comparison uses identical candidates, timestamps, distinct recordings, fixed
 
 | Fixture input | Mode | Sound eligible (+/− vs legacy) | Relevant shown | Precision@3 | Missed | False positives | Covered / 24 | Changed lists | Lost evidence |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| OpenAI | Legacy | 15 | 17 | .236 | 1 | 0 | 13 | 0 | 0 |
-| OpenAI | Normalized | 14 (+2/−3) | 14 | .194 | 4 | 1 | 11 | 4 | 9 |
-| OpenAI | Capped | 15 (+3/−3) | 13 | .181 | 5 | 2 | 11 | 5 | 15 |
-| Gemini | Legacy | 14 | 17 | .236 | 1 | 0 | 13 | 0 | 0 |
-| Gemini | Normalized | 14 (+3/−3) | 14 | .194 | 4 | 1 | 11 | 5 | 9 |
-| Gemini | Capped | 15 (+4/−3) | 13 | .181 | 5 | 2 | 11 | 6 | 15 |
+| OpenAI | Legacy | 13 | 15 | .208 | 3 | 0 | 11 | 0 | 0 |
+| OpenAI | Normalized | 13 (+3/−3) | 13 | .181 | 5 | 1 | 10 | 5 | 9 |
+| OpenAI | Capped | 14 (+4/−3) | 12 | .167 | 6 | 2 | 10 | 6 | 15 |
+| Gemini | Legacy | 12 | 15 | .208 | 3 | 0 | 11 | 0 | 0 |
+| Gemini | Normalized | 13 (+4/−3) | 13 | .181 | 5 | 1 | 10 | 6 | 9 |
+| Gemini | Capped | 14 (+5/−3) | 12 | .167 | 6 | 2 | 10 | 7 | 15 |
 
 Sound eligibility counts all 30 pairs before ranking. Precision divides relevant final recommendations by 72 slots, counting unfilled slots as zero. Most libraries contain only one candidate, so compare deltas within this suite. Missed counts relevant candidates absent from the final list, including displacement at the three-result limit. Coverage counts nonempty lists. Changed lists count membership or order differences. Lost evidence counts distinct shared terms per candidate and category that disappear after accounting for resolved aliases.
 
-**Review before activation.** Normalization loses the ambient/drone atmosphere pair, the sparse fingerpicked/lute pair and the dub/echo pair. It admits a weak period and genre overlap. In the dense library the cap promotes a candidate sharing only jazz and Warm, displacing a relevant candidate while preserving the independent work connection. The zeuhl library has four relevant candidates for three slots. Review the missing descriptors, weak overlaps and ordering with listeners before changing the dictionary or cutoff.
+**Review before activation.** Normalization loses the ambient/drone atmosphere pair, the sparse fingerpicked/lute pair and the dub/echo pair. It admits a weak genre and mood overlap. In the dense library the cap promotes a candidate sharing only jazz and Warm, displacing a relevant candidate while preserving the independent work connection. The zeuhl library has four relevant candidates for three slots. Review the missing descriptors, weak overlaps and ordering with listeners before changing the dictionary or cutoff.
 
 ### Using independently reviewed libraries
 
