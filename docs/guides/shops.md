@@ -12,9 +12,9 @@ Use the operator CLI for branches and public business contacts. The test branch 
 
 Both registration shortcuts also accept `--file PATH`. Use a terminal from the repository root. Each invocation performs one action. No branch is installed automatically.
 
-**Local** — Follow [setup](../SETUP.md) and apply migrations through `0017_shop_locations` with `pnpm db:migrate`. The CLI uses the Compose password at 127.0.0.1 port 5433. Type **y** at each confirmation to save.
+**Local** — Follow [setup](../SETUP.md) and apply migrations through `0018_overture_shop_locations` with `pnpm db:migrate`. The CLI uses the Compose password at 127.0.0.1 port 5433. Type **y** once to save the batch.
 
-**Production** — Follow [operator setup](database-migrations.md#production-setup-on-macos), [temporary network access](database-migrations.md#manual-network-access) and [migration review](database-migrations.md#manual-production-execution). Apply migrations through 0017 if pending before releasing schema-dependent code. Run from a trusted checkout. The command uses the configured host, pinned CA and Keychain migration credential. Check the displayed production host and role. Review each preview and type **y** or **Y** to confirm. Pressing Enter or giving any other answer cancels the entire operation. Remove temporary network access afterwards. Never share credentials with the research skill.
+**Production** — Follow [operator setup](database-migrations.md#production-setup-on-macos), [temporary network access](database-migrations.md#manual-network-access) and [migration review](database-migrations.md#manual-production-execution). Apply migrations through 0018 if pending before releasing schema-dependent code. Run from a trusted checkout. The command uses the configured host, pinned CA and Keychain migration credential. Check the displayed production host and role. Check the previews and the number of changes, then type **y** or **Y** once to confirm the entire batch. Pressing Enter or giving any other answer cancels the entire operation. Remove temporary network access afterwards. Never share credentials with the research skill.
 
 Changes to address, city or country clear any previous coordinates unless you verify a replacement in the same edit. Deactivation preserves coordinates. Reactivation clears them for fresh review. Renames and contact changes preserve them.
 
@@ -42,7 +42,7 @@ Slugs use normalized names with Greek transliteration and a city suffix. For Gre
 ## Location coverage and review
 
 1. Run **8** in the intended environment. Coverage is the share of active public branches with verified locations. Inactive branches are counted separately. The private test branch is excluded. Answer **y** to save a timestamped JSON file under Git-ignored `shop-reviews/locations/local/` or `shop-reviews/locations/production/`.
-2. Keep the original export unchanged. It contains the environment, export time and a `branches` array with UUIDs, slugs, names, addresses, neighbourhoods, cities, countries, active status, location fields and modification times. Keep evidence and review notes in a separate file.
+2. Follow the [local matching and map review guide](shop-locations.md) for coordinate research. Keep the original export unchanged. It contains the environment, export time and a `branches` array with UUIDs, slugs, names, addresses, neighbourhoods, cities, countries, active status, location fields and modification times. Keep evidence and review notes in a separate file.
 3. Put approved points in a separate JSON file using UUIDs from that export. Check it offline with `pnpm shops --check PATH`. Use **9** for coordinate-only updates. Each object needs exactly these four fields.
 
 ```json
@@ -55,7 +55,7 @@ Slugs use normalized names with Greek transliteration and a city suffix. For Gre
 ```
 
 4. Supply the original export when prompted. **4** and `--file` require the same check for any UUID patch containing coordinates, including a relocation. An environment mismatch, missing branch, changed address, city, country, slug, status or modification timestamp stops the batch before preview. Export again and review stale branches. A current export with identical coordinates and source produces no location write.
-5. Check every proposed point and source. Approve each change with **y**. Cancellation or a concurrent registry change discards the batch. Coordinate-only changes leave listing and link verification dates alone. Run **8** again to check coverage.
+5. Check every proposed point and source. Approve the entire batch with one **y**. Cancellation or a concurrent registry change discards the batch. Coordinate-only changes leave listing and link verification dates alone. Run **8** again to check coverage.
 
 ## Research and review
 
@@ -73,7 +73,7 @@ Check a file without connecting to any database or opening Keychain.
 pnpm shops --check shop-reviews/branches.json
 ```
 
-This checks structure and field formats. Offline validation also rejects repeated UUIDs. Branch identity and UUID existence are checked against the selected database at import. Review all previews before confirming. An unexpected answer cancels the entire batch. All changes commit together after the final confirmation. If the registry changed during review, rerun and check the new preview.
+This checks structure and field formats. Offline validation also rejects repeated UUIDs. Branch identity and UUID existence are checked against the selected database at import. For `--file` and menu options **4** and **9**, the CLI previews all changes and asks once to save them together. The prompt identifies the environment and counts only changed branches. Enter or any response other than **y** or **Y** cancels the whole batch. If nothing changes there is no confirmation prompt. If the registry changed during review, rerun and check the new preview.
 
 ## JSON contract
 
@@ -103,7 +103,7 @@ Without an ID, all five location and name fields are required. To change an exis
 ```
 
 - **Required fields** — `name`, `address`, `neighbourhood`, `city`, `country`. Each accepts 1–200 characters.
-- **Optional location** — Supply numeric WGS84 `latitude` (−90 to 90), `longitude` (−180 to 180) and `locationSource` (`openstreetmap`, `official_website` or `manual`) together. Omit all three for an unverified location. The pair (0, 0) is rejected. PostgreSQL records verification time.
+- **Optional location** — Supply numeric WGS84 `latitude` (−90 to 90), `longitude` (−180 to 180) and `locationSource` (`openstreetmap`, `overture`, `official_website` or `manual`) together. Omit all three for an unverified location. The pair (0, 0) is rejected. PostgreSQL records verification time.
 - **Optional contacts** — `phone` in international format with a leading plus and 7–15 digits, and `email` as a business email address.
 - **Optional links** — `website` accepts a reviewed HTTPS domain. `instagram` and `facebook` accept direct HTTPS profile URLs. `discogs` accepts an HTTPS seller URL such as `https://www.discogs.com/seller/Example/profile`. Use the platform domain with or without www. Remove tracking parameters and fragments from profiles.
 - **Updates** — Omitted fields and null contact values preserve existing information, except for location clearing on moves. Use Edit for deliberate removal. A branch UUID can appear only once per file. Unknown IDs, unknown fields, manual slugs, timestamps and status changes are rejected. The complete List output is for research, not direct import.

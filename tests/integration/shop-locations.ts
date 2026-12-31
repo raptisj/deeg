@@ -37,12 +37,12 @@ export async function locationImportScenario(pool: pg.Pool) {
       country: "GR", website: "https://beta.example.org", ...point });
     const before = await read();
     expect(before.map(row => row.longitude)).toEqual([24, 24]);
-    const changes = before.map(({ id }, index) => ({ id, ...point, longitude: 25 + index }));
+    const changes = before.map(({ id }, index) => ({ id, ...point, locationSource: "overture", longitude: 25 + index }));
     const data = await exportRegistry();
     const [first, second] = changes;
     writeFileSync(file, JSON.stringify(changes));
     const review = ["9", file, original];
-    await run([...review, "y", "n"]);
+    await run([...review, "n"]);
     expect(await read()).toEqual(before);
     for (const change of [{ address: "Wrong street" }, { updated_at: "earlier" }]) {
       const stale = structuredClone(data);
@@ -55,8 +55,9 @@ export async function locationImportScenario(pool: pg.Pool) {
     writeFileSync(original, JSON.stringify({ ...data, environment: "production" }));
     await expect(run([...review])).rejects.toThrow("environment");
     writeFileSync(original, JSON.stringify(data));
-    await run([...review, "y", "y"]);
+    await run([...review, "y"]);
     const saved = await read();
+    expect(saved.map(row => row.location_source)).toEqual(["overture", "overture"]);
     expect(saved.map(row => row.longitude)).toEqual([25, 26]);
     expect(saved[1]).toMatchObject({ verified_at: before[1].verified_at, link_time: before[1].link_time });
     await exportRegistry();

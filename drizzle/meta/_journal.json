@@ -127,6 +127,13 @@
       "when": 1798724996520,
       "tag": "0017_shop_locations",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798729080527,
+      "tag": "0018_overture_shop_locations",
+      "breakpoints": true
     }
   ]
 }

@@ -67,7 +67,7 @@ To roll back, disable connections to preserve the original ranking, disable disp
 
 ## Register a record shop
 
-After migrations through `0017_shop_locations`, run `pnpm shops` locally or `pnpm shops:prod` for production. The five-field shortcuts `pnpm shop:register` and `pnpm shop:register:prod` remain available. No shops are installed by default.
+After migrations through `0018_overture_shop_locations`, run `pnpm shops` locally or `pnpm shops:prod` for production. The five-field shortcuts `pnpm shop:register` and `pnpm shop:register:prod` remain available. No shops are installed by default.
 
 See [Manage the record shop registry](guides/shops.md) for production access, generated slugs, link verification, research, JSON imports, corrections and branch closures.
 

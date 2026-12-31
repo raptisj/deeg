@@ -179,9 +179,11 @@ test("shop management previews, cancels and applies atomic changes while keeping
       { production: false, menu: true, entries },
     );
   try {
-    await run(["y", "n"], [input, { ...input, address: "2 Road" }]);
+    const batch = [input, { ...input, address: "2 Road" }];
+    await run([""], batch);
     expect(await branch()).toBeUndefined();
-    await run(["y"], input);
+    await run(["y"], batch);
+    expect((await client.query("SELECT id FROM shops WHERE name='Blue'")).rowCount).toBe(2);
     const { id } = await branch();
     await run(["y"], {
       id,

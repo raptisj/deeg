@@ -211,6 +211,31 @@ test.each([
   expect(release).toHaveBeenCalledOnce();
 });
 
+test.each([
+  [false, "y", "locally", true],
+  [true, " Y ", "in PRODUCTION", true],
+  [true, "", "in PRODUCTION", false],
+  [true, "yes", "in PRODUCTION", false],
+] as const)("shop batch previews every change before one confirmation (production=%s, answer=%s)", async (production, answer, target, confirmed) => {
+  const { manageShops } = await import("../scripts/register-shop.mjs");
+  const query = vi.fn().mockResolvedValue({ rows: [] });
+  const client = { query } as unknown as pg.PoolClient;
+  const shop = { name: "First", address: "1 Street", neighbourhood: "Centre", city: "Athens", country: "GR" };
+  const entries = [shop, { ...shop, name: "Second", address: "2 Street" }];
+  const question = vi.fn(async () => {
+    expect(vi.mocked(console.log).mock.calls.filter(([action]) => action === "register")
+      .map(([, slug]) => slug)).toEqual(["first-ath", "second-ath"]);
+    expect(query).not.toHaveBeenCalledWith("BEGIN");
+    return answer;
+  });
+  await manageShops(client, { question }, { production, menu: true, entries });
+  expect(question).toHaveBeenCalledExactlyOnceWith(`Confirm all 2 changes ${target}? [y/N] `);
+  const sql = query.mock.calls.map(([statement]) => statement);
+  expect(sql.filter(statement => statement.startsWith("INSERT INTO public.shops"))).toHaveLength(confirmed ? 2 : 0);
+  expect(sql.filter(statement => statement === "BEGIN" || statement === "COMMIT"))
+    .toEqual(confirmed ? ["BEGIN", "COMMIT"] : []);
+});
+
 test("production registration rejects an unexpected database role before listing or writing", async () => {
   const { runRegistration } = await import("../scripts/register-shop.mjs");
   const query = vi.fn().mockResolvedValue({ rows: [{ db: "deeg", role: "deeg_app" }] });

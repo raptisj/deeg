@@ -22,7 +22,7 @@ const researchRow = branch.extend({
   id: z.uuid(), slug: field, active: z.boolean(), updated_at: field, ...locationFields,
 });
 type ResearchRow = z.infer<typeof researchRow>;
-const snapshot = z.strictObject({
+export const registrySnapshot = z.strictObject({
   environment: z.enum(["local", "production"]),
   exportedAt: z.iso.datetime(),
   branches: z.array(researchRow),
@@ -74,7 +74,7 @@ export async function saveExport(data: ReturnType<typeof researchExport>) {
 
 export async function checkExport(path: string, production: boolean, rows: ResearchRow[], ids: string[]) {
   if (!path) throw new RegistrationError("Select the original research export.");
-  const data = snapshot.parse(JSON.parse(await readFile(path, "utf8")));
+  const data = registrySnapshot.parse(JSON.parse(await readFile(path, "utf8")));
   if (data.environment !== (production ? "production" : "local")) {
     throw new RegistrationError("Research export belongs to another environment.");
   }

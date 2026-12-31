@@ -142,7 +142,7 @@ export const shops = pgTable("shops", {
       and ${t.locationSource} is not null and ${t.locationVerifiedAt} is not null
       and ${t.latitude} between -90 and 90 and ${t.longitude} between -180 and 180
       and (${t.latitude} <> 0 or ${t.longitude} <> 0)
-      and ${t.locationSource} in ('openstreetmap', 'official_website', 'manual'))`),
+      and ${t.locationSource} in ('openstreetmap', 'overture', 'official_website', 'manual'))`),
 ]);
 
 export const shopLinks = pgTable("shop_links", {

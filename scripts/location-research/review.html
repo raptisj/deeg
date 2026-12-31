@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>deeg · Review branch locations</title>
+<link rel="stylesheet" href="../../maplibre-5.24.2/maplibre-gl.css">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f6f1;color:#182820;font:15px/1.45 system-ui}
+main{display:grid;grid-template-columns:minmax(350px,430px) 1fr;height:100dvh}
+aside{padding:22px;overflow:auto}article{display:flex;flex-direction:column;min-width:0}
+h1{font-size:23px;margin:18px 0 2px}p{margin:6px 0}small,footer{font-size:13px;color:#42534e}
+button,input,select,textarea{font:inherit;color:inherit;padding:8px;border:1px solid #bdc5be;border-radius:6px;background:white;min-width:0}
+input,select,textarea{width:100%}button{cursor:pointer}button:disabled{opacity:.5;cursor:default}
+.primary{color:white;background:#125547;border-color:#125547}
+.row{display:flex;gap:6px;margin:7px 0;align-items:center}label{display:block;margin-top:8px}
+#map{flex:1;background:#e6ebe7;min-height:320px}footer{padding:10px 18px}
+#warning,#message{color:#864100}a{color:#125547}hr{border:none;border-top:1px solid #cdd1cb;margin:15px 0}
+#evidence{white-space:pre-line;background:#e7ece5;border-radius:8px;padding:12px}
+@media(max-width:750px){main{display:flex;flex-direction:column;height:auto}article{order:-1}aside{overflow:visible}}
+</style>
+<main><aside>
+<strong>deeg / Location review</strong><br><small id="meta"></small>
+<div class="row"><select id="category" aria-label="Match category"></select><button id="next">Next</button></div>
+<select id="shop" aria-label="Branch"></select>
+<h1 id="name"></h1><p id="address"></p><small id="reason"></small>
+<p id="research"></p><a id="reference" target="_blank" rel="noopener noreferrer" hidden>Check branch address ↗</a>
+<div id="work">
+<label>Evidence<select id="candidate"></select></label>
+<p id="evidence"></p><a id="outline" target="_blank" rel="noopener noreferrer">Inspect building ↗</a> <a id="link" target="_blank" rel="noopener noreferrer">Inspect OSM feature ↗</a>
+<div class="row"><label>Latitude<input type="number" step="any" id="lat"></label>
+<label>Longitude<input type="number" step="any" id="lon"></label></div>
+<label>Source<select id="source"><option>openstreetmap</option><option>overture</option><option>official_website</option><option>manual</option></select></label>
+<label>Evidence URL<input type="url" id="url"></label>
+<label>Branch check or reason for rejection<textarea id="notes" rows="2"></textarea></label>
+<small>Verify the precise storefront, address and unit. Editing a point requires a separate confirmation.</small>
+<div class="row"><button id="accept" class="primary">Accept point</button><button id="reject">Reject</button><button id="reset">Reset</button></div>
+</div>
+<p id="message" role="status"></p><hr>
+<strong id="progress"></strong>
+<div class="row"><button id="save">Save review</button><select id="batch" aria-label="Approved batch"></select><button id="export" class="primary">Export approved</button></div>
+<small>Save files beside this review in the ignored research folder. Decisions are held in this tab. Save the review and export approved points before closing.</small>
+</aside><article>
+<div id="map"></div>
+<footer><button id="load">Load street map</button> <span id="warning">OpenFreeMap receives your IP and viewed area when loaded.</span>
+<p>Choose an evidence point or click the map to propose a correction. For missing matches, search the supporting evidence first.</p>
+<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors · ODbL</a> · via Geofabrik · <span id="date"></span></footer>
+</article></main>
+<script id="data" type="application/json">REPORT_JSON</script>
+<script src="../../maplibre-5.24.2/maplibre-gl.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const report = JSON.parse($("data").textContent);
+const rows = report.branches;
+const draft = report.environment === "draft";
+const key = ["deeg-review",report.environment,report.exportedAt,report.extract.timestamp,report.pilot].join("-") + (report.overture ? "-3b-"+report.overture.release : "");
+const decisions = new Map();
+let row, map, marker, options = [], alternatives = [];
+$("meta").textContent = report.environment + " · " + (report.pilot ? "pilot" : "full review") + " · " + report.exportedAt;
+if (draft) {
+  $("meta").textContent = "Unregistered · "+report.draft;
+  $("export").textContent = "Export registrations";
+}
+$("date").textContent = report.extract.timestamp;
+if (report.overture) $("meta").textContent += " · " + report.overture.release + " · " + report.overture.attribution;
+const message = text => $("message").textContent = text;
+function validPoint(latitude,longitude) {
+  return Number.isFinite(latitude) && Math.abs(latitude)<=90 && Number.isFinite(longitude) &&
+    Math.abs(longitude)<=180 && (latitude!==0 || longitude!==0);
+}
+function position() {
+  const lat = $("lat").valueAsNumber, lon = $("lon").valueAsNumber;
+  if (!map) return;
+  marker?.remove();
+  alternatives.forEach(other=>other.remove());
+  alternatives=[];
+  row.candidates.forEach((item,index)=>{
+    const f=item.evidence;
+    if (f.latitude===lat && f.longitude===lon) return;
+    const element=document.createElement("button");
+    element.textContent=String(index+1);
+    element.title=item.kind+" · "+f.ref;
+    element.addEventListener("click",event=>{event.stopPropagation();selectCandidate(index);});
+    alternatives.push(new maplibregl.Marker({element}).setLngLat([f.longitude,f.latitude]).addTo(map));
+  });
+  if (!validPoint(lat,lon)) { map.jumpTo({center:[23.7,38.5],zoom:5}); return; }
+  marker = new maplibregl.Marker({color:"#bd412b"}).setLngLat([lon,lat]).addTo(map);
+  map.jumpTo({center:[lon,lat],zoom:19});
+}
+$("load").onclick = () => {
+  try {
+    map = new maplibregl.Map({container:"map",style:"https://tiles.openfreemap.org/styles/positron",
+      center:[23.7,38.5],zoom:5});
+    $("load").hidden = true;
+    $("warning").textContent = "OpenFreeMap · Positron";
+    map.on("error",()=> $("warning").textContent = "Map data unavailable. Check your connection.");
+    map.on("click",event=>{
+      if ($("work").hidden) return;
+      $("lat").value = event.lngLat.lat.toFixed(7);
+      $("lon").value = event.lngLat.wrap().lng.toFixed(7);
+      $("source").value = "manual";
+      position();
+    });
+    map.addControl(new maplibregl.NavigationControl());
+    position();
+  } catch { $("warning").textContent = "Map unavailable. Check local assets and WebGL."; }
+};
+$("lat").onchange = $("lon").onchange = position;
+function selectCandidate(index) {
+  const item = row.candidates[index], f = item?.evidence;
+  $("candidate").value = String(index);
+  $("evidence").textContent = f ? [item.kind, f.name, f["name:el"], f["name:en"],
+    [f["addr:street"],f["addr:housenumber"],f["addr:city"]].filter(Boolean).join(" "),
+    f["addr:unit"] && "Unit " + f["addr:unit"], f.level && "Level " + f.level, f.category, f.status, f.id,
+    f.confidence != null && "Existence confidence " + f.confidence,
+    ...((f.sources ?? []).map(s => [s.dataset,s.license,s.updated].filter(Boolean).join(" · "))),
+    ...((item.distances ?? []).map(d => d.metres+" m from OSM "+d.ref)),
+    ...item.flags, item.blocked && "Withheld. Select independent evidence to resolve."]
+    .filter(Boolean).join("\n") : "No proposed point. Verify an independent source.";
+  $("outline").hidden = !f?.outline;
+  $("outline").href = f?.outline ? "https://www.openstreetmap.org/"+f.outline : "";
+  $("link").textContent = item?.provider==="overture" ? "Inspect Overture area ↗" : "Inspect OSM feature ↗";
+  $("accept").disabled = !!item?.blocked || (draft ? !row.registration : !row.id);
+  $("link").hidden = !item;
+  $("link").href = item?.url ?? "";
+  $("url").value = item?.url ?? "";
+  $("notes").value = "";
+  $("lat").value = f?.latitude ?? "";
+  $("lon").value = f?.longitude ?? "";
+  $("source").value = item?.provider ?? (f ? "openstreetmap" : "manual");
+  position();
+}
+function show() {
+  row = options[$("shop").selectedIndex];
+  $("name").textContent = row.name;
+  $("address").textContent = [row.address,row.neighbourhood,row.city,row.country].join(" · ");
+  $("reason").textContent = row.category+" · "+row.reason;
+  $("research").textContent = row.research?.note ?? "";
+  $("reference").hidden = !row.research;
+  if (row.research) $("reference").href = row.research.url;
+  $("work").hidden = row.category==="excluded";
+  $("candidate").replaceChildren(...row.candidates.map((c,i)=>new Option((i+1)+" · "+c.kind+" · "+c.evidence.ref,i)));
+  $("candidate").add(new Option("Independent evidence", -1));
+  const saved = decisions.get(row);
+  const selected = row.candidates.findIndex(item=>item.kind===$("category").value);
+  selectCandidate(saved?.index ?? (selected>=0 ? selected : row.candidates.length ? 0 : -1));
+  if (saved) {
+    $("notes").value = saved.notes;
+    $("url").value = saved.url;
+    if (saved.point) {
+      $("lat").value = saved.point.latitude;
+      $("lon").value = saved.point.longitude;
+      $("source").value = saved.point.locationSource;
+      position();
+    }
+  }
+  message(saved?.status ?? (draft ? "New registration · check contacts before import" : ""));
+  for (const id of ["reject","reset"]) $(id).disabled = draft ? !row.registration : !row.id;
+}
+function matches(r,category) {
+  return !category || r.category===category || r.candidates.some(item=>item.kind===category);
+}
+function filter() {
+  options = rows.filter(r=>matches(r,$("category").value));
+  $("shop").replaceChildren(...options.map((r,i)=>new Option(r.city+" · "+r.name,i)));
+  show();refresh();
+}
+$("category").add(new Option("All categories",""));
+for (const category of new Set(rows.flatMap(r=>[r.category,...r.candidates.map(item=>item.kind)]))) {
+  $("category").add(new Option(category+" ("+rows.filter(r=>matches(r,category)).length+")",category));
+}
+$("category").onchange = filter;
+$("shop").onchange = show;
+$("next").onclick = () => { $("shop").selectedIndex = ($("shop").selectedIndex+1)%options.length; show(); };
+$("candidate").onchange = () => selectCandidate(Number($("candidate").value));
+function approved() {
+  return rows.flatMap(r=>{
+    const saved=decisions.get(r);
+    if (saved?.status!=="accepted") return [];
+    return [{...(draft ? r.registration : {id:r.id}),...saved.point}];
+  });
+}
+function refresh() {
+  const count=approved().length;
+  $("progress").textContent=decisions.size+" of "+rows.filter(r=>r.category!=="excluded").length+" reviewed · "+count+" accepted";
+  options.forEach((r,i)=>{
+    const decision=decisions.get(r);
+    $("shop").options[i].text=(decision ? decision.status+" · " : "")+r.city+" · "+r.name;
+  });
+  $("batch").replaceChildren();
+  for(let i=0;i<count;i+=100) $("batch").add(new Option((i+1)+"–"+Math.min(i+100,count),i));
+  $("export").disabled=!count;
+  $("batch").hidden=count<=100;
+}
+function decide(status) {
+  if (row.category==="excluded" || (draft ? !row.registration : !row.id || !row.active)) return;
+  const notes=$("notes").value.trim(), url=$("url").value.trim(), index=Number($("candidate").value);
+  if (!notes) return message("Record the address check or a reason for rejection.");
+  let point;
+  if (status==="accepted") {
+    const latitude=$("lat").valueAsNumber, longitude=$("lon").valueAsNumber;
+    if (!validPoint(latitude,longitude)) return message("Enter a valid coordinate pair.");
+    if (!/^https:\/\//i.test(url) || !$("url").checkValidity()) return message("Provide an HTTPS evidence URL.");
+    const original=row.candidates[index];
+    if (original?.blocked) return message("Select independent evidence first.");
+    if (original?.kind==="conflict" && url===original.url)
+      return message("Resolve the address conflict with independent evidence first.");
+    if (!confirm("Verified "+row.name+" at "+row.address+", "+row.city+" ("+latitude+", "+longitude+")?")) return;
+    point={latitude,longitude,locationSource:$("source").value};
+  }
+  decisions.set(row,{status,notes,url,index,point,checkedAt:new Date().toISOString()});
+  message(status);
+  refresh();
+}
+$("accept").onclick=()=>decide("accepted");
+$("reject").onclick=()=>decide("rejected");
+$("reset").onclick=()=>{decisions.delete(row);show();refresh();};
+async function save(name,value) {
+  const blob=new Blob([JSON.stringify(value,null,2)+"\n"],{type:"application/json"});
+  if (window.showSaveFilePicker) {
+    try {
+      const file=await showSaveFilePicker({suggestedName:name});
+      const stream=await file.createWritable();
+      await stream.write(blob); await stream.close(); return;
+    } catch (e) { if (e.name==="AbortError") return; }
+  }
+  const link=document.createElement("a");
+  link.download=name; link.href=URL.createObjectURL(blob); link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+}
+$("save").onclick=()=>save(key.replaceAll(":","-")+".json",{...report,
+  branches: rows.map(r=>({...r,decision:decisions.get(r) ?? {status:"pending",notes:r.reason}}))});
+$("export").onclick=()=>{
+  const offset=Number($("batch").value);
+  const prefix=draft ? "new-registrations" : report.environment+"-approved";
+  save(prefix+(report.overture ? "-3b" : "")+"-"+(offset/100+1)+".json",approved().slice(offset,offset+100));
+};
+filter();
+</script></html>

@@ -4,7 +4,7 @@ See the [application schema](../src/db/schema/app.ts) for columns, constraints a
 
 ## Shared catalog
 
-- Migration 0017 adds nullable WGS84 latitude and longitude, location source and location verification time to shops. Existing branches start without coordinates. PostgreSQL requires all four fields together, valid ranges, a pair other than (0, 0) and a source of `openstreetmap`, `official_website` or `manual`. Location corrections update the database verification time and row modification time independently of listing and link verification.
+- Migration 0017 adds nullable WGS84 latitude and longitude, location source and location verification time to shops. Existing branches start without coordinates. PostgreSQL requires all four fields together, valid ranges, a pair other than (0, 0) and a source of `openstreetmap`, `official_website` or `manual`. Migration 0018 extends the same check to allow `overture` without changing existing points. Location corrections update the database verification time and row modification time independently of listing and link verification.
 - Migration 0010 adds optional phone, email and verification time plus an update timestamp to shops. Existing branches begin unverified. `shop_links` stores a URL and verification date per branch and platform. Management preserves branch UUIDs and slugs.
 
 - Migration 0009 adds `shops` with a stable UUID and unique slug per physical branch, plus nullable `scans.shop_id`. Existing scans stay unassigned. Mark closed branches inactive to preserve history. The picker derives recency from the signed-in account’s completed scans.

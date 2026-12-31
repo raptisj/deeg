@@ -4,7 +4,7 @@ import { shopCoordinates } from "../src/lib/shop-coordinates";
 const point = { latitude: 40.63, longitude: 22.94, locationSource: "manual" };
 
 test("accepts verified points on geographic boundaries and either zero axis", () => {
-  for (const locationSource of ["manual", "openstreetmap", "official_website"]) {
+  for (const locationSource of ["manual", "openstreetmap", "overture", "official_website"]) {
     for (const [latitude, longitude] of [[-90, -180], [90, 180], [0, 5], [-5, 0]]) {
       const input = { latitude, longitude, locationSource };
       expect(shopCoordinates.parse(input)).toEqual(input);

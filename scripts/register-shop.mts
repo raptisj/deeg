@@ -294,7 +294,7 @@ async function manualLocation(prompt: Prompt, row?: RecordRow) {
   return shopCoordinates.parse({
     latitude: decimal.parse(answer),
     longitude: decimal.parse(await prompt.question("Longitude: ")),
-    locationSource: (await prompt.question("Source (openstreetmap, official_website, manual): ")).trim(),
+    locationSource: (await prompt.question("Source (openstreetmap, overture, official_website, manual): ")).trim(),
   });
 }
 
@@ -370,13 +370,12 @@ export async function manageShops(client: pg.PoolClient, prompt: Prompt,
     }
   }
   if (!changes.length) return console.log("No changes.");
-  for (const change of changes) {
-    preview(change);
-    const answer = await prompt.question(production
-      ? "Confirm this change in PRODUCTION? [y/N] " : "Confirm this change? [y/N] ");
-    if (answer.trim().toLowerCase() !== "y") {
-      return console.log("Cancelled. No changes saved.");
-    }
+  for (const change of changes) preview(change);
+  const scope = changes.length === 1 ? "this change" : `all ${changes.length} changes`;
+  const target = production ? " in PRODUCTION" : " locally";
+  const answer = await prompt.question(`Confirm ${scope}${target}? [y/N] `);
+  if (answer.trim().toLowerCase() !== "y") {
+    return console.log("Cancelled. No changes saved.");
   }
   await save(client, rows, changes);
   console.log("Saved branches:", changes.length);

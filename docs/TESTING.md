@@ -57,7 +57,7 @@ Check coordinate bounds, incomplete pairs, invalid sources and placeholders in Z
 
 Check coverage across Greek city aliases, inactive branches and the private test branch. Exercise menu exports and coordinate-only imports with stale addresses, mismatched environments, unchanged coordinates, concurrent edits and cancelled batches.
 
-Test file structure with `pnpm shops --check PATH`. Cover generated slug collisions, invalid links, UUID patches, explicit removal, cancellation, concurrent changes and status changes. Verify multiple links leave discovery counts unchanged.
+Test file structure with `pnpm shops --check PATH`. For local and simulated production imports, verify that every change is previewed before one batch confirmation and that cancellation writes nothing. Cover generated slug collisions, invalid links, UUID patches, explicit removal, cancellation, concurrent changes and status changes. Verify multiple links leave discovery counts unchanged.
 
 Production registration tests mock Keychain and database access. Local integration tests register temporary branches and check identity conflicts, attribution, account isolation and Want counts. Playwright uses the disposable suite database for the picker, draft restoration, History corrections, Discover, album return and session activation. On a real phone, try switching between two branches and scanning without a shop after ending the session.
 
@@ -136,3 +136,7 @@ The integration suite covers release-group pagination, provenance, read-only cre
 ## City guide
 
 Run the disposable browser suite with `PUBLIC_DISCOVER_ENABLED=true pnpm test:e2e`. The guide scenario covers guest navigation, mobile width, directions, cross-neighbourhood walking links, canonical metadata and sitemap removal after a branch closes. Repeat with public Discover disabled to check that the guide stays unavailable.
+
+## Local coordinate research
+
+Use [the operator guide](guides/shop-locations.md) to prepare the local tools. Unit tests cover Greek address variants, house suffixes, city boundaries, shared locations, private branch exclusion, export identity and untrusted evidence. With a disposable snapshot, check that the review opens without tile requests, changing a candidate updates the marker, rejected rows stay out of approved exports and the exported batch passes `pnpm shops --check PATH`. For Overture comparisons check distance bands, aliases, competing features, closed businesses and missing licences. Confirm that conflicting suggestions cannot be accepted directly. Check that the selected source survives export and option 9 import. Keep real decisions separate from tests.
