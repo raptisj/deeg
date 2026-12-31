@@ -25,17 +25,20 @@ export async function DirectoryPage({ slug }: { slug?: string }) {
   const content = <>
     {!slug && <>
       {enabled ? (
-        <Link href="/discover" prefetch={false} className="inline-flex items-center gap-2 font-semibold hover:underline">
-          <ArrowLeft size={18} aria-hidden /> Discover
-        </Link>
+        <nav aria-label="Shop directory" className="flex items-center justify-between gap-3 font-semibold">
+          <Link href="/discover" prefetch={false} className="inline-flex items-center gap-2 hover:underline">
+            <ArrowLeft size={18} aria-hidden /> Discover
+          </Link>
+          {guides.length > 0 && <Link href="/discover#guides-heading" prefetch={false}
+            className="inline-flex items-center gap-2 hover:underline">
+            <MapPin size={18} aria-hidden /> View guides
+          </Link>}
+        </nav>
       ) : <h1>Discover</h1>}
       <div className={`flex flex-wrap items-center justify-between gap-3 ${enabled ? "my-5" : "mt-7 mb-4"}`}>
         {enabled ? <h1 className="max-sm:text-2xl">Record shops</h1> : <h2 className="text-xl font-bold">Record shops</h2>}
         <ShopViewSwitch />
       </div>
-      {guides.length > 0 && <nav aria-label="City guides" className="flex flex-wrap gap-x-6">
-        {guides.map(guide => <GuideLink key={guide.slug} guide={guide} />)}
-      </nav>}
     </>}
     {signedIn ? <ShopDirectory listPath={listPath} slug={slug} shareUrl={url} fallback={enabled ? fallback : null} /> : fallback}
     {branch && alternatives && alternatives.branches.length > 0 && <section className="mt-9 space-y-3 wrap-anywhere">

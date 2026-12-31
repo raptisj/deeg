@@ -70,8 +70,17 @@ test("city guide links public shops by neighbourhood and retires after closure",
     await page.getByRole("link", { name: /Explore the Thessaloniki guide/ }).click();
     await page.getByRole("link", { name: "All shops", exact: true }).click();
     await expect(page).toHaveURL("/discover/shops");
-    await expect(page.getByRole("link", { name: /Explore the Thessaloniki guide/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Explore the .* guide/ })).toHaveCount(0);
     await expect(page.getByRole("link", { name: /Other Country/ })).toBeVisible();
+    const nav = page.getByRole("navigation", { name: "Shop directory" });
+    const back = await nav.getByRole("link", { name: "Discover" }).boundingBox();
+    const guides = nav.getByRole("link", { name: "View guides" });
+    const box = await guides.boundingBox();
+    expect(box!.y).toBeCloseTo(back!.y, 0);
+    expect(box!.x).toBeGreaterThan(back!.x + back!.width);
+    await guides.click();
+    await expect(page).toHaveURL("/discover#guides-heading");
+    await expect(page.getByRole("heading", { name: "City guides" })).toBeInViewport();
     if (info.project.name === "mobile") {
       await pool.query("update shops set active=false where slug='tower'");
       // Next can load the sitemap and page in separate modules with independent 30s caches.
