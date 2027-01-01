@@ -23,7 +23,7 @@ For example, covers taken at A at 10:00, B at 10:30 and A at 11:00 form three di
 
 ## Read the counts
 
-The detail page shows the time range, total scans, distinct albums and current Want and Have counts. **All** includes repeats and shows Library badges in grid and list views. Choose **List** for scan times. Each status filter shows an album once at its latest scan in this visit and hides the redundant badge. A shop’s **Want** filter instead deduplicates across the whole branch.
+History and the detail page show one time for a single entry and a time range for multiple entries. The detail page also shows total scans, distinct albums and current Want and Have counts. **All** includes repeats and shows Library badges in grid and list views. Choose **List** for scan times. Each status filter shows an album once at its latest scan in this visit and hides the redundant badge. A shop’s **Want** filter instead deduplicates across the whole branch.
 
 Changing Library status updates past counts without moving scans. Late confirmations, shop corrections and deletions can split or combine visits. Links use a scan as an anchor. An existing anchor resolves to its current visit. A deleted or inaccessible anchor returns 404. Browsing digs uses no AI or scan allowance.
 

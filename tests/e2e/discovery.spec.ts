@@ -977,8 +977,14 @@ test("digs preserve visits, layout, loaded records and origins on mobile and des
     await page.goto("/home");
     await recent.getByText("All").click();
     await expect(button("Digs")).toHaveAttribute("aria-pressed", "true");
-    await page.getByText("1 scan", { exact: true }).click();
+    const single = page.getByRole("link").filter({ hasText: /Current dig.*1 scan/ }).locator("strong");
+    await expect(single).toContainText("Current dig · ");
+    await expect(single).not.toContainText(" – ");
+    const start = (await single.innerText()).replace("Current dig · ", "");
+    await expect(page.getByRole("link", { name: /Vinyl Room.*22 scans/ })).toContainText(" – ");
+    await single.click();
     await expect(page.getByText("1 scan · 1 album · 0 Want")).toBeVisible();
+    await expect(page.getByText(start, { exact: true })).toBeVisible();
     await expect(page.getByText(/More digs at/)).toHaveCount(0);
     await link("Back to History").click();
     await button("All").click();

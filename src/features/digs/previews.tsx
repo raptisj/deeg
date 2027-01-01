@@ -17,6 +17,7 @@ export function time(value: string) {
 }
 
 export function range(dig: Dig) {
+  if (dig.scans === 1) return time(dig.start);
   const end = dig.expiresAt ? "Now" : time(dig.end);
   const date = day(dig.start) === day(dig.end) ? "" : day(dig.end) + " ";
   return time(dig.start) + " – " + date + end;

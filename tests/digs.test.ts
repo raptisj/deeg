@@ -1,5 +1,16 @@
 import { expect, test } from "vitest";
+import { range, time } from "../src/features/digs/previews";
 import { digCount, homeSections, parseDigQuery, type Dig } from "../src/lib/digs";
+
+test("a completed dig shows one time only for a single entry", () => {
+  const start = "2026-12-29T11:11:00Z";
+  const dig: Dig = {
+    id: "visit", shop: null, start, end: start, expiresAt: null, scans: 1,
+    searches: 0, albums: 1, wanted: 0, have: 0, matches: 1, items: [],
+  };
+  expect(range(dig)).toBe(time(start));
+  expect(range({ ...dig, scans: 2 })).toBe(time(start) + " – " + time(start));
+});
 
 test("dig summaries separate manual searches from cover scans", () => {
   expect(digCount({ scans: 1, searches: 1 })).toBe("1 manual search");
