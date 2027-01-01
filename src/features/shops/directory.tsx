@@ -15,6 +15,7 @@ import {
   type Branch,
 } from "@/lib/shops";
 import { changeView, useAlbumOrigin } from "../discovery/list-navigation";
+import { ShopList } from "./shop-list";
 import { ShopMap } from "./shop-map";
 import { useShopView } from "./shop-view-switch";
 import { useShopFilters } from "./filters";
@@ -137,41 +138,30 @@ export function ShopDirectory({ listPath = "/discover", slug, shareUrl, fallback
             Scan a cover without a shop
           </Link>
         </div>
+      ) : view.map ? (
+        <ShopMap controls={controls} branches={[...recent, ...others]} search={search} city={city} selectedSlug={selectedSlug} />
       ) : (
-        <>
-          {!view.map && controls}
-          {view.map ? <ShopMap controls={controls} branches={[...recent, ...others]} search={search} city={city} selectedSlug={selectedSlug} /> :
-          [recent, others].map((group, i) =>
-            group.length ? (
-              <section key={i} className="mt-5">
-                <h3 className="mb-3 font-semibold">
-                  {i === 0 ? "Recent shops" : recent.length ? "Other shops" : "Shops"}
-                  <span className="font-normal text-muted-foreground"> · {group.length}</span>
-                </h3>
-                <ul className="divide-y rounded-2xl border bg-card">
-                  {group.map((branch) => (
-                    <li
-                      key={branch.id}
-                      className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6"
-                    >
-                      <Link
-                        prefetch={false} href={"/discover/shops/" + branch.slug}
-                        className="group min-w-0 flex-[1_1_16rem] wrap-anywhere"
-                      >
-                        <span className="text-lg font-bold group-hover:underline">
-                          {branch.name}{" "}
-                          <ArrowUpRight aria-hidden className="inline size-4" />
-                        </span>
-                        <Summary branch={branch} />
-                      </Link>
-                      <Start branch={branch} />
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ) : null,
+        <ShopList controls={controls} recent={recent} shops={others}
+          search={search} city={city} selectedSlug={selectedSlug}
+          renderShop={branch => (
+            <li
+              key={branch.id}
+              className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6"
+            >
+              <Link
+                prefetch={false} href={"/discover/shops/" + branch.slug}
+                className="group min-w-0 flex-[1_1_16rem] wrap-anywhere"
+              >
+                <span className="text-lg font-bold group-hover:underline">
+                  {branch.name}{" "}
+                  <ArrowUpRight aria-hidden className="inline size-4" />
+                </span>
+                <Summary branch={branch} />
+              </Link>
+              <Start branch={branch} />
+            </li>
           )}
-        </>
+        />
       )}
     </div>
   );

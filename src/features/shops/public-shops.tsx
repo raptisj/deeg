@@ -8,6 +8,7 @@ import { ShareLink } from "@/components/share-link";
 import { ShopSearch, type ShopQuery } from "./shop-search";
 import { directions } from "@/lib/shop-map";
 import { MenuSelect } from "@/components/ui/select";
+import { ShopList } from "./shop-list";
 import { ShopMap } from "./shop-map";
 import { useShopView } from "./shop-view-switch";
 import type { PublicBranch } from "@/lib/shops";
@@ -92,21 +93,24 @@ export function PublicShops({ listPath = "/discover", branches, url, signedIn }:
     </div>
   );
   return <div className="mt-4 space-y-4">
-    {view.map ? <ShopMap controls={controls} branches={matches} search={search} city={city} selectedSlug={selectedSlug} /> : controls}
-    {!view.map && matches.length > 0 && <ul className="divide-y rounded-2xl border bg-card">
-      {matches.map(branch => <li key={branch.slug}>
-        <Link href={"/discover/shops/" + branch.slug} prefetch={false}
-          className="group flex items-center justify-between gap-4 p-5 wrap-anywhere sm:p-6">
-          <div>
-            <span className="text-lg font-bold group-hover:underline">{branch.name}</span>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {branch.address} · {branch.neighbourhood}, {branch.city}, {branch.country}
-            </p>
-          </div>
-          <ArrowUpRight aria-hidden className="shrink-0" />
-        </Link>
-      </li>)}
-    </ul>}
+    {view.map ? (
+      <ShopMap controls={controls} branches={matches} search={search} city={city} selectedSlug={selectedSlug} />
+    ) : (
+      <ShopList controls={controls} shops={matches} search={search} city={city} selectedSlug={selectedSlug}
+        renderShop={branch => <li key={branch.slug}>
+          <Link href={"/discover/shops/" + branch.slug} prefetch={false}
+            className="group flex items-center justify-between gap-4 p-5 wrap-anywhere sm:p-6">
+            <div>
+              <span className="text-lg font-bold group-hover:underline">{branch.name}</span>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {branch.address} · {branch.neighbourhood}, {branch.city}, {branch.country}
+              </p>
+            </div>
+            <ArrowUpRight aria-hidden className="shrink-0" />
+          </Link>
+        </li>}
+      />
+    )}
     {!matches.length && <p role="status">No shops match your search.</p>}
   </div>;
 }
