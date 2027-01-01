@@ -103,7 +103,7 @@ export function useShopFilters(branches: Branch[] = [], directory?: { restore: (
         )}
       </div>
       {showSearch && city && (
-        <p className="mt-2 text-sm text-muted-foreground wrap-anywhere md:hidden">
+        <p data-search-city className="mt-2 text-sm text-muted-foreground wrap-anywhere md:hidden">
           Searching in {city}
         </p>
       )}

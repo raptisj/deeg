@@ -35,7 +35,7 @@ export function mountMap({ container, styleUrl, select, label, ready, fail }: Op
     if (!bounds) return;
     const [a,b] = bounds;
     if (a[0] === b[0] && a[1] === b[1]) map.jumpTo({ center: a, zoom: 16 });
-    else map.fitBounds(bounds, { padding: 55, maxZoom: 16, duration: 0 });
+    else map.fitBounds(bounds, { padding: { top: 132, right: 68, bottom: 55, left: 55 }, maxZoom: 16, duration: 0 });
   }
 
   async function expand(source: GeoJSONSource, id: number, count: number, center: Position, button: HTMLElement) {

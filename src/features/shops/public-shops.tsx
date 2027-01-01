@@ -80,17 +80,20 @@ export function PublicShops({ listPath = "/discover", branches, url, signedIn }:
   const suggestions = branches.filter(b => (!city || b.city === city) && [b.name, b.address, b.neighbourhood, b.city, b.country]
     .join(" ").toLowerCase().includes(search.trim().toLowerCase()));
   const matches = selectedSlug ? suggestions.filter(b => b.slug === selectedSlug) : suggestions;
-  return <div className="mt-4 space-y-4">
-    <div className="flex flex-wrap gap-2">
-      {view.styleUrl && cities.length > 1 && <MenuSelect aria-label="Filter by city" className="w-full sm:w-48"
+  const controls = (
+    <div className={view.map ? "flex gap-2" : "flex flex-wrap gap-2"}>
+      {view.styleUrl && cities.length > 1 && <MenuSelect aria-label="Filter by city" className={view.map ? "h-11 w-2/5 min-w-0 max-w-48 shrink-0 rounded-xl" : "w-full sm:w-48"}
         value={city || "*"} onValueChange={value => { setQuery({ search }); setCity(value === "*" ? "" : value); }}
         options={[{ value: "*", label: "All cities" }, ...cities.map(name => ({ value: name, label: name }))]} />}
-      <div className="relative w-full max-w-md">
+      <div className="relative min-w-0 w-full max-w-md">
         <ShopSearch label="Search record shops" placeholder="Search by shop, neighbourhood or city"
-          search={search} matches={suggestions} onChange={setQuery} className="w-full rounded-xl border p-3" />
+          search={search} matches={suggestions} onChange={setQuery} className={view.map ? "h-11 w-full rounded-xl border bg-card px-3" : "w-full rounded-xl border p-3"} />
       </div>
     </div>
-    {matches.length ? view.map ? <ShopMap branches={matches} search={search} city={city} selectedSlug={selectedSlug} /> : <ul className="divide-y rounded-2xl border bg-card">
+  );
+  return <div className="mt-4 space-y-4">
+    {view.map ? <ShopMap controls={controls} branches={matches} search={search} city={city} selectedSlug={selectedSlug} /> : controls}
+    {!view.map && matches.length > 0 && <ul className="divide-y rounded-2xl border bg-card">
       {matches.map(branch => <li key={branch.slug}>
         <Link href={"/discover/shops/" + branch.slug} prefetch={false}
           className="group flex items-center justify-between gap-4 p-5 wrap-anywhere sm:p-6">
@@ -103,6 +106,7 @@ export function PublicShops({ listPath = "/discover", branches, url, signedIn }:
           <ArrowUpRight aria-hidden className="shrink-0" />
         </Link>
       </li>)}
-    </ul> : <p role="status">No shops match your search.</p>}
+    </ul>}
+    {!matches.length && <p role="status">No shops match your search.</p>}
   </div>;
 }

@@ -16,23 +16,20 @@ type Props = ShopQuery & { branches: MapBranch[]; city: string };
 const emptySelection: number[] = [];
 type Controller = ReturnType<typeof mountMap>;
 
-export function ShopMap(props: Props) {
-  const { styleUrl, switchTo } = useShopView();
+export function ShopMap({ controls, ...props }: Props & { controls: React.ReactNode }) {
+  const { styleUrl } = useShopView();
   const [attempt, retry] = useState(0);
   const total = props.branches.length;
-  if (!total || !styleUrl) return null;
+  if (!styleUrl) return controls;
   const points = shopPoints(props.branches);
   const mapped = points.features.length;
   return (
-    <section aria-label="Record shop map" className="space-y-3">
-      {mapped < total && (
-        <div className="flex flex-wrap items-center justify-end gap-2 text-sm">
-          {mapped === 0 && (
-            <p role="status" className="mr-auto">
-              No verified locations for these shops.
-            </p>
-          )}
-        </div>
+    <section aria-label="Record shop map" className="shop-map relative space-y-3">
+      <div data-map-filters className="inset-x-0 top-3 z-20 md:inset-x-3">
+        {controls}
+      </div>
+      {total > 0 && !mapped && (
+        <p role="status" className="text-sm">No verified locations for these shops.</p>
       )}
       {!!mapped && (
         <>
@@ -244,7 +241,8 @@ function MapCanvas({
 
   return (
     <div
-      className="relative isolate h-[clamp(420px,63dvh,740px)] overflow-hidden rounded-2xl border bg-[#edece7]"
+      data-map-canvas
+      className="relative isolate h-[clamp(420px,63dvh,740px)] overflow-hidden bg-[#edece7] max-md:-mx-5 sm:max-md:-mx-10 md:rounded-2xl md:border"
       onKeyDown={(e) => {
         if (e.key === "Escape" && selection.length) close();
       }}
@@ -261,7 +259,8 @@ function MapCanvas({
         <Button
           size="sm"
           variant="outline"
-          className="absolute top-3 left-3 z-10 inline-flex items-center gap-2 bg-card shadow-sm"
+          data-map-reset
+          className="absolute top-16 left-3 z-10 inline-flex items-center gap-2 bg-card shadow-sm"
           onClick={() => {
             select([]);
             controller.current?.fit();

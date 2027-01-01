@@ -139,8 +139,8 @@ export function ShopDirectory({ listPath = "/discover", slug, shareUrl, fallback
         </div>
       ) : (
         <>
-          {controls}
-          {view.map ? <ShopMap branches={[...recent, ...others]} search={search} city={city} selectedSlug={selectedSlug} /> :
+          {!view.map && controls}
+          {view.map ? <ShopMap controls={controls} branches={[...recent, ...others]} search={search} city={city} selectedSlug={selectedSlug} /> :
           [recent, others].map((group, i) =>
             group.length ? (
               <section key={i} className="mt-5">

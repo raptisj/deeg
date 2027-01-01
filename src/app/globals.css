@@ -37,3 +37,17 @@
 @keyframes library-dialog-in {
   from { opacity: 0; transform: translateY(8px) scale(0.98); }
 }
+
+/* Keep filters in normal flow when there are no pins or the map fails. */
+.shop-map:has([data-map-canvas]) {
+  [data-map-filters] { position: absolute; }
+  .maplibregl-ctrl-top-right { top: 3.5rem; }
+
+  [data-search-city] {
+    @apply w-fit max-w-[80%] truncate rounded-full bg-card px-2;
+  }
+
+  &:has([data-search-city]) [data-map-reset] {
+    @apply max-md:top-24;
+  }
+}

@@ -123,6 +123,26 @@ test("filtered record shop map, overlapping pins, profile return and tile failur
     await expect(page).toHaveURL(path + "?view=map");
     await expect(page.getByText("2 of 3")).toHaveCount(0);
     await page.getByRole("button", { name: "Show all results" }).click();
+    const canvas = page.locator(".maplibregl-canvas");
+    const bounds = (await canvas.boundingBox())!;
+    const city = page.getByRole("combobox", { name: "Filter by city" });
+    const collapsed = !(await city.isVisible());
+    if (collapsed) await page.getByRole("button", { name: "Close shop search" }).click();
+    const field = (await city.boundingBox())!;
+    expect(field.y).toBeGreaterThanOrEqual(bounds.y);
+    expect(field.y - bounds.y).toBeLessThanOrEqual(12);
+    if (page.viewportSize()!.width < 768) {
+      expect(bounds.x).toBe(0);
+      expect(bounds.width).toBe(page.viewportSize()!.width);
+    }
+    const zoom = (await page.getByRole("button", { name: "Zoom in" }).boundingBox())!;
+    expect(zoom.y).toBeGreaterThan(field.y + field.height);
+    await city.click();
+    await page.getByRole("option", { name: "Athens", exact: true }).click();
+    if (collapsed) {
+      await page.getByRole("button", { name: "Search shops" }).click();
+      await search.fill("Wax");
+    }
     const cluster = page.getByRole("button", { name: "2 shops together" });
     await cluster.click();
     // A second activation at the zoom limit opens the branch chooser.
