@@ -23,13 +23,23 @@ function savedCity() {
   }
 }
 
-export function useShopFilters(branches: Branch[] = [], directory?: { restore: (ShopQuery & { city: string }) | null }) {
+export function useShopFilters(
+  branches: Branch[] = [],
+  directory?: { restore: (ShopQuery & { city: string }) | null },
+) {
   const initial = directory?.restore;
-  const [preferredCity, setPreferredCity] = useState(() => initial?.city ?? savedCity());
+  const [preferredCity, setPreferredCity] = useState(
+    () => initial?.city ?? savedCity(),
+  );
   const [{ search, selectedSlug }, setQuery] = useState<ShopQuery>({
-    search: initial?.search ?? "", selectedSlug: initial?.selectedSlug,
+    search: initial?.search ?? "",
+    selectedSlug: initial?.selectedSlug,
   });
-  const { cities, city, recent, others } = filterShops(branches, preferredCity, search);
+  const { cities, city, recent, others } = filterShops(
+    branches,
+    preferredCity,
+    search,
+  );
 
   const input = useRef<HTMLInputElement>(null);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -70,23 +80,47 @@ export function useShopFilters(branches: Branch[] = [], directory?: { restore: (
             value={city ? cityPrefix + city : "all"}
             options={[
               { value: "all", label: "All cities" },
-              ...cities.map((name) => ({ value: cityPrefix + name, label: name })),
+              ...cities.map((name) => ({
+                value: cityPrefix + name,
+                label: name,
+              })),
             ]}
-            onValueChange={(value) => chooseCity(value === "all" ? "" : value.slice(cityPrefix.length))}
+            onValueChange={(value) =>
+              chooseCity(value === "all" ? "" : value.slice(cityPrefix.length))
+            }
           />
         )}
-        <div className={cn(
-          "relative flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border bg-card px-3 focus-within:ring-2",
-          !showSearch && "max-md:hidden",
-        )}>
-          <Search size={16} aria-hidden className="shrink-0 text-muted-foreground" />
+        <div
+          className={cn(
+            "relative flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border bg-card px-3 focus-within:ring-2",
+            !showSearch && "max-md:hidden",
+          )}
+        >
+          <Search
+            size={16}
+            aria-hidden
+            className="shrink-0 text-muted-foreground"
+          />
           {directory ? (
-            <ShopSearch input={input} label="Search shops" className="w-full text-base outline-none"
-              search={search} matches={[...recent, ...others]} onChange={setQuery} />
+            <ShopSearch
+              input={input}
+              label="Search shops"
+              className="w-full text-base outline-none"
+              search={search}
+              matches={[...recent, ...others]}
+              onChange={setQuery}
+            />
           ) : (
-            <Input ref={input} type="search" aria-label="Search shops" placeholder="Search shops"
-              maxLength={200} className="w-full text-base outline-none" value={search}
-              onChange={event => setQuery({ search: event.target.value })} />
+            <Input
+              ref={input}
+              type="search"
+              aria-label="Search shops"
+              placeholder="Search shops"
+              maxLength={200}
+              className="w-full text-base outline-none"
+              value={search}
+              onChange={(event) => setQuery({ search: event.target.value })}
+            />
           )}
         </div>
         {cities.length > 1 && (
@@ -98,19 +132,30 @@ export function useShopFilters(branches: Branch[] = [], directory?: { restore: (
             aria-label={showSearch ? "Close shop search" : "Search shops"}
             onClick={toggleSearch}
           >
-            {showSearch ? <X size={19} aria-hidden /> : <Search size={19} aria-hidden />}
+            {showSearch ? (
+              <X size={19} aria-hidden />
+            ) : (
+              <Search size={19} aria-hidden />
+            )}
           </Button>
         )}
       </div>
       {showSearch && city && (
-        <p data-search-city className="mt-2 text-sm text-muted-foreground wrap-anywhere md:hidden">
+        <p
+          data-search-city
+          className="mt-2 text-sm text-muted-foreground wrap-anywhere md:hidden"
+        >
           Searching in {city}
         </p>
       )}
       {!recent.length && !others.length && (
         <p role="status" className="mt-4 text-sm">
           No matching shops.{" "}
-          <button type="button" className="font-semibold underline" onClick={() => setQuery({ search: "" })}>
+          <button
+            type="button"
+            className="font-semibold underline"
+            onClick={() => setQuery({ search: "" })}
+          >
             Clear search
           </button>
         </p>
@@ -119,7 +164,11 @@ export function useShopFilters(branches: Branch[] = [], directory?: { restore: (
   );
 
   const selected = (branch: Branch) => branch.slug === selectedSlug;
-  return { controls, search, city, selectedSlug,
+  return {
+    controls,
+    search,
+    city,
+    selectedSlug,
     recent: selectedSlug ? recent.filter(selected) : recent,
     others: selectedSlug ? others.filter(selected) : others,
   };

@@ -8,12 +8,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { request } from "@/lib/api";
 import { Archive, count } from "../digs/previews";
-import {
-  albumShops,
-  branchLabel,
-  shopList,
-  type Branch,
-} from "@/lib/shops";
+import { albumShops, branchLabel, shopList, type Branch } from "@/lib/shops";
 import { changeView, useAlbumOrigin } from "../discovery/list-navigation";
 import { ShopList } from "./shop-list";
 import { ShopMap } from "./shop-map";
@@ -74,7 +69,12 @@ function Summary({
   );
 }
 
-export function ShopDirectory({ listPath = "/discover", slug, shareUrl, fallback }: {
+export function ShopDirectory({
+  listPath = "/discover",
+  slug,
+  shareUrl,
+  fallback,
+}: {
   listPath?: string;
   slug?: string;
   shareUrl?: string;
@@ -86,21 +86,27 @@ export function ShopDirectory({ listPath = "/discover", slug, shareUrl, fallback
   });
   const selected = list.data?.find((branch) => branch.slug === slug);
   const view = useShopView(slug);
-  const { controls, recent, others, search, city, selectedSlug } = useShopFilters(list.data, view);
+  const { controls, recent, others, search, city, selectedSlug } =
+    useShopFilters(list.data, view);
   if (fallback && (list.isPending || list.isError)) {
-    return <>
-      {fallback}
-      {list.isError && <Button variant="link" onClick={() => list.refetch()}>
-        Couldn’t load your activity. Retry
-      </Button>}
-    </>;
+    return (
+      <>
+        {fallback}
+        {list.isError && (
+          <Button variant="link" onClick={() => list.refetch()}>
+            Couldn’t load your activity. Retry
+          </Button>
+        )}
+      </>
+    );
   }
 
   return (
     <div className="space-y-6">
       {slug && (
         <Link
-          href={listPath + view.back} prefetch={false}
+          href={listPath + view.back}
+          prefetch={false}
           aria-label="Back to Record shops"
           className="grid grid-cols-[1fr_auto_1fr] items-center max-md:-mx-2.5 max-md:-mt-4 max-md:mb-3 md:inline-flex md:gap-2 md:py-2 md:font-semibold md:hover:underline"
         >
@@ -139,17 +145,29 @@ export function ShopDirectory({ listPath = "/discover", slug, shareUrl, fallback
           </Link>
         </div>
       ) : view.map ? (
-        <ShopMap controls={controls} branches={[...recent, ...others]} search={search} city={city} selectedSlug={selectedSlug} />
+        <ShopMap
+          controls={controls}
+          branches={[...recent, ...others]}
+          search={search}
+          city={city}
+          selectedSlug={selectedSlug}
+        />
       ) : (
-        <ShopList controls={controls} recent={recent} shops={others}
-          search={search} city={city} selectedSlug={selectedSlug}
-          renderShop={branch => (
+        <ShopList
+          controls={controls}
+          recent={recent}
+          shops={others}
+          search={search}
+          city={city}
+          selectedSlug={selectedSlug}
+          renderShop={(branch) => (
             <li
               key={branch.id}
               className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6"
             >
               <Link
-                prefetch={false} href={"/discover/shops/" + branch.slug}
+                prefetch={false}
+                href={"/discover/shops/" + branch.slug}
                 className="group min-w-0 flex-[1_1_16rem] wrap-anywhere"
               >
                 <span className="text-lg font-bold group-hover:underline">
@@ -167,7 +185,13 @@ export function ShopDirectory({ listPath = "/discover", slug, shareUrl, fallback
   );
 }
 
-function ShopDetail({ branch, shareUrl }: { branch: Branch; shareUrl?: string }) {
+function ShopDetail({
+  branch,
+  shareUrl,
+}: {
+  branch: Branch;
+  shareUrl?: string;
+}) {
   const params = useSearchParams();
   const want = params.get("status") === "want";
   const highlight = useSlidingHighlight(want);
@@ -268,18 +292,25 @@ function Encounter({
   return (
     <div className="text-sm">
       <DiscoveryTime timestamp={scan.scannedAt} />
-      {scan.digScans > 0 && <Link
-        href={href}
-        onNavigate={() => remember(href)}
-        className="inline-flex items-center gap-1 py-2 font-semibold hover:underline"
-      >
-        View dig · {count(scan.digScans)} <ArrowUpRight size={16} aria-hidden />
-      </Link>}
+      {scan.digScans > 0 && (
+        <Link
+          href={href}
+          onNavigate={() => remember(href)}
+          className="inline-flex items-center gap-1 py-2 font-semibold hover:underline"
+        >
+          View dig · {count(scan.digScans)}{" "}
+          <ArrowUpRight size={16} aria-hidden />
+        </Link>
+      )}
     </div>
   );
 }
 
-export function DiscoveredAt({ albumId, libraryItemId, savedAt }: {
+export function DiscoveredAt({
+  albumId,
+  libraryItemId,
+  savedAt,
+}: {
   albumId: string;
   libraryItemId: string | null;
   savedAt: string | null;
@@ -305,7 +336,11 @@ export function DiscoveredAt({ albumId, libraryItemId, savedAt }: {
             <span>No shop</span>
             {savedAt && <DiscoveryTime timestamp={savedAt} />}
           </div>
-          <EditScanShop id={albumId} libraryItemId={libraryItemId} label="Add shop" />
+          <EditScanShop
+            id={albumId}
+            libraryItemId={libraryItemId}
+            label="Add shop"
+          />
         </div>
       )}
       <ul className="divide-y">
