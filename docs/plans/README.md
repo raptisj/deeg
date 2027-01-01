@@ -13,6 +13,10 @@ Use [product briefs](../product/README.md) for implemented behavior. These plans
 | [MusicBrainz credits](musicbrainz_enrichment.md) | Confirm access, coverage, latency and relevance before staged activation. |
 | [Controlled vocabulary](controlled_vocabulary.md) | Review real examples, measure live provider costs and verify production rollout. |
 
+## Operations
+
+- [Production diagnostics from Codex Cloud](codex_production_access.md) — Use the existing app for restricted logs and read-only reports. Implementation and rollout remain pending.
+
 ## Proposed features
 
 | Plan | Next decision |
