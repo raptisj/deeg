@@ -20,7 +20,7 @@ export function ShopSearch({ input, matches, search, onChange, label, placeholde
   const field = input ?? localInput;
   const [expanded, setExpanded] = useState(false);
   const [index, setIndex] = useState(-1);
-  const eligible = search.trim().length > 3 && matches.length > 0;
+  const eligible = search.trim().length >= 2 && matches.length > 0;
   const open = expanded && eligible;
   const active = open && matches[index] ? id + "-" + index : undefined;
 

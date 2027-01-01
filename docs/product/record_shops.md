@@ -10,7 +10,7 @@ Choose **Start digging** on a public profile to sign in. Return to the branch an
 
 ## Search for a branch
 
-In **List** or **Map**, type at least four characters to see suggestions from the shops already loaded for the selected city. Check the address and choose a branch to show just that shop. You can also use the arrow keys and **Enter**. **Escape** dismisses suggestions without clearing your search. Edit or clear the text to see other matches. Choosing a suggestion leaves your active shop unchanged.
+In **List** or **Map**, type at least two characters to see suggestions from the shops already loaded for the selected city. Check the address and choose a branch to show just that shop. You can also use the arrow keys and **Enter**. **Escape** dismisses suggestions without clearing your search. Edit or clear the text to see other matches. Choosing a suggestion leaves your active shop unchanged.
 
 ## Browse the map
 

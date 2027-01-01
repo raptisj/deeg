@@ -104,15 +104,15 @@ test("filtered record shop map, overlapping pins, profile return and tile failur
     const search = page.getByRole("combobox", { name: /Search .*shops/ });
     if (!(await search.isVisible()))
       await page.getByRole("button", { name: "Search shops" }).click();
-    await search.fill("Wax");
+    await search.fill("C");
     const suggestions = page.getByRole("listbox", { name: "Matching shops" });
     await expect(suggestions).toHaveCount(0);
-    await search.fill("Cent");
+    await search.press("e");
     await expect(suggestions.getByRole("option")).toHaveCount(3);
     await expect(suggestions).not.toContainText("Wax North");
     await search.press("Escape");
     await expect(suggestions).toHaveCount(0);
-    await expect(search).toHaveValue("Cent");
+    await expect(search).toHaveValue("Ce");
     await search.press("ArrowDown");
     await search.press("Enter");
     await expect(search).toHaveValue("Wax First");
@@ -142,6 +142,7 @@ test("filtered record shop map, overlapping pins, profile return and tile failur
     if (collapsed) {
       await page.getByRole("button", { name: "Search shops" }).click();
       await search.fill("Wax");
+      await search.press("Escape");
     }
     const cluster = page.getByRole("button", { name: "2 shops together" });
     await cluster.click();
@@ -167,7 +168,7 @@ test("filtered record shop map, overlapping pins, profile return and tile failur
     );
     await expect(dialog).not.toContainText("Start digging");
     await page.keyboard.press("Escape");
-    await search.fill("Wax F");
+    await search.fill("Wa");
     const first = suggestions.getByRole("option", {
       name: /Wax First.*wax-first Street/,
     });
