@@ -76,6 +76,12 @@ Production registration tests mock Keychain and database access. Local integrati
 - [Browser scenarios](../tests/e2e/discovery.spec.ts) cover Home expiry, failed reads, History view changes, detail paging, list layout, album return and shop links on desktop and mobile.
 - When changing grouping, check a visit that crosses local midnight and a same-day return to a branch. Confirm the scanner selection is independent, a new confirmation refreshes Home and browsing digs creates no AI usage.
 
+Remaining Playwright checks
+
+- [ ] Follow a first scan through expiry and reopen the dig from History. Include a shop switch before scanning, an unassigned dig and two same-day visits. Verify mobile navigation, artwork fallback, album return position and History search.
+- [ ] Check that Recent digs stays hidden during the first dig. After expiry or a confirmed scan at another branch, the previous dig should appear first. With four completed digs and one current, only the latest three completed digs should appear.
+- [ ] Verify both Home archive links select the correct History view. Open a dig from each entry point, follow album and shop links and return. Check the mosaic with fewer than four covers and the date-only title for unassigned digs.
+
 ## Saved covers
 
 - [Home browser checks](../tests/e2e/saved-covers.spec.ts) compare immediate scan requests with empty, populated and paused queues. They exercise offline shop changes, interrupted uploads, failed writes, storage upgrades, tab coordination, billing changes, sign-out and metadata recovery.

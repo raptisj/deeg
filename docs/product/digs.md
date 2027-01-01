@@ -27,4 +27,4 @@ History and the detail page show one time for a single entry and a time range fo
 
 Changing Library status updates past counts without moving scans. Late confirmations, shop corrections and deletions can split or combine visits. Links use a scan as an anchor. An existing anchor resolves to its current visit. A deleted or inaccessible anchor returns 404. Browsing digs uses no AI or scan allowance.
 
-See [API and pagination](../API.md#digs), [grouping query](../../src/server/repositories/digs.ts), [tests](../TESTING.md#automatic-digs) and [remaining checks](../plans/digs.md).
+See [API and pagination](../API.md#digs), [grouping query](../../src/server/repositories/digs.ts) and [tests and remaining checks](../TESTING.md#automatic-digs).

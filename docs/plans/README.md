@@ -7,7 +7,6 @@ Use [product briefs](../product/README.md) for implemented behavior. These plans
 | Plan | Remaining work |
 | --- | --- |
 | [Record shops v0](PARTNERSHIPS_V0.md) | Verify branch registration and run the return-visit field trial. |
-| [Automatic digs](digs.md) | Check remaining browser scenarios and observe whether listeners understand visit boundaries. |
 | [Saved covers](saved_covers.md) | Test on real phones. Decide whether to support opening the scanner offline in Phase B. |
 | [Saved-cover search and timeouts](saved_cover_search.md) | Trace production failures, test title-only recovery and verify recognition charges stay unchanged. |
 | [MusicBrainz credits](musicbrainz_enrichment.md) | Confirm access, coverage, latency and relevance before staged activation. |
