@@ -84,6 +84,9 @@ Remaining Playwright checks
 
 ## Saved covers
 
+- [ ] In Playwright, save three covers and complete one. Return an HTML 504 for one remaining manual search and a Deeg JSON 504 for the other. Check distinct messages, counts, suggestions and editable titles. Retry by title and double-tap Confirm. Verify one encounter per attempt and no extra recognition calls or charges, including with hosted allowance exhausted.
+- [ ] On a phone, repeat title recovery over Wi-Fi and mobile data. Check that reload and reconnect preserve unexpired items without uploading and that sign-out clears them.
+
 - [Home browser checks](../tests/e2e/saved-covers.spec.ts) compare immediate scan requests with empty, populated and paused queues. They exercise offline shop changes, interrupted uploads, failed writes, storage upgrades, tab coordination, billing changes, sign-out and metadata recovery.
 - [Timeline scenarios](../tests/integration/dig-scenarios.ts) compare reverse confirmations and tied timestamps across History, Digs, Library and shop views. [Scan scenarios](../tests/integration/scan-scenarios.ts) check that retries and confirmation keep the initial capture time.
 - On real iPhone and Android devices, check camera return, background suspension, expiry and storage pressure on an already loaded Home. Reopening or reconnecting must never submit a photo.

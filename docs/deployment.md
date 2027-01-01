@@ -18,6 +18,8 @@ Join `ai_recognition_diagnostic` to `scan_stage` by request ID. Each recognition
 
 Filter for `album_search` to see manual GET completion by request ID, query mode (including searches matching the suggested title), status, match count, cache outcome, retry count and timings in milliseconds. Failed responses omit match count. Shared work reports provider timings under the initiating request. `musicbrainz_manual` records upstream failures and retries. `cover_search` reports completed automatic fallback stages for all cover scans. No query text or album facts are logged. A missing completion cannot identify the cause of an intermediary timeout.
 
+Verify that the 12-second manual search deadline leaves time to respond before the ingress timeout. For saved-cover failures, match browser timings for Review, Search and Confirm separately to the deployment, UTC window and request IDs. Compare timeout and empty-result rates, p95 latency, upstream requests per search and 429/503 counts across comparable traffic windows.
+
 For the initial unidentified rate, divide the number of `saved_cover_result` events with `outcome` equal to `unidentified` by all `saved_cover_result` events in the same interval. Report both counts. Each new saved scan that returns an outcome emits one event. Replays, retries, status checks and confirmations are excluded. Later matches do not revise this first-pass measure.
 
 Filter for `scan_request` to see upload results, elapsed milliseconds and response status. A `gateway` event records a browser-reported unexpected 408 or 504 only if the recovery request reaches Deeg. It cannot identify which intermediary produced the response. The `recovery` event shares that request ID. The original scan has a separate request ID.

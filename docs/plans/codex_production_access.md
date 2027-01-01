@@ -44,7 +44,7 @@ pnpm ops deployments
 - Start with the [documented runtime events](../deployment.md), including `scan_stage`, `ai_recognition_diagnostic`, `musicbrainz_scan`, `musicbrainz_credits`, `album_search`, `cover_search` and `saved_cover_result`. Correlate by request ID.
 - Allowlist event-specific fields and values such as stage, outcome, status code, timing and counts. Drop unknown lines and free text. Exclude photos, account identifiers, search text, artist and album names, provider payloads, exception dumps and secrets.
 - Return only deployment identifiers, release references, phases and timestamps. Exclude app specs, environment settings, raw build logs and console access.
-- Bound time windows, fetched bytes, returned records and elapsed time. Report coverage, truncation and unavailable history. Missing logs cannot establish zero failures. A [previous incident](saved_cover_search.md) illustrates this limitation. Consider forwarding and retention only if recent logs prove insufficient.
+- Bound time windows, fetched bytes, returned records and elapsed time. Report coverage, truncation and unavailable history. Missing logs cannot establish zero failures. Consider forwarding and retention only if recent logs prove insufficient.
 
 ## Phase 2 — Read-only production reports
 
