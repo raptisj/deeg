@@ -6,16 +6,16 @@
 
 The landing page at `/` pairs an example sleeve with an album preview. The examples rotate together. The preview uses demonstration content and does not submit a photo or create a discovery. Choose **Try deeg** to sign in. With an active session, **Open deeg** goes straight to Home.
 
-The footer links to the source on GitHub and four public pages. These are also available from **Profile → Help & information**. Each information page links back to the landing page and offers **Profile** or **Sign in** according to session state.
+The footer links to four public pages. These are also available from **Profile → Help & information**. Each information page links back to the landing page and offers **Profile** or **Sign in** according to session state.
 
 | Page | What a visitor can find |
 | --- | --- |
 | About · `/about` | What deeg does and who built it |
-| Contact · `/contact` | Scan troubleshooting and instructions for reporting bugs or shop corrections on GitHub |
+| Contact · `/contact` | Scan troubleshooting and contact availability |
 | Privacy · `/privacy` | How photos and account data are handled and what a listener can remove |
 | Terms · `/terms` | Conditions for using the service |
 
-Privacy and Terms are labeled as drafts. Contact currently lists no private support address. Public reports should omit account details, photos, credentials and private rights requests.
+Privacy and Terms are labeled as drafts. Contact currently lists no private support address.
 
 ## Install and reopen
 

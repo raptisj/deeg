@@ -2,7 +2,7 @@
 
 **Private music discovery for vinyl and CD listeners.**
 
-deeg is an open-source web app that identifies albums from their covers. Photograph a record in a shop, save it to your library, and see what it has in common with albums you’ve discovered before.
+deeg is a web app that identifies albums from their covers. Photograph a record in a shop, save it to your library, and see what it has in common with albums you’ve discovered before.
 
 [Product guide](docs/PRODUCT.md) · [Local development](#local-development) · [Documentation](#documentation)
 
@@ -106,6 +106,6 @@ Playwright runs the production build at `127.0.0.1:3100` using desktop and mobil
 | Technical reference | [Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Database](docs/DATABASE.md) · [Security](docs/SECURITY.md)                  |
 | Operations          | [Deployment](docs/deployment.md) · [Release checklist](docs/PROD.md) · [Read-only production queries](docs/guides/production-queries.md) |
 
-## License
+## Third-party rights
 
-deeg is licensed under the [GNU Affero General Public License v3.0](LICENSE). Third-party metadata and artwork remain subject to their respective licenses.
+Third-party metadata and artwork remain subject to their respective licenses.

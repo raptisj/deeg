@@ -27,11 +27,13 @@ const information = [
 test("visitors can read every information page without signing in", async ({ page }) => {
   await page.goto("/");
   const footer = page.getByRole("contentinfo");
-  await expect(footer.getByRole("link", { name: "GitHub" })).toHaveAttribute("href", "https://github.com/raptisj/deeg");
+  await expect(footer.getByRole("link")).toHaveCount(information.length);
   for (const [label, title, path] of information) {
     await footer.getByRole("link", { name: label, exact: true }).click();
     await expect(page).toHaveURL(path);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+    await expect(page.locator('a[href*="github.com"]')).toHaveCount(0);
+    await expect(page.locator("body")).not.toContainText(/github|open[- ]source|AGPL/i);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.getByRole("banner").getByRole("link", { name: "deeg" }).click();
     await expect(page).toHaveURL("/");

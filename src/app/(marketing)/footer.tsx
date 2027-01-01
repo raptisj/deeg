@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { infoPages, sourceUrl } from "@/lib/info-pages";
+import { infoPages } from "@/lib/info-pages";
 
 export function Footer() {
   return (
@@ -12,7 +12,6 @@ export function Footer() {
         {infoPages.map(({ href, label }) => (
           <Link key={href} href={href} className="py-2 hover:underline">{label}</Link>
         ))}
-        <a href={sourceUrl} className="py-2 hover:underline">GitHub</a>
       </nav>
     </footer>
   );

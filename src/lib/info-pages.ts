@@ -4,5 +4,3 @@ export const infoPages = [
   { href: "/privacy", label: "Privacy", title: "Privacy Policy" },
   { href: "/terms", label: "Terms", title: "Terms of Use" },
 ];
-
-export const sourceUrl = "https://github.com/raptisj/deeg";

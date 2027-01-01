@@ -2,7 +2,7 @@
 
 ## Help and information
 
-Open **About**, **Contact**, **Privacy** or **Terms** from the landing page footer without signing in. The footer also links to the source on GitHub. Sign-in and registration link to the Terms of Use and Privacy Policy. After signing in, find all four pages under **Profile → Help & information**.
+Open **About**, **Contact**, **Privacy** or **Terms** from the landing page footer without signing in. Sign-in and registration link to the Terms of Use and Privacy Policy. After signing in, find all four pages under **Profile → Help & information**.
 
 ## Profile and settings
 

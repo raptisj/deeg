@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { sourceUrl } from "@/lib/info-pages";
 
 export const metadata = { title: "About deeg" };
 
@@ -32,7 +31,7 @@ export default function About() {
         you can look back through that day’s scans. Related discoveries come
         from your own history and library, and you can see what connects them.
       </p>
-      <h2>Credits and code</h2>
+      <h2>Credits</h2>
       <p>
         Thanks to the people who contribute to{" "}
         <a href="https://musicbrainz.org/">MusicBrainz</a> for album details,
@@ -40,12 +39,8 @@ export default function About() {
         <a href="https://coverartarchive.org/">Cover Art Archive</a> for
         artwork where enabled. OpenAI and Google Gemini provide the AI options.
       </p>
-      <p>
-        You can read <a href={sourceUrl}>deeg’s source on GitHub</a> under the{" "}
-        <a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU AGPL v3</a>.
-        Metadata and artwork have their own rights and licences.
-      </p>
-      <p><Link href="/contact">Get help or suggest a correction</Link></p>
+      <p>Metadata and artwork have their own rights and licences.</p>
+      <p><Link href="/contact">Get help with a scan</Link></p>
     </>
   );
 }

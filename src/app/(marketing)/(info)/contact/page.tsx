@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { sourceUrl } from "@/lib/info-pages";
 
 export const metadata = { title: "Contact & support" };
 
@@ -15,18 +14,11 @@ export default function Contact() {
         Confirmed scans go there automatically. Choose Want or Have to add
         one to your Library.
       </p>
-      <h2>Found a bug or a shop that’s moved?</h2>
+      <h2>Contacting me</h2>
       <p>
-        For public feedback, visit <a href={sourceUrl}>deeg on GitHub</a>.
-        For a bug, include your browser, what you tried and what happened.
-        For a shop correction, include the branch, city and a public link
-        showing the change.
-      </p>
-      <h2>Account, privacy or copyright concerns</h2>
-      <p>
-        A private contact address is coming soon. Please keep account details,
-        personal photos and rights requests off GitHub. Never share your
-        password or API key.
+        I’ll post a private contact address here for bug reports, shop
+        corrections and questions about your account, privacy or copyright.
+        Never share your password or API key.
       </p>
       <p>
         The <Link href="/privacy">Privacy Policy</Link> explains what you can

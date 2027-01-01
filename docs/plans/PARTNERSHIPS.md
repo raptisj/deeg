@@ -28,7 +28,7 @@ The long-term objective is a network of trusted physical music retailers and cur
 
 AI scanning alone is replicable. A productive shop network, sustained trust, and unique, permissioned discovery data are harder to recreate. None is automatically exclusive: shops can use competing tools and an inactive network has little value. Defensibility depends on measured retailer outcomes, customer retention and the quality of contributions, not the number of registered shops alone.
 
-AGPL-3.0 makes the software available under its license; it does not automatically grant access to the hosted service's private user data. Data rights, portability and partner content terms must be respected. Avoid exclusivity requirements and artificial lock-in.
+Partners do not automatically get access to private user data. Data rights, portability and partner content terms must be respected. Avoid exclusivity requirements and artificial lock-in.
 
 ## 3. Value exchange
 
