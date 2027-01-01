@@ -25,7 +25,7 @@ export function ShopMap({ controls, ...props }: Props & { controls: React.ReactN
   const mapped = points.features.length;
   return (
     <section aria-label="Record shop map" className="shop-map relative space-y-3">
-      <div data-map-filters className="inset-x-0 top-3 z-20 md:inset-x-3">
+      <div data-map-filters className="-inset-x-2 top-3 z-20 sm:-inset-x-7 md:inset-x-3">
         {controls}
       </div>
       {total > 0 && !mapped && (

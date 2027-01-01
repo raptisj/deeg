@@ -42,6 +42,7 @@
 .shop-map:has([data-map-canvas]) {
   [data-map-filters] { position: absolute; }
   .maplibregl-ctrl-top-right { top: 3.5rem; }
+  .maplibregl-ctrl-top-right .maplibregl-ctrl { @apply max-md:mr-3; }
 
   [data-search-city] {
     @apply w-fit max-w-[80%] truncate rounded-full bg-card px-2;

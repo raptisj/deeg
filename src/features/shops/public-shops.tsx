@@ -85,7 +85,7 @@ export function PublicShops({ listPath = "/discover", branches, url, signedIn }:
       {view.styleUrl && cities.length > 1 && <MenuSelect aria-label="Filter by city" className={view.map ? "h-11 w-2/5 min-w-0 max-w-48 shrink-0 rounded-xl" : "w-full sm:w-48"}
         value={city || "*"} onValueChange={value => { setQuery({ search }); setCity(value === "*" ? "" : value); }}
         options={[{ value: "*", label: "All cities" }, ...cities.map(name => ({ value: name, label: name }))]} />}
-      <div className="relative min-w-0 w-full max-w-md">
+      <div className={view.map ? "relative min-w-0 flex-1 md:max-w-md" : "relative min-w-0 w-full max-w-md"}>
         <ShopSearch label="Search record shops" placeholder="Search by shop, neighbourhood or city"
           search={search} matches={suggestions} onChange={setQuery} className={view.map ? "h-11 w-full rounded-xl border bg-card px-3" : "w-full rounded-xl border p-3"} />
       </div>

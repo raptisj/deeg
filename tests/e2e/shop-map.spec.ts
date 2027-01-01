@@ -128,18 +128,23 @@ test("filtered record shop map, overlapping pins, profile return and tile failur
     await reset.click();
     const canvas = page.locator(".maplibregl-canvas");
     const bounds = (await canvas.boundingBox())!;
+    const filters = page.locator("[data-map-filters]");
+    const searchRow = (await filters.boundingBox())!;
     const city = page.getByRole("combobox", { name: "Filter by city" });
     const collapsed = !(await city.isVisible());
     if (collapsed) await page.getByRole("button", { name: "Close shop search" }).click();
     const field = (await city.boundingBox())!;
     expect(field.y).toBeGreaterThanOrEqual(bounds.y);
     expect(field.y - bounds.y).toBeLessThanOrEqual(12);
+    const zoom = (await page.getByRole("button", { name: "Zoom in" }).boundingBox())!;
+    expect(zoom.y).toBeGreaterThan(field.y + field.height);
     if (page.viewportSize()!.width < 768) {
       expect(bounds.x).toBe(0);
       expect(bounds.width).toBe(page.viewportSize()!.width);
+      expect(field.x).toBe((await reset.boundingBox())!.x);
+      expect(searchRow.x).toBe(field.x);
+      expect(searchRow.x + searchRow.width).toBe(zoom.x + zoom.width);
     }
-    const zoom = (await page.getByRole("button", { name: "Zoom in" }).boundingBox())!;
-    expect(zoom.y).toBeGreaterThan(field.y + field.height);
     await city.click();
     await page.getByRole("option", { name: "Athens", exact: true }).click();
     if (collapsed) {
