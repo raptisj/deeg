@@ -1,6 +1,6 @@
 # deeg — Record shop partnerships
 
-**Proposed strategy.** The [signed-in shop directory and private scan associations](../product/record_shops.md) already exist. Complete the [v0 field trial](PARTNERSHIPS_V0.md) before deciding whether to pursue retailer participation. [Public browsing](PUBLIC_DISCOVER.md) is a separate proposal.
+**Proposed strategy.** The [signed-in shop directory and private scan associations](../product/record_shops.md) already exist. Complete the [v0 field trial](PARTNERSHIPS_V0.md) before deciding whether to pursue retailer participation. [Guest browsing](../product/record_shops.md#browse-before-signing-in) is available when public Discover is enabled.
 
 Reuse the branch registry and existing scan associations. Treat proposed models and routes below as design options to reconcile with the [architecture](../ARCHITECTURE.md), [database](../DATABASE.md) and [security rules](../SECURITY.md). Private scan associations provide no consent for commercial attribution or reporting.
 

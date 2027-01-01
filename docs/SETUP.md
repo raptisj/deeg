@@ -87,6 +87,8 @@ Delivery is best effort. Events share a pseudonymous account ID and omit album, 
 
 ## Public record shops
 
+Before launch, complete the [map checks](TESTING.md#map-rollout) and [public Discover rollout checks](TESTING.md#public-discover-rollout) for the features you enable.
+
 The shop directory opens in List view by default. Map is available without extra configuration. Open `/discover?view=map` for signed-in browsing when public Discover is off, or `/discover/shops?view=map` when public Discover is on.
 
 `SHOP_MAP_STYLE_URL` defaults to `https://tiles.openfreemap.org/styles/positron`. Use a trusted public HTTPS MapLibre style with no secrets. A malformed URL disables the switch. Check all style resources and attribution before changing providers. [OpenFreeMap setup](https://openfreemap.org/quick_start/)

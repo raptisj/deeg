@@ -53,7 +53,7 @@ The browser harness enables the three credit switches with an empty MusicBrainz 
 
 ## Record shops
 
-Exercise [the map scenario](../tests/e2e/shop-map.spec.ts) in the disposable browser suite with the default style URL. Run with public Discover both on and off. Playwright intercepts the style request and supplies a local background. Check real-device gestures, Greek labels and production tile attribution separately before rollout.
+Exercise [the map scenario](../tests/e2e/shop-map.spec.ts) in the disposable browser suite with the default style URL. Run with public Discover both on and off. Playwright intercepts the style request and supplies a local background.
 
 Check coordinate bounds, incomplete pairs, invalid sources and placeholders in Zod and PostgreSQL. Integration tests upgrade an existing branch, correct a pin without refreshing contacts, reject stale writes and exercise moves, deactivation and reactivation.
 
@@ -62,6 +62,13 @@ Check coverage across Greek city aliases, inactive branches and the private test
 Test file structure with `pnpm shops --check PATH`. For local and simulated production imports, verify that every change is previewed before one batch confirmation and that cancellation writes nothing. Cover generated slug collisions, invalid links, UUID patches, explicit removal, cancellation, concurrent changes and status changes. Verify multiple links leave discovery counts unchanged.
 
 Production registration tests mock Keychain and database access. Local integration tests register temporary branches and check identity conflicts, attribution, account isolation and Want counts. Playwright uses the disposable suite database for the picker, draft restoration, History corrections, Discover, album return and session activation. On a real phone, try switching between two branches and scanning without a shop after ending the session.
+
+### Map rollout
+
+- Compare fresh local and production exports independently against the [location criteria](guides/shop-locations.md#location-criteria). Check coverage by city and status, missing pins, shared points, outliers and changed addresses. Verify active public pins against the approved positions.
+- For coordinate updates, compare each environment with its own snapshot. Verify that branch IDs, slugs, contacts, verification dates, visibility, scan associations, digs and Library data remain unchanged. Keep the protected snapshot for rollback, including previously empty coordinates.
+- Run the automated checks above. As a guest and as a member, check List and Map filters, branch visibility, private activity, clusters, overlapping pins, keyboard focus and back navigation. Verify that List works after tile or WebGL failure.
+- On real phones, check gestures, Greek labels, pin accuracy, detail sheet placement and attribution. Confirm List makes no tile requests, Map sends no private fields to providers and the configured style introduces no recurring charge.
 
 ## Automatic digs
 
@@ -122,6 +129,13 @@ Both provider objects and each candidate's boolean `relevant` are required. Omit
 ### Phase 7 local checks
 
 Lint, typecheck, Turbopack build, Drizzle check, vocabulary validation and offline prompt measurement passed. Vitest passed 176 unit and 75 integration tests. Playwright passed 73 scenarios with one intentional mobile hover skip. The browser checks include a 360px touch viewport, clipboard paste, alias selection, prose-only saves with overflow, all five populated groups, restoration and refreshed explanations. The integration suite rolls back 0012–0014 in a disposable transaction, checks retained history, exercises repeated seeds and verifies a paused cache miss creates no enrichment usage. The optional JSON workflow was smoke-tested with a synthetic file. No production execution, live measurements or human review took place.
+
+## Public Discover rollout
+
+1. Verify [trusted ingress and origin protection](SETUP.md#public-record-shops) before enabling guest shops. In a controlled environment, test shared Wi-Fi, varied URLs and simultaneous cold requests from multiple addresses. Measure render latency and database load. Check that signed-in flows stay responsive and that replicas coordinate limits and cache invalidation.
+2. Run the guest, album and city checks below. Open the same links as a guest and two members on desktop and mobile. Check sign-in returns, HTML, APIs, previews and caches for private activity. Public requests must trigger no server enrichment. Verify that closures remove public links and preserve private history.
+3. Check direct links, canonical metadata, sitemap entries and removal after cache expiry before indexing. City guides follow the shop switch. Pilot [public albums](SETUP.md#public-albums) separately after verifying provider display rights. With cold caches, check that accounts share one URL per eligible release group and that identically named groups remain distinct.
+4. Compare directory visits, directions clicks, album exploration and completed **Start digging** actions with the previous period using only approved aggregate measurements. Report sample sizes. Stop expansion if private activity leaks or browsing triggers enrichment. For a privacy incident, disable the affected switch, purge cached responses and verify sitemap removal and continued private access.
 
 ## Guest shop directory
 

@@ -12,7 +12,7 @@ The [shop research skill](../../.agents/skills/deeg-shop-research/SKILL.md) chec
 | All missing pins | [Registry matching](#run-a-pilot-and-review-the-full-registry) with `--all`. Already verified and inactive branches are skipped. |
 | Selected branches, independent checks or moves | Use `recheck.mts` below. This includes already verified branches. |
 
-For the first two workflows, append [`--places`](#compare-overture-places) to compare Overture and OSM. The map is optional. Choose the best supported position using the [location criteria](../plans/record_shop_map.md#phase-3c--investigate-remaining-gaps-individually) and document precision in the batch notes. The CLI confirms the entire import once.
+For the first two workflows, append [`--places`](#compare-overture-places) to compare Overture and OSM. The map is optional. Choose the best supported position using the [location criteria](#location-criteria) and document precision in the batch notes. The CLI confirms the entire import once.
 
 For an independent check, create a UTF-8 array of 1–100 requests using real UUIDs from one export. Use just `id` to check the current listing. For a confirmed move or rename, include the changed fields from `name`, `address`, `neighbourhood`, `city` and `country`. Keep saved coordinates out of the request.
 
@@ -32,6 +32,14 @@ node scripts/location-research/recheck.mts "$root/local/registry-LOCAL.json" \
 ```
 
 The output preserves each UUID, original address, proposed listing, extract versions and candidate evidence. Compare this evidence with the saved point before preparing a [minimal import](shops.md#json-contract). Keep a good existing pin if the new evidence is weaker. Never import the requests or evidence directly. A change to address, city or country clears the old pin unless the same patch supplies a replacement.
+
+## Location criteria
+
+Choose the best supported position for each branch.Prefer the shop, then its building or address. If a documented neighbouring address places the shop on a short stretch of the correct street, a nearby point on that street is acceptable. Keep the actual shop address for directions. Omit coordinates if the evidence supports only a broad area or risks identifying a different branch. Never fabricate a house number, interpolate a missing address or copy restricted mapping data.
+
+Record source, date and precision in the batch notes. The normal CLI preview and confirmation are the only approval step. There is no separate map review or shop outreach requirement. Verification time records acceptance for directory use and does not guarantee entrance accuracy. Aim for at least 90% coverage of active public shops at launch.
+
+The 31 December 2026 local and production exports each recorded 89 locations for 90 active shops. Superfly Records in Volos had no verified point. The imports are complete. Use fresh exports for [future checks](../TESTING.md#map-rollout).
 
 ## Prepare the Greek data
 
