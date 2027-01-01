@@ -122,7 +122,10 @@ test("filtered record shop map, overlapping pins, profile return and tile failur
     await toggle.getByText("Map").click();
     await expect(page).toHaveURL(path + "?view=map");
     await expect(page.getByText("2 of 3")).toHaveCount(0);
-    await page.getByRole("button", { name: "Show all results" }).click();
+    const reset = page.getByRole("button", { name: "Show all results" });
+    await expect(reset).toHaveText("");
+    await expect(reset.locator("svg")).toBeVisible();
+    await reset.click();
     const canvas = page.locator(".maplibregl-canvas");
     const bounds = (await canvas.boundingBox())!;
     const city = page.getByRole("combobox", { name: "Filter by city" });

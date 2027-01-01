@@ -257,16 +257,17 @@ function MapCanvas({
         </p>
       ) : (
         <Button
-          size="sm"
+          size="icon"
           variant="outline"
+          aria-label="Show all results"
           data-map-reset
-          className="absolute top-16 left-3 z-10 inline-flex items-center gap-2 bg-card shadow-sm"
+          className="absolute top-16 left-3 z-10 bg-card shadow-sm"
           onClick={() => {
             select([]);
             controller.current?.fit();
           }}
         >
-          <LocateFixed size={16} aria-hidden /> Show all results
+          <LocateFixed size={16} aria-hidden />
         </Button>
       )}
       {selection.length > 0 && (

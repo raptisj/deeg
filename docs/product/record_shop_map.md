@@ -7,7 +7,7 @@ Open **Discover** and choose **Browse record shops** if you see city guides. The
 1. Search for a shop, street or neighbourhood. If several cities are available, choose one or leave **All cities** selected. Your filters carry over when you switch between List and Map.
 2. Select a numbered circle to zoom in on a group of shops. If several pins still overlap, choose a branch by name and address under **Shops at this location**.
 3. Select a record-shaped pin to see the branch address. Details appear at the bottom on phones and at the side on larger screens. Close the panel with **×** or press **Escape**.
-4. Choose **Show all results** after moving or zooming to bring every matching pin back into view. This keeps your filters.
+4. Choose the crosshair icon below the filters to bring every matching pin back into view after moving or zooming. This keeps your filters.
 
 ## Get directions or start a visit
 
