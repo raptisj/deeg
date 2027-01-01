@@ -39,4 +39,4 @@ For example, one shared genre out of two distinct genres earns 15 points. Identi
 
 A sound match needs at least two overlapping tag categories and a provisional score of 33 or more. Break ties by latest scan or save, then album ID. Show up to three distinct albums with shared labels. Recompute from local records without a provider request. If an edit removes a sound match, an independently qualifying musical connection can remain with only its supported reasons.
 
-See [AI and billing](../AI.md), [genre evidence](../METADATA.md#release-group-genres), [dictionary operations and recovery](../guides/vocabulary.md), [ranking tests](../TESTING.md#ranking-review) and [remaining evaluation](../plans/controlled_vocabulary.md).
+See [AI and billing](../AI.md), [genre evidence](../METADATA.md#release-group-genres), [dictionary operations and recovery](../guides/vocabulary.md) and [ranking tests](../TESTING.md#ranking-review).
